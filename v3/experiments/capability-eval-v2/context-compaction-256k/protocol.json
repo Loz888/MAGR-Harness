@@ -130,5 +130,74 @@
     "source_code_changes": 0,
     "api_requests_sent": 0,
     "reason": "No local Work runtime/API credential or approved spend cap has been verified in this chat execution."
+  },
+  "public_benchmarks": {
+    "context_long_context": [
+      {
+        "name": "LongBench-v2",
+        "url": "https://github.com/THUDM/LongBench",
+        "role": "long-context QA/reasoning/code-repo/long-dialogue; 503 questions; preserve official test split; sample only where Full History fits 237568 input-token cap; custom 256K stress extension reported separately"
+      },
+      {
+        "name": "LongBench-v1",
+        "url": "https://github.com/THUDM/LongBench",
+        "role": "legacy 5K-15K auxiliary regression; not evidence of 256K capability"
+      }
+    ],
+    "memory": [
+      {
+        "name": "LongMemEval",
+        "url": "https://github.com/xiaowu0162/LongMemEval",
+        "role": "500 questions; information extraction, multi-session reasoning, knowledge updates, temporal reasoning, abstention; report answer and recall metrics"
+      },
+      {
+        "name": "LongMemEval-V2",
+        "url": "https://github.com/xiaowu0162/LongMemEval-V2",
+        "role": "451 questions, web/enterprise trajectories, up to 115M tokens per haystack; use small/medium tiers for memory retrieval accuracy and query latency; not a single 256K prompt benchmark"
+      },
+      {
+        "name": "MemoryAgentBench",
+        "url": "https://github.com/HUST-AI-HYZ/MemoryAgentBench",
+        "role": "accurate retrieval, test-time learning, long-range understanding, conflict resolution; incremental multi-turn protocol"
+      },
+      {
+        "name": "LoCoMo",
+        "url": "https://github.com/snap-research/locomo",
+        "role": "10 long conversations with QA and event-summary annotations; small diagnostic set, not a statistically strong standalone test"
+      }
+    ],
+    "retrieval": [
+      {
+        "name": "CoIR",
+        "url": "https://github.com/CoIR-team/coir",
+        "role": "10 code retrieval datasets, 8 tasks, 7 domains, about 2M documents; nDCG@10/Recall@k/MRR/QPS/latency"
+      },
+      {
+        "name": "BRIGHT",
+        "url": "https://github.com/xlang-ai/BRIGHT",
+        "role": "reasoning-intensive retrieval; 1385 queries; nDCG@10 and retrieval latency"
+      },
+      {
+        "name": "BEIR",
+        "url": "https://github.com/beir-cellar/beir",
+        "role": "heterogeneous IR benchmark with 15+ datasets; dataset-specific metrics"
+      },
+      {
+        "name": "CodeSearchNet",
+        "url": "https://github.com/github/CodeSearchNet",
+        "role": "archived 2023-04-11; historical code-search compatibility only"
+      }
+    ],
+    "coding": [
+      {
+        "name": "SWE-bench Verified",
+        "url": "https://github.com/SWE-bench/SWE-bench",
+        "role": "500 engineer-verified real GitHub issues; separate Coding evaluation, not a Context Compaction score"
+      }
+    ],
+    "recovery": {
+      "name": "MAGR E02/H12-R09",
+      "role": "retain repository-specific SIGKILL, Lease/Epoch, Unknown operation, Receipt, CAS recovery tests; public QA/retrieval benchmarks do not replace recovery correctness"
+    }
   }
 }
