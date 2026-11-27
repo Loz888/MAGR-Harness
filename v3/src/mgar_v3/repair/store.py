@@ -166,7 +166,8 @@ class Repairs:
         if "issues" not in self.engine.settings.legacy_workflows:
             with self.engine.transaction() as conn:
                 prior = conn.execute(
-                    "SELECT 1 FROM app.trigger_events WHERE source='cli' AND external_event_id=%s",
+                    "SELECT 1 FROM app.trigger_events e JOIN app.repair_requests r USING(run_id) "
+                    "WHERE e.source='cli' AND e.external_event_id=%s AND e.route='created'",
                     (request.client_request_id,),
                 ).fetchone()
             if not prior:

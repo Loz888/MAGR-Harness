@@ -3,11 +3,14 @@ import hmac
 import json
 import time
 
+import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from test_routing import routed as routed
 
 from mgar_v3.api import create_app
+from mgar_v3.domain import DomainError
+from mgar_v3.repair.domain import RepairInput
 from mgar_v3.routing.worker import FixtureRouter
 
 
@@ -48,6 +51,27 @@ def test_closed_issue_intake_preserves_replay_and_hot_messages(engine, trigger):
     with engine.transaction() as conn:
         assert conn.execute("SELECT count(*) AS n FROM app.threads").fetchone()["n"] == 1
         assert conn.execute("SELECT count(*) AS n FROM app.router_inbox").fetchone()["n"] == 0
+
+
+def test_closed_repair_replays_only_the_original_repair(engine, trigger, monkeypatch):
+    params = RepairInput(
+        project_id=engine.settings.project_id, issue_number=42,
+        question="Repair the fixture", client_request_id="admitted-repair",
+    )
+    first = engine.repairs.create(params)
+    ordinary = trigger.model_copy(update={"source": "cli", "external_event_id": "unrelated-ticket"})
+    engine.ingest(ordinary)
+    engine.settings.legacy_workflows = frozenset()
+    replay = engine.repairs.create(params)
+    assert replay["duplicate"] and replay["run_id"] == first["run_id"]
+
+    def disallow_preparation(*args, **kwargs):
+        pytest.fail("Unrelated ticket ID reached repair snapshot preparation")
+
+    monkeypatch.setattr(engine.repairs, "prepare_create", disallow_preparation)
+    with pytest.raises(DomainError) as denied:
+        engine.repairs.create(params.model_copy(update={"client_request_id": "unrelated-ticket"}))
+    assert denied.value.code == "LEGACY_INTAKE_CLOSED"
 
 
 def test_web_cli_github_converge_on_tickets_and_continue_hot_conversation(routed):

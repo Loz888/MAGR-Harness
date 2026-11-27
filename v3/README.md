@@ -16,6 +16,8 @@ Python 包发行名为 `magr-harness`。现有 `mgar` CLI、`mgar_v3` Python 导
 
 首次安装写入 `MGAR_V3_LEGACY_WORKFLOWS=[]` 和 `MGAR_V3_ROUTER_MODE=disabled`。已有部署缺少新开关时继续沿用原准入策略。要在已有部署停止接收这些新任务，可在 `.env` 写入空清单并重启服务。需要处理已入队的冷事件时保留原 Router 模式，直到队列处理完毕。
 
+直接安装 wheel 并通过容器或 systemd 注入环境的部署，可以在服务环境中显式设置这两项以采用新安装策略。历史评测需要的独立持出样本和本地归档仍从对应实验的封存位置取得。
+
 | 清单项 | 开放的新任务 |
 | --- | --- |
 | `issues` | 经典 Issue 调查、冷事件入队和独立 R5 修复。冷事件自动分派还需启用 Router。 |
