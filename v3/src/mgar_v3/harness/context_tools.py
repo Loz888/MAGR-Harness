@@ -20,7 +20,7 @@ from pydantic import ValidationError
 from mgar_v3.context.compactor import ArtifactPaginator
 from mgar_v3.domain import DomainError
 from mgar_v3.evidence.artifacts import ArtifactStore
-from mgar_v3.harness.broker import CapabilityAuthority, CapabilityLease, _is_protected, _within
+from mgar_v3.harness.broker import CapabilityAuthority, CapabilityLease, _is_protected
 from mgar_v3.harness.contracts import (
     ExecutionProvenance,
     ExecutionReceipt,
@@ -30,6 +30,7 @@ from mgar_v3.harness.contracts import (
     ToolSpec,
     canonical_hash,
     normalize_relative_path,
+    path_within_scope,
     sha256_text,
 )
 from mgar_v3.harness.workspace import TaskWorkspace
@@ -701,7 +702,7 @@ class ScopedContextTools:
         for name in self.workspace.list_dir(path, authorize=authorize):
             child = f"{path}/{name}" if path else name
             if (_is_protected(child, lease.protected_paths)
-                    or not _within(child, lease.read_paths)
+                    or not path_within_scope(child, lease.read_paths)
                     or not context.grant.can_read(child)):
                 continue
             try:
@@ -763,7 +764,7 @@ class ScopedContextTools:
                 match
                 for match in matches
                 if not _is_protected(match["path"], lease.protected_paths)
-                and _within(match["path"], lease.read_paths)
+                and path_within_scope(match["path"], lease.read_paths)
                 and context.grant.can_read(match["path"])
             ]
             self._search_cache[key] = deepcopy(matches)

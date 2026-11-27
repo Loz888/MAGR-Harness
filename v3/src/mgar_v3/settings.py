@@ -1,12 +1,38 @@
+import json
 import os
+from importlib.metadata import distribution
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 from pydantic import Field, SecretStr, StringConstraints, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ROOT = Path(__file__).resolve().parents[2]
+from mgar_v3.domain import DomainError
+
+
+def _release_root() -> Path:
+    package = Path(__file__).resolve().parent
+    if package.parent.name == "src":
+        return package.parent.parent
+    # A local uv/pip installation keeps the operator's .env and state in the release directory.
+    origin = distribution("magr-harness").read_text("direct_url.json")
+    if origin:
+        direct = json.loads(origin)
+        url = urlsplit(direct["url"])
+        if "dir_info" in direct and url.scheme == "file" and not url.netloc:
+            root = Path(url2pathname(url.path))
+            if (root / "src/mgar_v3/settings.py").is_file() and (root / "migrations").is_dir():
+                return root
+    return package / "_release"
+
+
+ROOT = _release_root()
+LegacyWorkflow = Literal["issues", "proactive", "commerce", "workbench_fixture_repair"]
+COMPATIBLE_WORKFLOWS: frozenset[LegacyWorkflow] = frozenset(
+    {"issues", "proactive", "commerce", "workbench_fixture_repair"}
+)
 
 
 class Settings(BaseSettings):
@@ -33,6 +59,8 @@ class Settings(BaseSettings):
     approval_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
     allow_paid: bool = False
     allow_external_write: bool = False
+    # Configurations created before the intake split retain their enabled workflows.
+    legacy_workflows: frozenset[LegacyWorkflow] = COMPATIBLE_WORKFLOWS
     deepseek_api_key: SecretStr | None = None
     github_read_token: SecretStr | None = None
     github_write_token: SecretStr | None = None
@@ -67,6 +95,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:18080", "http://localhost:18080",
         "http://127.0.0.1:18081", "http://localhost:18081",
     )
+
+    def require_legacy_workflow(self, workflow: LegacyWorkflow) -> None:
+        if workflow not in self.legacy_workflows:
+            raise DomainError("LEGACY_INTAKE_CLOSED", f"New {workflow} requests are disabled", 409)
 
     @field_validator("r4_tool_base_url")
     @classmethod

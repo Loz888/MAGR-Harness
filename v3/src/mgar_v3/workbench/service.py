@@ -90,6 +90,7 @@ from mgar_v3.workbench.domain import (
     new_finding_id,
     rank_findings,
     score_finding,
+    workbench_tree_hash,
 )
 from mgar_v3.workbench.orchestrator import (
     AuthorizedRepairJob,
@@ -159,14 +160,6 @@ def _safe_env() -> dict[str, str]:
         "PYTHONDONTWRITEBYTECODE",
     }
     return {key: value for key, value in os.environ.items() if key in allowed}
-
-
-def _tree_hash(files: dict[str, str]) -> str:
-    hashes = {
-        path: hashlib.sha256(content.encode()).hexdigest()
-        for path, content in sorted(files.items())
-    }
-    return digest(hashes)
 
 
 def _unified_diff(path: str, before: str, after: str) -> str:
@@ -305,6 +298,8 @@ class WorkbenchService:
                     409,
                 )
             return self.view(existing["task_id"])
+        if request.execution_mode == "fixture" and request.mode != "audit":
+            self.settings.require_legacy_workflow("workbench_fixture_repair")
         limits = AnalysisLimits.model_validate(request.limits or {})
         actor = actor or self.settings.local_actor
         if request.execution_mode == "live":
@@ -813,6 +808,8 @@ class WorkbenchService:
                 "Live repair requires the handoff-driven runtime, not the fixture dispatcher",
                 403,
             )
+        if task["mode"] == "audit" and finding.fix is None:
+            self.settings.require_legacy_workflow("workbench_fixture_repair")
         if finding.stage != "reproduced" or finding.reproduction is None:
             raise DomainError(
                 "FINDING_NOT_REPRODUCED",
@@ -872,8 +869,8 @@ class WorkbenchService:
             after_files[DISPATCHER_PATH],
         )
         diff_sha = hashlib.sha256(diff.encode()).hexdigest()
-        tree_before = _tree_hash(before_files)
-        tree_after = _tree_hash(after_files)
+        tree_before = workbench_tree_hash(before_files)
+        tree_after = workbench_tree_hash(after_files)
         repository = task["repository"]
         branch = f"mgar/u01-{finding.finding_id[:12]}"
         title = f"U01: {finding.title}"[:200]

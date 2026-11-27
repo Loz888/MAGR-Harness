@@ -120,10 +120,6 @@ def finding_key(finding: Mapping[str, Any]) -> tuple[str, str, str]:
     )
 
 
-def _norm_chars(text: str) -> str:
-    return "\n".join(line.rstrip() for line in text.replace("\r\n", "\n").split("\n")).strip("\n")
-
-
 def _snapshot_file(experiment_dir: Path, task: Mapping[str, Any], file: str) -> Path:
     return Path(experiment_dir) / str(task["snapshot_dir"]) / file
 

@@ -168,6 +168,8 @@ class Proactivity:
                         raise DomainError("EVENT_ID_REUSED", "Proactive event content changed")
                     results.append(previous)
                     continue
+                if "proactive" not in self.engine.settings.legacy_workflows:
+                    continue
                 run_id = None
                 decision = "observed"
                 if row["mode"] == "auto":

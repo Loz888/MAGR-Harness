@@ -10,8 +10,11 @@ import os
 import subprocess
 import tarfile
 import tempfile
+import tomllib
+from fnmatch import fnmatchcase
 from io import BytesIO
 from pathlib import Path
+from typing import Literal
 
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "magr-harness"
@@ -27,9 +30,15 @@ PUBLIC_GA12_PATHS = (
     "experiments/general-agent/ga12/holdout.first.receipt.json",
     "experiments/general-agent/ga12/holdout.recheck.receipt.json",
 )
+RUNTIME_SCRIPTS = (
+    "bootstrap", "build_h12_sandbox", "build_r03_sandbox", "build_r5_sandbox",
+    "install_github_mcp", "install_rag_models", "r4", "r4_local", "setup_watchdog",
+)
 
 
-def build_release(revision: str, output: Path) -> dict[str, str]:
+def build_release(
+    revision: str, output: Path, *, profile: Literal["full", "runtime"] = "full",
+) -> dict[str, str]:
     def git(*args: str) -> bytes:
         return subprocess.check_output(("git", "-C", str(ROOT.parent), *args))
 
@@ -41,6 +50,16 @@ def build_release(revision: str, output: Path) -> dict[str, str]:
     listing = git("ls-tree", "-r", "--name-only", "-z", tree, "--", *PUBLIC_GA12_PATHS)
     tracked = set(listing.decode().split("\0"))
     paths = (*RELEASE_PATHS, *(path for path in PUBLIC_GA12_PATHS if path in tracked))
+    wheel_excludes: list[str] = []
+    if profile == "runtime":
+        config = tomllib.loads(git("show", f"{commit}:v3/pyproject.toml").decode())
+        wheel_excludes = config["tool"]["hatch"]["build"]["targets"]["wheel"].get("exclude", [])
+        if not wheel_excludes:
+            raise ValueError("This revision predates runtime packaging. Use --profile full.")
+        paths = (
+            *(p for p in RELEASE_PATHS if p not in {"tests", "eval", "scripts"}),
+            *(f"scripts/{name}.py" for name in RUNTIME_SCRIPTS),
+        )
     raw = git("archive", "--format=tar", f"--prefix={PREFIX}/", tree, *paths)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as file:
@@ -51,6 +70,15 @@ def build_release(revision: str, output: Path) -> dict[str, str]:
                   gzip.GzipFile(filename="", mode="wb", fileobj=file, mtime=0) as compressed,
                   tarfile.open(mode="w|", fileobj=compressed) as bundle):
                 for entry in source:
+                    name = entry.name.removeprefix(PREFIX + "/")
+                    if profile == "runtime":
+                        # Omitting empty directories also prevents implicit namespace imports.
+                        if entry.isdir():
+                            continue
+                        rule = next((p for p in reversed(wheel_excludes)
+                                     if fnmatchcase("/" + name, p.lstrip("!"))), None)
+                        if rule and not rule.startswith("!"):
+                            continue
                     entry.mtime = epoch
                     entry.pax_headers.pop("mtime", None)
                     if entry.issym() or (not entry.isfile() and not entry.isdir()):
@@ -59,13 +87,13 @@ def build_release(revision: str, output: Path) -> dict[str, str]:
                         blob = source.extractfile(entry)
                         assert blob is not None
                         data = blob.read()
-                        name = entry.name.removeprefix(PREFIX + "/")
                         items[name] = hashlib.sha256(data).hexdigest()
                         bundle.addfile(entry, BytesIO(data))
                     else:
                         bundle.addfile(entry)
                 manifest = json.dumps({
                     "schema": "magr-harness-release-v1", "commit": commit, "files": items,
+                    **({"profile": "runtime"} if profile == "runtime" else {}),
                 }, sort_keys=True, indent=2).encode() + b"\n"
                 info = tarfile.TarInfo(PREFIX + "/RELEASE.json")
                 info.mtime, info.size, info.mode = epoch, len(manifest), 0o644
@@ -83,6 +111,8 @@ def build_release(revision: str, output: Path) -> dict[str, str]:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--revision", default="HEAD")
+    parser.add_argument("--profile", choices=("full", "runtime"), default="full")
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
-    print(json.dumps(build_release(args.revision, args.output), sort_keys=True))
+    result = build_release(args.revision, args.output, profile=args.profile)
+    print(json.dumps(result, sort_keys=True))

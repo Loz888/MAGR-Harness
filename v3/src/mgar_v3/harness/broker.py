@@ -35,6 +35,7 @@ from mgar_v3.harness.contracts import (
     ExecutionRequest,
     canonical_hash,
     normalize_relative_path,
+    path_within_scope,
     sha256_text,
 )
 from mgar_v3.harness.diagnostics import ResourceSnapshot
@@ -217,15 +218,6 @@ def _masked_file() -> str:
         return _MASK_FILE
 
 
-def _within(path: str, roots: Sequence[str]) -> bool:
-    normalized = normalize_relative_path(path)
-    for root in roots:
-        prefix = normalize_relative_path(root)
-        if prefix == "" or normalized == prefix or normalized.startswith(prefix + "/"):
-            return True
-    return False
-
-
 def _intersect(paths: Sequence[str], other: Sequence[str]) -> tuple[str, ...]:
     """Return the most specific root shared by both authorization scopes."""
 
@@ -234,9 +226,9 @@ def _intersect(paths: Sequence[str], other: Sequence[str]) -> tuple[str, ...]:
         left = normalize_relative_path(path)
         for candidate in other:
             right = normalize_relative_path(candidate)
-            if _within(left, (right,)):
+            if path_within_scope(left, (right,)):
                 result.add(left)
-            elif _within(right, (left,)):
+            elif path_within_scope(right, (left,)):
                 result.add(right)
     return tuple(sorted(result))
 
@@ -346,7 +338,7 @@ class CapabilityAuthority:
                     "Path is protected workspace metadata",
                     403,
                 )
-            if not _within(path, roots):
+            if not path_within_scope(path, roots):
                 raise DomainError(
                     "HARNESS_WRITE_DENIED" if write else "HARNESS_READ_DENIED",
                     "Path is outside the leased scope",
@@ -1055,7 +1047,7 @@ class IsolatedExecutionBroker:
             self.allow_scoped_root_cwd and not cwd and lease.mode == "investigate"
             and bool(read_paths) and not write_paths
         )
-        if not _within(cwd, allowed_paths) and not scoped_root:
+        if not path_within_scope(cwd, allowed_paths) and not scoped_root:
             raise DomainError("HARNESS_READ_DENIED", "Working directory is outside the scopes", 403)
         program = Path(request.argv[0]).name
         if program not in lease.allowed_commands:
@@ -1142,13 +1134,13 @@ class IsolatedExecutionBroker:
         allowed = tuple(read_set | write_set)
         hashes, unsafe_links = _scan(self.root)
         for relative, value in hashes.items():
-            if not value.startswith("symlink:") or not _within(relative, allowed):
+            if not value.startswith("symlink:") or not path_within_scope(relative, allowed):
                 continue
             if relative in unsafe_links:
                 raise DomainError(
                     "HARNESS_PATH_DENIED", "Symlink is unsafe", 403
                 )
-            writable_alias = _within(relative, tuple(write_set))
+            writable_alias = path_within_scope(relative, tuple(write_set))
             with _open_read_target(self.root, relative) as (descriptor, canonical):
                 if (
                     _is_protected(canonical, protected_paths)
@@ -1158,7 +1150,7 @@ class IsolatedExecutionBroker:
                         "HARNESS_PATH_DENIED", "Symlink touches a protected path", 403
                     )
                 if writable_alias:
-                    if not self.allow_internal_write_symlinks or not _within(
+                    if not self.allow_internal_write_symlinks or not path_within_scope(
                         canonical, tuple(write_set)
                     ):
                         raise DomainError(
@@ -1181,7 +1173,10 @@ class IsolatedExecutionBroker:
                         identities.append((
                             f"{inode.st_dev}:{inode.st_ino}", f"/workspace/{relative}"
                         ))
-                elif not _within(canonical, allowed) or _within(canonical, tuple(write_set)):
+                elif (
+                    not path_within_scope(canonical, allowed)
+                    or path_within_scope(canonical, tuple(write_set))
+                ):
                     raise DomainError(
                         "HARNESS_PATH_DENIED", "Symlink target is outside read-only scope", 403
                     )
@@ -1233,7 +1228,7 @@ class IsolatedExecutionBroker:
         try:
             for protected in protected_paths:
                 relative = normalize_relative_path(protected)
-                if relative == "" or not _within(relative, tuple(mounted)):
+                if relative == "" or not path_within_scope(relative, tuple(mounted)):
                     continue
                 target = f"/workspace/{relative}"
                 source = self.root.joinpath(*relative.split("/"))

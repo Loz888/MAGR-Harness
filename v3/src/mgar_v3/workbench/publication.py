@@ -36,9 +36,10 @@ from mgar_v3.repair.pr_delivery import (
     ReadTransport,
     ReviewBundle,
     WriteTransport,
+    reviewed_blobs_match,
+    reviewed_pull_matches,
     verify_approval,
 )
-from mgar_v3.repair.workspace import blob
 from mgar_v3.workbench.domain import PublicationRecord
 
 PublicationMode = Literal["fixture", "live"]
@@ -455,7 +456,7 @@ class WorkbenchDraftTransport:
             self._receipt(publication_id, 0, "branch", {"already_present": False, "sha": head})
         elif head == bundle.base_sha:
             self._receipt(publication_id, 0, "branch", {"already_present": True, "sha": head})
-        elif self._commit_matches(bundle, head):
+        elif reviewed_blobs_match(self.reader, bundle, head):
             self._receipt(publication_id, 0, "branch", {"already_present": True, "sha": head})
             self._receipt(publication_id, 1, "commit", {"already_present": True, "sha": head})
             commit_present = True
@@ -482,14 +483,14 @@ class WorkbenchDraftTransport:
                 ),
             )
             head = self.reader.branch_sha(bundle.repository, bundle.branch)
-            if head is None or not self._commit_matches(bundle, head):
+            if head is None or not reviewed_blobs_match(self.reader, bundle, head):
                 raise PublicationUncertain(
                     "Published commit does not contain the approved files"
                 )
             self._receipt(publication_id, 1, "commit", {"already_present": False, "sha": head})
         pull = self.reader.find_draft(bundle.repository, bundle.branch, bundle.base_branch)
         if pull is not None:
-            if not self._matches(bundle, pull, head):
+            if not reviewed_pull_matches(bundle, pull, head):
                 raise PublicationUncertain(
                     "A pull request already exists but differs from the approved draft"
                 )
@@ -519,7 +520,7 @@ class WorkbenchDraftTransport:
                 ),
             )
             pull = self.reader.find_draft(bundle.repository, bundle.branch, bundle.base_branch)
-            if pull is None or not self._matches(bundle, pull, head):
+            if pull is None or not reviewed_pull_matches(bundle, pull, head):
                 raise PublicationUncertain("Created Draft PR could not be verified")
             self._receipt(
                 publication_id,
@@ -542,12 +543,12 @@ class WorkbenchDraftTransport:
         if head == bundle.base_sha:
             self._receipt(publication_id, 0, "branch", {"already_present": True, "sha": head})
             return None
-        if not self._commit_matches(bundle, head):
+        if not reviewed_blobs_match(self.reader, bundle, head):
             return None
         self._receipt(publication_id, 0, "branch", {"already_present": True, "sha": head})
         self._receipt(publication_id, 1, "commit", {"already_present": True, "sha": head})
         pull = self.reader.find_draft(bundle.repository, bundle.branch, bundle.base_branch)
-        if pull is None or not self._matches(bundle, pull, head):
+        if pull is None or not reviewed_pull_matches(bundle, pull, head):
             return None
         self._receipt(
             publication_id,
@@ -584,24 +585,6 @@ class WorkbenchDraftTransport:
         self, publication_id: Any, ordinal: int, kind: StepName, receipt: Mapping[str, Any]
     ) -> None:
         self.ledger.receipt_step(publication_id, ordinal, kind, receipt)
-
-    def _commit_matches(self, bundle: ReviewBundle, sha: str) -> bool:
-        blobs = self.reader.commit_blobs(bundle.repository, sha)
-        if blobs is None:
-            return False
-        return all(blobs.get(item.path) == blob(item.content.encode()) for item in bundle.files)
-
-    def _matches(self, bundle: ReviewBundle, pull: DraftPullRequest, head: str) -> bool:
-        return (
-            pull.draft is True
-            and pull.title == bundle.title
-            and pull.body == bundle.body
-            and pull.head_ref == bundle.branch
-            and pull.head_sha == head
-            and pull.base_ref == bundle.base_branch
-            and pull.base_sha == bundle.base_sha
-            and pull.repository == bundle.repository
-        )
 
 
 def record_from_row(

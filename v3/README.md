@@ -10,7 +10,24 @@ Python 包发行名为 `magr-harness`。现有 `mgar` CLI、`mgar_v3` Python 导
 
 [项目首页](../README.md) · [网页使用](docs/agent-ui.md) · [CLI 与 Python SDK](docs/harness-v4/HEADLESS.md) · [Runner](docs/harness-v4/RUNNER.md) · [安装与恢复](docs/harness-v4/H18_OPERATIONS.md) · [验收与任务卡](docs/harness-v4/TASKS.md)
 
+## 运行环境与旧流程
+
+`make setup` 在 `.venv` 安装运行包。可直接运行 `.venv/bin/mgar`。源码仓库或同版本完整发行包中的 `make setup-evaluation` 会在 `.local/evaluation-venv` 安装全部评测模块与开发工具。`make test`、`make verify` 使用该独立环境。数据库配置沿用当前目录的 `.env`，评测应使用独立的测试数据库。
+
+首次安装写入 `MGAR_V3_LEGACY_WORKFLOWS=[]` 和 `MGAR_V3_ROUTER_MODE=disabled`。已有部署缺少新开关时继续沿用原准入策略。要在已有部署停止接收这些新任务，可在 `.env` 写入空清单并重启服务。需要处理已入队的冷事件时保留原 Router 模式，直到队列处理完毕。
+
+| 清单项 | 开放的新任务 |
+| --- | --- |
+| `issues` | 经典 Issue 调查、冷事件入队和独立 R5 修复。冷事件自动分派还需启用 Router。 |
+| `proactive` | 符合现有策略的新主动观测。 |
+| `commerce` | 有模板、来源和业务复核的订单案例。 |
+| `workbench_fixture_repair` | Workbench 夹具自动修复及只读审计后的手动夹具修复。 |
+
+例如，在本地复现下面的旧工单和 Workbench 演示时，可在 `.env` 设置 `MGAR_V3_LEGACY_WORKFLOWS='["issues","workbench_fixture_repair"]'`，冷事件演示另设 `MGAR_V3_ROUTER_MODE=fixture`。重启后生效。已接单任务的查询、原请求重放、对账和运行中工单的补充消息继续走原入口。模型、外部写入和每项动作的授权按原配置核验。
+
 ## 历史评测演示
+
+在完整源码中运行 `make setup-evaluation`，并按上述说明启用演示所需的入口。
 
 ```bash
 make demo          # 单任务 adversarial fixture 评测：真实 Docker，零付费
@@ -23,12 +40,12 @@ make verify TASK=V35-D01
 Web 与 CLI 的任务视图完全一致：
 
 ```bash
-uv run --frozen mgar workbench --action create --repo-url https://github.com/pallets/click \
+.venv/bin/mgar workbench --action create --repo-url https://github.com/pallets/click \
   --mode audit_and_repair --task '参数名 help 与自动 help option 冲突，修复且不破坏 --help' \
   --execution-mode fixture
-uv run --frozen mgar workbench --action status --task-id <task_id>
-uv run --frozen mgar workbench --action diff --task-id <task_id> --finding-id <finding_id>
-uv run --frozen mgar workbench --action approve --task-id <task_id> --finding-id <finding_id> \
+.venv/bin/mgar workbench --action status --task-id <task_id>
+.venv/bin/mgar workbench --action diff --task-id <task_id> --finding-id <finding_id>
+.venv/bin/mgar workbench --action approve --task-id <task_id> --finding-id <finding_id> \
   --payload-hash <reviewed_hash>
 ```
 
@@ -36,8 +53,8 @@ uv run --frozen mgar workbench --action approve --task-id <task_id> --finding-id
 
 ```bash
 make sandbox-build
-uv run --frozen python scripts/r5_demo.py
-uv run --frozen python scripts/r5_demo.py --run <run_id> --approve-payload-hash <hash>
+.local/evaluation-venv/bin/python scripts/r5_demo.py
+.local/evaluation-venv/bin/python scripts/r5_demo.py --run <run_id> --approve-payload-hash <hash>
 ```
 
 门禁口径见[评测索引](docs/v35/EVALUATION_INDEX.md)：工程门与 live 门分开记录，`NOT_RUN` 不得改写为 `PASS`；fixture 发布回执永不显示为 GitHub 链接。
@@ -52,10 +69,10 @@ Web 入口为 `/repo`，CLI 为 `mgar repo-analyze`；完整配置、API/Tool Sc
 状态恢复与已知限制见[仓库分析运行手册](docs/repo-analysis.md)。
 
 ```bash
-uv run --frozen mgar repo-profile
-uv run --frozen mgar repo-analyze --repo-url https://github.com/pallets/flask \
+.venv/bin/mgar repo-profile
+.venv/bin/mgar repo-analyze --repo-url https://github.com/pallets/flask \
   --task '说明请求处理链路与关键入口' --execution-mode live
-uv run --frozen mgar repo-report <run_id>
+.venv/bin/mgar repo-report <run_id>
 ```
 
 live 模式需要 `MGAR_V3_ALLOW_PAID=1`、DeepSeek Key、GitHub 只读 Token（或固定 MCP
@@ -115,12 +132,12 @@ make dev
 ## fixture 示例
 
 ```bash
-uv run --frozen mgar run --project orders-demo --issue 1 --question '总结来源中记录的症状'
-uv run --frozen mgar status <run_id>
-uv run --frozen mgar report <run_id>
-uv run --frozen mgar actions <run_id>
-uv run --frozen mgar approve <run_id> --action <action_id> --payload-hash <preview_hash>
-uv run --frozen mgar watch <run_id>
+.venv/bin/mgar run --project orders-demo --issue 1 --question '总结来源中记录的症状'
+.venv/bin/mgar status <run_id>
+.venv/bin/mgar report <run_id>
+.venv/bin/mgar actions <run_id>
+.venv/bin/mgar approve <run_id> --action <action_id> --payload-hash <preview_hash>
+.venv/bin/mgar watch <run_id>
 ```
 
 CLI 与 API 共用 Engine。fixture 调查读取合成资料，引用由实际读取、内容哈希和定位检查支持；它不调用聊天模型，不证明根因正确性。
@@ -128,11 +145,11 @@ CLI 与 API 共用 Engine。fixture 调查读取合成资料，引用由实际�
 新 Run 默认使用 R2 图，在节点边界通过显式 intake/replan 纳入后续评论；已有 R1 Run 保留原图版本。原始 question 保持不变，后续上下文写入不可变输入快照。输入变化会使未发送的旧提案失效，新的结果需要新的 hash 审批；已经发出的动作先等待结果或对账。
 
 ```bash
-uv run --frozen mgar message <run_id> --body '补充事实与需要核对的内容' --client-request-id followup-1
-uv run --frozen mgar pause <run_id>
-uv run --frozen mgar resume <run_id>
-uv run --frozen mgar cancel <run_id>
-uv run --frozen mgar watch <run_id>
+.venv/bin/mgar message <run_id> --body '补充事实与需要核对的内容' --client-request-id followup-1
+.venv/bin/mgar pause <run_id>
+.venv/bin/mgar resume <run_id>
+.venv/bin/mgar cancel <run_id>
+.venv/bin/mgar watch <run_id>
 ```
 
 重复发送同一 client-request-id 和相同内容会返回原回执。暂停/取消先写控制状态，执行在节点边界响应，迟到结果不能恢复已取消的 Run。只读长任务通过持久 job 在线程中运行，完成后原子写入 tool_result 事件和 Mailbox；API 与控制循环保持可用。暂停恢复继续同一 R2 Run，未知模型用量或未知外部写会阻止恢复。
@@ -176,16 +193,16 @@ R1 真实闭环通过后依次实施并验证 R2、R3 工程，R2 摘要见 `doc
 ## R3 Router 与统一工单
 
 ```bash
-uv run --frozen mgar event --issue 2 --body '@mgar 调查来源中记录的重复计数症状'
-uv run --frozen mgar tickets
-uv run --frozen mgar ticket <ticket_id>
-uv run --frozen mgar routing
+.venv/bin/mgar event --issue 2 --body '@mgar 调查来源中记录的重复计数症状'
+.venv/bin/mgar tickets
+.venv/bin/mgar ticket <ticket_id>
+.venv/bin/mgar routing
 make verify TASK=V31-R3
 ```
 
 显式 `/mgar investigate` 命令继续直建任务；已有 primary 的后续输入直达 Mailbox，Router 调用为零。冷启动的明确提及进入持久队列，有界批处理生成 RouterDecision，由 Engine 校验整批版本、目标 epoch、Mandate、权限和上下文哈希后提交。多任务默认两个并发执行槽；跨任务最多召回三个同项目、仓库、actor 和模式的近期工单上下文，链接只提供背景，不更改其他任务的计划或写权。observer 仅内部测试开放。
 
-默认 Router 是确定性的演示实现，Worker 仍读取合成资料。真实 Router 配置在 `config/router-live-proposed.json`，必须单独配置 `MGAR_V3_ROUTER_MODE=live`、Router profile 和授权文件；授权不会从网页或普通 API 请求取得。Router 只输出动作枚举与候选 ID，不持有 Bash、MCP 或发布工具。
+演示使用 `MGAR_V3_ROUTER_MODE=fixture`，Worker 读取合成资料。真实 Router 配置在 `config/router-live-proposed.json`，需要单独配置 `MGAR_V3_ROUTER_MODE=live`、Router profile 和授权文件。Router 只输出动作枚举与候选 ID。
 
 系统澄清使用程序模板，生成同样需要 hash 审批的 Action，经现有 Outbox/Dispatcher 出口；回复后等待用户输入，补充事实可在同一 Ticket 内继续。Router 故障或调用额度用尽时，既有 Run 与订阅直通继续，未路由输入保留。unknown 用量不重发，已知失败的同版本输入不自动消耗新调用；已知结果在恢复时复用，相同业务上下文下可重建过期的决策信封。
 

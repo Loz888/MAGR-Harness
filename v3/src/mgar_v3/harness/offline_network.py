@@ -14,10 +14,11 @@ from pathlib import Path
 from typing import Any
 
 from mgar_v3.domain import DomainError, digest
+from mgar_v3.settings import ROOT
 
 TIMEOUT_NETWORK = "connect-timeout-v1"
 GOT_NETWORK = "got-network-v1"
-FIXTURE_MANIFEST = Path(__file__).resolve().parents[3] / "config/h12-network-fixture-v1.json"
+FIXTURE_MANIFEST = ROOT / "config/h12-network-fixture-v1.json"
 NETWORK_PROGRAM = r'''
 import os, socket, struct, time
 s = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, 0)

@@ -60,6 +60,7 @@ def bootstrap(root: Path) -> None:
         f"MGAR_V3_REDIS_URL=redis://127.0.0.1:{redis_port}/0\n"
         f"MGAR_V3_LOCAL_TOKEN={secrets.token_hex(32)}\n"
         "MGAR_V3_ALLOW_PAID=0\nMGAR_V3_ALLOW_EXTERNAL_WRITE=0\n"
+        "MGAR_V3_LEGACY_WORKFLOWS=[]\nMGAR_V3_ROUTER_MODE=disabled\n"
     )
     fd = os.open(target, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
     with os.fdopen(fd, "w") as stream:

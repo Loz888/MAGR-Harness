@@ -2,7 +2,7 @@ import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Any, Literal, TypeVar
 from uuid import UUID, uuid4
 
 import psycopg
@@ -136,6 +136,12 @@ class Engine:
         return row
 
     def ingest(self, event: TriggerInput, permit: LivePermit | None = None) -> EventReceipt:
+        return self._ingest(event, permit, intake="issues")
+
+    def _ingest(
+        self, event: TriggerInput, permit: LivePermit | None = None, *,
+        intake: Literal["issues", "commerce"],
+    ) -> EventReceipt:
         if event.project_id != self.settings.project_id:
             raise DomainError("PROJECT_DENIED", "Project is outside the configured scope", 403)
         if event.repository != self.settings.repository.lower():
@@ -184,6 +190,8 @@ class Engine:
                 (thread["thread_id"],),
             ).fetchall()
             primary = next((s for s in subscriptions if s["role"] == "primary"), None)
+            if primary is None and intake == "issues":
+                self.settings.require_legacy_workflow("issues")
             if permit is not None:
                 permit.validate_event(
                     event,

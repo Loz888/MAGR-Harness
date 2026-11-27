@@ -28,6 +28,7 @@ from mgar_v3.harness.contracts import (
     ModelUsage,
     ProviderContextRef,
     ToolSpec,
+    UnknownModelOutcome,
 )
 from mgar_v3.harness.output_protocol import (
     ModelOutputReceipt,
@@ -38,7 +39,6 @@ from mgar_v3.harness.output_protocol import (
     validate_tool_calls,
 )
 from mgar_v3.harness.provider_context import ProviderContextStore, provider_context_bytes
-from mgar_v3.harness.runtime import UnknownModelOutcome
 from mgar_v3.models.deepseek_policy import deepseek_request_options
 
 MODEL_PROTOCOL_VERSION = "harness-model-v1"

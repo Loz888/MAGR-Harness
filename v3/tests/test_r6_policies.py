@@ -40,6 +40,23 @@ def event(engine, key="ci-1", **updates):
     )
 
 
+def test_drained_observations_replay_without_new_runs(engine):
+    definition = policy(engine)
+    engine.proactivity.create(definition, "owner")
+    first = engine.proactivity.observe(event(engine))
+    assert first and first[0]["decision"] == "observed"
+    engine.proactivity.activate(
+        Activation(policy_hash=definition.policy_hash, mode="auto"), "owner"
+    )
+    engine.settings.legacy_workflows = frozenset()
+    assert engine.proactivity.observe(event(engine)) == first
+    assert engine.proactivity.observe(event(engine, "new-ci")) == []
+    assert not engine.list_runs()
+    engine.proactivity.activate(
+        Activation(policy_hash=definition.policy_hash, mode="revoked"), "owner"
+    )
+
+
 def test_observe_is_quiet_and_auto_is_explicit_bounded_and_readonly(engine):
     definition = policy(engine, max_runs=1)
     engine.proactivity.create(definition, "owner")

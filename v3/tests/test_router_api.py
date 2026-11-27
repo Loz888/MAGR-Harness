@@ -23,6 +23,33 @@ def wait_for(client, path, predicate):
         time.sleep(0.025)
 
 
+def test_closed_issue_intake_preserves_replay_and_hot_messages(engine, trigger):
+    engine.settings.graph_version = "r2-mailbox-v1"
+    initial = engine.ingest(trigger)
+    engine.settings.legacy_workflows = frozenset()
+    replay = engine.ingest(trigger)
+    assert replay.duplicate and replay.run_id == initial.run_id
+    next_event = trigger.model_copy(update={"external_event_id": "follow", "body": "More evidence"})
+    assert engine.ingest(next_event).run_id == initial.run_id
+    headers = {"X-MGAR-Token": engine.settings.local_token.get_secret_value()}
+    with TestClient(create_app(engine.settings, engine, run_background=False),
+                    base_url="http://127.0.0.1", headers=headers) as api:
+        closed = api.post("/api/v3/events", json={
+            "issue_number": 99, "body": "New cold event", "client_request_id": "cold",
+        })
+        assert closed.status_code == 409 and closed.json()["code"] == "LEGACY_INTAKE_CLOSED"
+        closed = api.post("/api/v3/repairs", json={
+            "project_id": engine.settings.project_id, "issue_number": 99,
+            "question": "Fix", "client_request_id": "new-repair",
+        })
+        assert closed.status_code == 409 and closed.json()["code"] == "LEGACY_INTAKE_CLOSED"
+        assert api.get(f"/api/v3/runs/{initial.run_id}").status_code == 200
+        assert api.get("/api/v3/readyz").status_code == 200
+    with engine.transaction() as conn:
+        assert conn.execute("SELECT count(*) AS n FROM app.threads").fetchone()["n"] == 1
+        assert conn.execute("SELECT count(*) AS n FROM app.router_inbox").fetchone()["n"] == 0
+
+
 def test_web_cli_github_converge_on_tickets_and_continue_hot_conversation(routed):
     settings = routed.settings.model_copy(
         update={"github_webhook_secret": SecretStr("fixture-secret")}

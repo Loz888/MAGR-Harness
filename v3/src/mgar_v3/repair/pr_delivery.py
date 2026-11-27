@@ -537,6 +537,30 @@ class MCPWriteTransport(_MCPTransport):
         return number
 
 
+def reviewed_blobs_match(reader: ReadTransport, bundle: ReviewBundle, sha: str) -> bool:
+    blobs = reader.commit_blobs(bundle.repository, sha)
+    if blobs is None:
+        return False
+    return all(
+        blobs.get(item.path) == blob(item.content.encode()) for item in bundle.files
+    )
+
+
+def reviewed_pull_matches(
+    bundle: ReviewBundle, pull: DraftPullRequest, head: str
+) -> bool:
+    return (
+        pull.draft is True
+        and pull.title == bundle.title
+        and pull.body == bundle.body
+        and pull.head_ref == bundle.branch
+        and pull.head_sha == head
+        and pull.base_ref == bundle.base_branch
+        and pull.base_sha == bundle.base_sha
+        and pull.repository == bundle.repository
+    )
+
+
 class DraftPRPublisher:
     def __init__(
         self,
@@ -611,7 +635,7 @@ class DraftPRPublisher:
                 steps.append(PublicationStep(ordinal=0, kind="branch", status="succeeded"))
             elif head == bundle.base_sha:
                 steps.append(PublicationStep(ordinal=0, kind="branch", status="already_present"))
-            elif self._commit_matches(bundle, head):
+            elif reviewed_blobs_match(self.reader, bundle, head):
                 steps.append(PublicationStep(ordinal=0, kind="branch", status="already_present"))
                 steps.append(PublicationStep(ordinal=1, kind="commit", status="already_present"))
                 commit_present = True
@@ -633,12 +657,12 @@ class DraftPRPublisher:
                     message,
                 )
                 head = self.reader.branch_sha(bundle.repository, bundle.branch)
-                if head is None or not self._commit_matches(bundle, head):
+                if head is None or not reviewed_blobs_match(self.reader, bundle, head):
                     raise _UnknownResult("Published commit does not match the approved files")
                 steps.append(PublicationStep(ordinal=1, kind="commit", status="succeeded"))
             pull = self.reader.find_draft(bundle.repository, bundle.branch, bundle.base_branch)
             if pull is not None:
-                if not self._matches(bundle, pull, head):
+                if not reviewed_pull_matches(bundle, pull, head):
                     return self._finish(
                         bundle,
                         approval,
@@ -659,7 +683,8 @@ class DraftPRPublisher:
                     bundle.body,
                 )
                 pull = self.reader.find_draft(bundle.repository, bundle.branch, bundle.base_branch)
-                if pull is None or pull.number != number or not self._matches(bundle, pull, head):
+                if (pull is None or pull.number != number
+                        or not reviewed_pull_matches(bundle, pull, head)):
                     raise _UnknownResult("Created Draft PR could not be verified")
                 steps.append(
                     PublicationStep(ordinal=2, kind="pull_request", status="succeeded")
@@ -709,7 +734,7 @@ class DraftPRPublisher:
                     reason="Only the branch exists; the commit and Draft PR were not published",
                     steps=steps,
                 )
-            if not self._commit_matches(bundle, head):
+            if not reviewed_blobs_match(self.reader, bundle, head):
                 return self._finish(
                     bundle,
                     approval,
@@ -720,7 +745,7 @@ class DraftPRPublisher:
             steps.append(PublicationStep(ordinal=0, kind="branch", status="already_present"))
             steps.append(PublicationStep(ordinal=1, kind="commit", status="already_present"))
             pull = self.reader.find_draft(bundle.repository, bundle.branch, bundle.base_branch)
-            if pull is None or not self._matches(bundle, pull, head):
+            if pull is None or not reviewed_pull_matches(bundle, pull, head):
                 return self._finish(
                     bundle,
                     approval,
@@ -751,28 +776,6 @@ class DraftPRPublisher:
                 ),
                 steps=steps,
             )
-
-    def _commit_matches(self, bundle: ReviewBundle, sha: str) -> bool:
-        blobs = self.reader.commit_blobs(bundle.repository, sha)
-        if blobs is None:
-            return False
-        return all(
-            blobs.get(item.path) == blob(item.content.encode()) for item in bundle.files
-        )
-
-    def _matches(
-        self, bundle: ReviewBundle, pull: DraftPullRequest, head: str
-    ) -> bool:
-        return (
-            pull.draft is True
-            and pull.title == bundle.title
-            and pull.body == bundle.body
-            and pull.head_ref == bundle.branch
-            and pull.head_sha == head
-            and pull.base_ref == bundle.base_branch
-            and pull.base_sha == bundle.base_sha
-            and pull.repository == bundle.repository
-        )
 
     def _finish(
         self,

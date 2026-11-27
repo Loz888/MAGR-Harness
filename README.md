@@ -39,4 +39,6 @@ make dev
 
 打开 `http://127.0.0.1:18080`，首次使用时创建管理员账户。实际入口与依赖准备见[应用说明](v3/README.md)、[工作台候选说明](v3/docs/general-agent-v1/GA13_RC.md)和[安装与恢复](v3/docs/harness-v4/H18_OPERATIONS.md)。
 
+`make setup` 安装运行服务。需要复现历史评测时，在同一提交的完整源码中运行 `make setup-evaluation`，评测使用独立的 Python 环境。新安装默认使用通用任务、项目助手和 GitHub 分析入口。旧工单和行业流程可按部署启用。[运行与评测配置](v3/README.md#运行环境与旧流程)
+
 [文档导航](v3/docs/README.md) · [项目说明](v3/docs/PROJECT_OVERVIEW.md) · [实验档案](v3/experiments/capability-eval-v1/README.md) · [历史公开快照](PUBLICATION.md)

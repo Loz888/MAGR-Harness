@@ -22,7 +22,7 @@ import hashlib
 import json
 import os
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol, cast
@@ -30,7 +30,7 @@ from uuid import UUID
 
 from pydantic import Field
 
-from mgar_v3.domain import DomainError, Model, digest
+from mgar_v3.domain import DomainError, Model
 from mgar_v3.repair.handoff import RepairHandoff
 from mgar_v3.repair.pr_delivery import PublicationFile, seal_bundle
 from mgar_v3.repair.repair_agent import (
@@ -45,6 +45,7 @@ from mgar_v3.repair.runtime import SnapshotRepairRuntime
 from mgar_v3.repair.sandbox_executor import TestReceipt as SandboxTestReceipt
 from mgar_v3.repair.worktree import PatchLimits, PatchResult
 from mgar_v3.repository_analysis.workspace import RepositorySnapshot
+from mgar_v3.workbench.domain import workbench_tree_hash
 from mgar_v3.workbench.store import WorkbenchStore
 
 CheckpointPhase = Literal[
@@ -85,20 +86,6 @@ def _canonical(value: Any) -> bytes:
     if isinstance(value, Model):
         value = value.model_dump(mode="json")
     return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
-
-
-def _tree_hash(files: Mapping[str, str]) -> str:
-    """Content tree hash used by the Workbench fix and Review Bundle records.
-
-    The Git tree id is only 40 hex characters; the Workbench contract stores a
-    SHA-256 over the per-file hashes instead, so both have to be recorded.
-    """
-
-    hashes = {
-        path: hashlib.sha256(content.encode()).hexdigest()
-        for path, content in sorted(files.items())
-    }
-    return digest(hashes)
 
 
 class RepairCancelToken:
@@ -907,7 +894,7 @@ class AuthorizedRepairOrchestrator:
             repository=job.handoff.repository,
             base_branch="main",
             base_sha=job.handoff.base_commit,
-            tree_hash=_tree_hash(final_files),
+            tree_hash=workbench_tree_hash(final_files),
             proposal_id=proposal.proposal_id,
             branch=f"mgar/v35-{checkpoint.finding_id[:12]}",
             title=f"Verified repair: {job.finding_title}"[:200],
@@ -925,8 +912,8 @@ class AuthorizedRepairOrchestrator:
             "plan_summary": proposal.plan_summary,
             "base_tree": proposal.base_tree,
             "tested_tree": proposal.tested_tree,
-            "base_tree_sha256": _tree_hash(job.snapshot.files),
-            "tested_tree_sha256": _tree_hash(final_files),
+            "base_tree_sha256": workbench_tree_hash(job.snapshot.files),
+            "tested_tree_sha256": workbench_tree_hash(final_files),
             "diff_sha256": hashlib.sha256(proposal.diff.encode()).hexdigest(),
             "public_receipt_id": proposal.public_receipt.receipt_id,
             "verification_receipt_id": proposal.verification_receipt.receipt_id,

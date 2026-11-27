@@ -67,8 +67,11 @@ from mgar_v3.harness.contracts import (
     WorkspaceProvider,
     WorkspaceSnapshot,
     canonical_hash,
+    declared_tools,
     execution_matches,
     sha256_text,
+    string_list_argument,
+    tool_path_arguments,
 )
 from mgar_v3.harness.delegation import CONSULT
 from mgar_v3.harness.entrypoints import EntryPointChecker
@@ -820,31 +823,6 @@ def _public_signatures(files: dict[str, str]) -> dict[str, tuple[str, ...]]:
     return signatures
 
 
-def _tool_list(value: Any) -> list[str] | None:
-    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        return None
-    return value
-
-
-def _path_arguments(arguments: dict[str, Any]) -> list[str] | None:
-    paths: list[str] = []
-    direct = arguments.get("path")
-    if isinstance(direct, str):
-        paths.append(direct)
-    edits = arguments.get("edits")
-    if edits is not None:
-        if not isinstance(edits, list):
-            return None
-        for item in edits:
-            if not isinstance(item, dict):
-                return None
-            path = item.get("path")
-            if not isinstance(path, str):
-                return None
-            paths.append(path)
-    return paths or None
-
-
 def _human(items: Sequence[AcceptanceItem]) -> str:
     return "; ".join(f"{item.item_id} [{item.kind}] {item.description}" for item in items)
 
@@ -1240,7 +1218,9 @@ class CodingLoop:
             error_code = response.error_code
             if self.output_policy is not None and response.tool_calls:
                 try:
-                    validate_tool_calls(response.tool_calls, tuple(self._declared_tools().values()))
+                    validate_tool_calls(
+                        response.tool_calls, tuple(declared_tools(self.tools).values())
+                    )
                 except Exception:
                     error_code = "MODEL_TOOL_SCHEMA_INVALID"
             status = ("unknown" if not response.usage.known else "incomplete"
@@ -1541,7 +1521,7 @@ class CodingLoop:
                     ) + ". Read the frozen public check with read_public_probe. "
                     "Verify both command_id=tests and command_id=public_probe on the final tree.",
                 ))
-        declared = self._declared_tools()
+        declared = declared_tools(self.tools)
         started = time.monotonic() - (saved.elapsed_seconds if saved else 0)
         self._resource_started = started
         repair_rounds = saved.repair_rounds if saved else 0
@@ -2710,7 +2690,8 @@ class CodingLoop:
     ) -> HarnessToolResult:
         def check() -> HarnessToolResult | None:
             try:
-                if any(ambiguous_path(path) for path in (_path_arguments(call.arguments) or [])):
+                paths = tool_path_arguments(call.arguments) or []
+                if any(ambiguous_path(path) for path in paths):
                     checked = ("Use a workspace-relative path", "HARNESS_PATH_DENIED")
                 elif call.name == "ask_user":
                     checked = None  # An inbox question does not read the workspace root.
@@ -2826,7 +2807,7 @@ class CodingLoop:
                     "this task kind is read-only and cannot write",
                     "HARNESS_WRITE_DENIED",
                 )
-            paths = _path_arguments(call.arguments)
+            paths = tool_path_arguments(call.arguments)
             if paths is None or any(not state.grant.can_write(path) for path in paths):
                 return ("write path is outside the grant", "HARNESS_WRITE_DENIED")
             return None
@@ -2836,7 +2817,7 @@ class CodingLoop:
                 return None  # The registry enforces the extension's distinct read authority.
             # Tools without an explicit path (e.g. a search) read from the
             # workspace root, which the grant must still cover.
-            paths = _path_arguments(call.arguments) or ["."]
+            paths = tool_path_arguments(call.arguments) or ["."]
             if any(not state.grant.can_read(path) for path in paths):
                 return ("read path is outside the grant", "HARNESS_READ_DENIED")
             return None
@@ -2853,7 +2834,7 @@ class CodingLoop:
                 # executing it, and returns the valid command IDs/arguments.
                 return None
         else:
-            argv = _tool_list(call.arguments.get("argv"))
+            argv = string_list_argument(call.arguments.get("argv"))
         if argv is None or not state.grant.can_execute(argv):
             return ("command is outside the grant", "HARNESS_COMMAND_DENIED")
         return None
@@ -3806,16 +3787,6 @@ class CodingLoop:
             )
         return tuple(items)
 
-    def _declared_tools(self) -> dict[str, ToolSpec]:
-        declared: dict[str, ToolSpec] = {}
-        for spec in self.tools.specs():
-            if spec.name in declared:
-                raise DomainError(
-                    "HARNESS_TOOL_DUPLICATE", "Tool registry declared a duplicate name", 409
-                )
-            declared[spec.name] = spec
-        return declared
-
     def _authorize(self, task: TaskBinding, grant: CapabilityGrant, plan: TaskPlan) -> None:
         self._acceptance(task, plan)
         if plan.output_policy != self.output_policy:
@@ -4104,7 +4075,7 @@ class CodingLoop:
             permissions=state.grant,
             budget=budget,
             resource_budget=self._resource_budget(state),
-            available_tools=tuple(sorted(self._declared_tools())),
+            available_tools=tuple(sorted(declared_tools(self.tools))),
         )
 
     @staticmethod

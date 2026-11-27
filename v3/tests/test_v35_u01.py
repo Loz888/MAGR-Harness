@@ -29,6 +29,19 @@ def _service(settings, engine) -> WorkbenchService:
     return WorkbenchService(engine, settings)
 
 
+def test_closed_fixture_repair_keeps_old_requests_and_read_only_audits(settings, engine):
+    service = _service(settings, engine)
+    request = _request(mode="issue_repair", issue_number=42, client_request_id="old-repair")
+    first = service.create(request)
+    settings.legacy_workflows = frozenset()
+    assert service.create(request)["task_id"] == first["task_id"]
+    with pytest.raises(DomainError) as rejected:
+        service.create(request.model_copy(update={"client_request_id": "new-repair"}))
+    assert rejected.value.code == "LEGACY_INTAKE_CLOSED"
+    audit = service.create(_request(mode="audit", client_request_id="fresh-audit"))
+    assert audit["mode"] == "audit"
+
+
 def _request(**overrides) -> CreateWorkbenchTask:
     body = {
         "repository_url": f"https://github.com/{REPO}",

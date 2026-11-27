@@ -35,7 +35,41 @@ requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/mgar_v3"]
+dev-mode-dirs = ["src"]
+only-include = ["src/mgar_v3", "migrations", "web", "config", "fixtures", "deploy", "examples"]
+exclude = [
+  "/src/mgar_v3/coordination_eval/**",
+  "/src/mgar_v3/benchmark/**",
+  "!/src/mgar_v3/benchmark/__init__.py",
+  "!/src/mgar_v3/benchmark/domain.py",
+  "!/src/mgar_v3/benchmark/store.py",
+  "/src/mgar_v3/evaluation/**",
+  "!/src/mgar_v3/evaluation/__init__.py",
+  "!/src/mgar_v3/evaluation/domain.py",
+  "!/src/mgar_v3/evaluation/store.py",
+  "/src/mgar_v3/quality_eval/**",
+  "!/src/mgar_v3/quality_eval/__init__.py",
+  "!/src/mgar_v3/quality_eval/h12_structural_probe.py",
+]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = ""
+"migrations" = "mgar_v3/_release/migrations"
+"web" = "mgar_v3/_release/web"
+"config" = "mgar_v3/_release/config"
+"fixtures" = "mgar_v3/_release/fixtures"
+"deploy" = "mgar_v3/_release/deploy"
+"examples" = "mgar_v3/_release/examples"
+
+[tool.uv]
+cache-keys = [
+  { file = "pyproject.toml" }, { git = true },
+  { file = "src/mgar_v3/**/*.py" }, { file = "src/mgar_v3/harness/*.mjs" },
+  { file = "src/mgar_v3/harness/*.cjs" }, { file = "src/mgar_v3/harness/assets/*.go" },
+  { file = "src/mgar_v3/commerce/*.json" }, { file = "src/mgar_v3/general_agent/fonts/*" },
+  { file = "migrations/*.sql" }, { file = "web/**/*" }, { file = "config/*" },
+  { file = "fixtures/**/*" }, { file = "deploy/**/*" }, { file = "examples/**/*" },
+]
 
 [dependency-groups]
 dev = ["pytest>=8.4,<10", "ruff>=0.14,<1", "mypy>=1.18,<2"]

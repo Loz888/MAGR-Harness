@@ -477,7 +477,7 @@ class Commerce:
                     body="/mgar investigate " + (permit.profile.question if permit else body.body),
                     execution_mode=m["execution_mode"],
                 )
-                receipt = self.engine.ingest(event, permit)
+                receipt = self.engine._ingest(event, permit, intake="commerce")
                 if receipt.route != "created" or not receipt.run_id:
                     raise DomainError("CASE_STAGE_BUSY", "A new investigation needs a free primary")
                 conn.execute(
@@ -613,7 +613,9 @@ class Commerce:
                 (case_id, case["current_revision"]),
             ).fetchone():
                 raise DomainError("CASE_STAGE_EXISTS", "This case already has its repair stage")
-            receipt = self.engine.repairs.commit_create(request, prepared, permit)
+            receipt = self.engine.repairs.commit_create(
+                request, prepared, permit, intake="commerce",
+            )
             run_id = UUID(receipt["run_id"])
             run = self.engine._run(conn, run_id)
             conn.execute(
@@ -649,6 +651,7 @@ class Commerce:
         old = self.existing_request(key, raw)
         if old:
             return {"case_id": str(old["case_id"]), "run_id": str(old["run_id"]), "duplicate": True}
+        self.engine.settings.require_legacy_workflow("commerce")
         template = self.template(body.template_id)
         m, s = template["manifest"], self.engine.settings
         if not template["enabled"] or m["execution_mode"] != body.execution_mode:
@@ -736,7 +739,7 @@ class Commerce:
                     "duplicate": True,
                 }
             self.no_unknown()
-            receipt = self.engine.ingest(event, permit)
+            receipt = self.engine._ingest(event, permit, intake="commerce")
             if receipt.route != "created" or not receipt.run_id:
                 raise DomainError("CASE_STAGE_BUSY", "The Issue already has an active primary")
             conn.execute(

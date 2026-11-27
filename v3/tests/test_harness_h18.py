@@ -14,6 +14,7 @@ from uuid import uuid4
 import httpx
 import psycopg
 import pytest
+from fastapi.testclient import TestClient
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
@@ -71,6 +72,37 @@ def runtime_settings(base, dsn, root):
     })
 
 
+def test_http_readiness_tracks_the_release_manifest_across_upgrade(
+    settings, empty_database, tmp_path,
+):
+    prior = tmp_path / "0057-migrations"
+    prior.mkdir()
+    for path in (ROOT / "migrations").glob("*.sql"):
+        if path.name < "0058":
+            shutil.copyfile(path, prior / path.name)
+    dsn = empty_database()
+    migrate(dsn, prior)
+    configuration = runtime_settings(settings, dsn, tmp_path / "runtime")
+    with TestClient(create_app(configuration), base_url="http://127.0.0.1") as http:
+        headers = {"X-MGAR-Token": settings.local_token.get_secret_value()}
+        assert http.get("/api/v3/healthz").status_code == 200
+        with psycopg.connect(dsn) as pg:
+            assert pg.execute("SELECT to_regclass('app.general_tasks')").fetchone() == (None,)
+            expected = migration_status(pg, ROOT / "migrations")
+        pending = http.get("/api/v3/readyz", headers=headers)
+        assert pending.status_code == 503
+        assert pending.json()["code"] == expected["code"] == "SCHEMA_UPGRADE_REQUIRED"
+        applied = migrate(dsn)
+        assert applied == expected["files"]
+        assert http.get("/api/v3/readyz", headers=headers).status_code == 200
+        with psycopg.connect(dsn) as pg:
+            pg.execute("UPDATE app.schema_migrations SET sha256=%s WHERE name=%s",
+                       ("0" * 64, applied[-1]))
+        drift = http.get("/api/v3/readyz", headers=headers)
+        assert drift.status_code == 503
+        assert drift.json()["code"] == "SCHEMA_CHECKSUM_MISMATCH"
+
+
 def test_source_release_hashes_are_reproducible_and_omit_local_data(tmp_path):
     archives = [tmp_path / "one.tar.gz", tmp_path / "two.tar.gz"]
     for output in archives:
@@ -94,6 +126,31 @@ def test_source_release_hashes_are_reproducible_and_omit_local_data(tmp_path):
         for name, checksum in manifest["files"].items():
             content = bundle.extractfile("magr-harness/" + name).read()
             assert hashlib.sha256(content).hexdigest() == checksum
+
+
+def test_runtime_release_retains_service_dependencies_and_omits_offline_evaluators(tmp_path):
+    archive = tmp_path / "runtime.tar.gz"
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts/build_harness_release.py"),
+         "--profile", "runtime", "--output", str(archive)], cwd=ROOT, check=True,
+    )
+    with tarfile.open(archive) as bundle:
+        manifest = json.load(bundle.extractfile("magr-harness/RELEASE.json"))
+        names = set(manifest["files"])
+        assert manifest["profile"] == "runtime"
+        assert {
+            "web/index.html", "scripts/build_r03_sandbox.py",
+            "src/mgar_v3/benchmark/store.py", "src/mgar_v3/evaluation/store.py",
+            "src/mgar_v3/quality_eval/h12_structural_probe.py",
+        } <= names
+        assert not {"tests", "eval", "experiments"} & {Path(name).parts[0] for name in names}
+        assert not any(name.startswith("src/mgar_v3/coordination_eval/") for name in names)
+        assert {
+            name for name in names if name.startswith("src/mgar_v3/quality_eval/")
+        } == {
+            "src/mgar_v3/quality_eval/__init__.py",
+            "src/mgar_v3/quality_eval/h12_structural_probe.py",
+        }
 
 
 def test_doctor_distinguishes_credentials_sandbox_network_and_configuration(

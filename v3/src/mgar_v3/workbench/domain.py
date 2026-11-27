@@ -15,12 +15,13 @@ Draft PR is verified.  A Draft PR is never a merge.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Mapping
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import Field, field_validator, model_validator
 
-from mgar_v3.domain import DomainError, Model
+from mgar_v3.domain import DomainError, Model, digest
 from mgar_v3.findings.model import FindingEvidence
 from mgar_v3.repair.pr_delivery import DraftPullRequest, PublicationStep, ReviewBundle
 from mgar_v3.repository_analysis.domain import parse_repository_url, validate_repo_path
@@ -195,6 +196,20 @@ def validate_task_phase(current: TaskPhase, target: TaskPhase) -> None:
             f"Task phase cannot move from {current} to {target}",
             409,
         )
+
+
+def workbench_tree_hash(files: Mapping[str, str]) -> str:
+    """Content tree hash used by the Workbench fix and Review Bundle records.
+
+    The Git tree id is only 40 hex characters; the Workbench contract stores a
+    SHA-256 over the per-file hashes instead, so both have to be recorded.
+    """
+
+    hashes = {
+        path: hashlib.sha256(content.encode()).hexdigest()
+        for path, content in sorted(files.items())
+    }
+    return digest(hashes)
 
 
 class CoverageRequest(Model):

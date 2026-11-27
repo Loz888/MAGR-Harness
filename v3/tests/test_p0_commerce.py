@@ -117,6 +117,26 @@ def test_registered_investigation_and_repair(commerce, kind, expected, tmp_path)
     assert Dispatcher(commerce.engine, remote).tick() is None
 
 
+def test_drained_commerce_continues_existing_case_and_idempotent_repair(commerce):
+    commerce.engine.settings.legacy_workflows = frozenset({"commerce"})
+    case_id, run_id, original = create(commerce)
+    commerce.engine.settings.legacy_workflows = frozenset()
+    assert commerce.create(original)["duplicate"]
+    with pytest.raises(DomainError) as rejected:
+        commerce.create(original.model_copy(update={"client_request_id": str(uuid4())}))
+    assert rejected.value.code == "LEGACY_INTAKE_CLOSED"
+    Runner(commerce.engine).execute(run_id)
+    report = commerce.result_view(case_id)
+    assert report["result"]["business_status"] == "passed", report["result"]
+    repair = RepairRequest(
+        expected_case_revision=1, investigation_result_hash=report["result_hash"],
+        client_request_id=str(uuid4()),
+    )
+    first = commerce.start_repair(case_id, repair)
+    replay = commerce.start_repair(case_id, repair)
+    assert replay["duplicate"] and replay["run_id"] == first["run_id"]
+
+
 def transport(commerce, run_id, tmp_path, lose_response=None):
     snapshot = commerce.engine.repairs.snapshot(run_id)
     path = tmp_path / "remote.json"

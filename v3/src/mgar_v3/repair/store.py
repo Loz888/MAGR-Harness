@@ -3,7 +3,7 @@
 import hashlib
 import json
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
@@ -163,11 +163,20 @@ class Repairs:
         }
 
     def create(self, request: RepairInput, permit: "LivePermit | None" = None) -> "Row":
+        if "issues" not in self.engine.settings.legacy_workflows:
+            with self.engine.transaction() as conn:
+                prior = conn.execute(
+                    "SELECT 1 FROM app.trigger_events WHERE source='cli' AND external_event_id=%s",
+                    (request.client_request_id,),
+                ).fetchone()
+            if not prior:
+                self.engine.settings.require_legacy_workflow("issues")
         prepared = self.prepare_create(request, permit)
         return self.commit_create(request, prepared, permit)
 
     def commit_create(
-        self, request: RepairInput, prepared: dict[str, Any], permit: "LivePermit | None" = None
+        self, request: RepairInput, prepared: dict[str, Any], permit: "LivePermit | None" = None,
+        *, intake: Literal["issues", "commerce"] = "issues",
     ) -> "Row":
         source = prepared["source"]
         snapshot_hash, scope_hash, event = (
@@ -176,8 +185,8 @@ class Repairs:
             prepared["event"],
         )
         with self.engine.transaction() as conn:
-            receipt = self.engine.ingest(
-                event, permit if request.execution_mode == "live" else None
+            receipt = self.engine._ingest(
+                event, permit if request.execution_mode == "live" else None, intake=intake,
             )
             assert receipt.run_id is not None
             if receipt.duplicate:

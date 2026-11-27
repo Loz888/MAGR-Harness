@@ -11,7 +11,7 @@ from psycopg.conninfo import make_conninfo
 from mgar_v3.coordination.engine import Engine
 from mgar_v3.domain import TriggerInput
 from mgar_v3.evidence.artifacts import ArtifactStore
-from mgar_v3.settings import Settings
+from mgar_v3.settings import COMPATIBLE_WORKFLOWS, Settings
 from mgar_v3.store.migrate import migrate
 
 
@@ -93,6 +93,8 @@ def settings(database: str, tmp_path) -> Settings:
         local_actor="owner",
         allowed_actors=["owner"],
         graph_version="r1-quotes-v1",
+        router_mode="fixture",
+        legacy_workflows=COMPATIBLE_WORKFLOWS,
     )
 
 

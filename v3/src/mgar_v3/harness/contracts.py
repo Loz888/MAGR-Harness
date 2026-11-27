@@ -138,7 +138,39 @@ def is_workspace_artifact(relative: str) -> bool:
     return _COVERAGE_PARALLEL_DATA.fullmatch(name) is not None
 
 
-def _within(path: str, roots: Sequence[str]) -> bool:
+class UnknownModelOutcome(DomainError):
+    """The request may have reached the provider; the result must not be retried."""
+
+    def __init__(self, message: str = "Model outcome is unknown") -> None:
+        super().__init__("HARNESS_MODEL_UNKNOWN", message, 409)
+
+
+def string_list_argument(value: Any) -> list[str] | None:
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        return None
+    return value
+
+
+def tool_path_arguments(arguments: dict[str, Any]) -> list[str] | None:
+    paths: list[str] = []
+    direct = arguments.get("path")
+    if isinstance(direct, str):
+        paths.append(direct)
+    edits = arguments.get("edits")
+    if edits is not None:
+        if not isinstance(edits, list):
+            return None
+        for item in edits:
+            if not isinstance(item, dict):
+                return None
+            path = item.get("path")
+            if not isinstance(path, str):
+                return None
+            paths.append(path)
+    return paths or None
+
+
+def path_within_scope(path: str, roots: Sequence[str]) -> bool:
     normalized = normalize_relative_path(path)
     for root in roots:
         prefix = normalize_relative_path(root)
@@ -270,10 +302,10 @@ class CapabilityGrant(Model):
     max_seconds: int = Field(default=120, ge=1, le=3600)
 
     def can_read(self, path: str) -> bool:
-        return _within(path, self.read_paths)
+        return path_within_scope(path, self.read_paths)
 
     def can_write(self, path: str) -> bool:
-        return _within(path, self.write_paths)
+        return path_within_scope(path, self.write_paths)
 
     def can_execute(self, argv: Sequence[str]) -> bool:
         if not self.execute or not argv:
@@ -938,6 +970,17 @@ class ToolRegistry(Protocol):
         context: ToolContext,
         cancellation: CancellationToken,
     ) -> HarnessToolResult: ...
+
+
+def declared_tools(registry: ToolRegistry) -> dict[str, ToolSpec]:
+    declared: dict[str, ToolSpec] = {}
+    for spec in registry.specs():
+        if spec.name in declared:
+            raise DomainError(
+                "HARNESS_TOOL_DUPLICATE", "Tool registry declared a duplicate name", 409
+            )
+        declared[spec.name] = spec
+    return declared
 
 
 @runtime_checkable

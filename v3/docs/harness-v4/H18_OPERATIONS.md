@@ -2,7 +2,15 @@
 
 ## 安装发行包
 
-在源码仓库执行 `make release RELEASE_OUTPUT=/path/to/magr-harness.tar.gz` 生成指定提交的发行包和 SHA-256。发行包含应用、依赖锁、迁移、Compose、沙箱定义和逐文件校验。校验后解包进入 `magr-harness`。需要 Python 3.12、uv、Docker 和 Docker Compose。备份和恢复另需与 PostgreSQL 服务器兼容的 `pg_dump` 和 `pg_restore`。
+在源码仓库的 `v3/` 下用以下命令从同一提交生成运行包与完整评测发行包。两条命令分别返回 SHA-256，输出路径需为新文件。
+
+```bash
+revision=$(git rev-parse HEAD)
+make release REVISION="$revision" RELEASE_OUTPUT=/path/to/magr-harness.tar.gz
+make release-full REVISION="$revision" FULL_RELEASE_OUTPUT=/path/to/magr-harness-full.tar.gz
+```
+
+运行包包含应用、依赖锁、41 个现行迁移、Compose、沙箱定义和逐文件校验。完整包另含冻结评测所用的源码、测试和公开 GA12 材料。两种包分别解压到自己的目录，并核对 `RELEASE.json` 中的提交。运行服务时进入对应的 `magr-harness` 目录。需要 Python 3.12、uv、Docker 和 Docker Compose。备份和恢复还需要与 PostgreSQL 服务器兼容的 `pg_dump` 和 `pg_restore`。
 
 ```bash
 make setup
@@ -17,7 +25,7 @@ make dev
 
 ## 诊断
 
-`make doctor` 返回 JSON。可使用 `uv run --frozen mgar doctor --project /path/to/project` 检查项目，或用 `--network-url https://example.com/` 在主机上检查指定 HTTPS 端点。
+`make doctor` 返回 JSON，数据库部分与已认证的 `GET /api/v3/readyz` 按同一份发行迁移文件名和 SHA-256 核验。升级、摘要不匹配或数据库版本较新时，就绪请求返回 HTTP 503 和对应诊断码。`GET /api/v3/healthz` 可独立探测进程存活。使用 `.venv/bin/mgar doctor --project /path/to/project` 可以检查项目，或用 `--network-url https://example.com/` 核查指定 HTTPS 端点。
 
 | 诊断 | 处理 |
 | --- | --- |
@@ -34,8 +42,8 @@ make dev
 在隔离或维护窗口停止派发并让 Run 到达安全点。先将当前数据库、CAS 和凭据密钥导出到新目录，记录所用发行提交。项目原件、Harness 工作区根目录和运行配置由原部署工具一并保存。运行新版本的 `make migrate` 和 `make doctor`，再启动控制器并核对原登录及历史 Run。重复执行迁移可核对待执行数量为零。
 
 ```bash
-uv run --frozen mgar ops backup /path/to/new-backup
-uv run --frozen mgar ops restore /path/to/new-backup \
+.venv/bin/mgar ops backup /path/to/new-backup
+.venv/bin/mgar ops restore /path/to/new-backup \
   --target-dsn-env MGAR_RESTORE_DATABASE_URL \
   --runtime /path/to/new-runtime
 ```
@@ -46,6 +54,6 @@ uv run --frozen mgar ops restore /path/to/new-backup \
 
 ## 指标与保留
 
-使用 `uv run --frozen mgar ops metrics --hours 24 --limit 200` 导出本机指标，或用 `--run-id` 查看单个 Run。结果包括 Harness 请求、Run 和操作标识，模型、工具、命令、验证和排队耗时，以及已确认和预占费用。HTTP 事件流的 `X-MGAR-Request-ID` 与断线记录相同，客户端可用 `Last-Event-ID` 续读。结果过多时返回 `truncated`，可按 Run 缩小范围。导出仅提取允许的字段，源码、模型上下文、命令参数、原始日志和凭据仍由原有访问权限控制。
+使用 `.venv/bin/mgar ops metrics --hours 24 --limit 200` 导出本机指标，或用 `--run-id` 查看单个 Run。结果包括 Harness 请求、Run 和操作标识，模型、工具、命令、验证和排队耗时，以及已确认和预占费用。HTTP 事件流的 `X-MGAR-Request-ID` 与断线记录相同，客户端可用 `Last-Event-ID` 续读。结果过多时返回 `truncated`，可按 Run 缩小范围。导出仅提取允许的字段，源码、模型上下文、命令参数、原始日志和凭据仍由原有访问权限控制。
 
 快照目录由操作者私有管理。保留最近一次已核验可恢复的快照及升级前快照。生成并验证新恢复点后，可清理过期的独立备份、发行归档和已外存的验收目录。CAS 与其数据库引用按同一恢复点保留。

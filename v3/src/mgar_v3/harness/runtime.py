@@ -38,39 +38,13 @@ from mgar_v3.harness.contracts import (
     VerificationRequest,
     Verifier,
     WorkspaceProvider,
+    declared_tools,
+    string_list_argument,
+    tool_path_arguments,
 )
-
-
-class UnknownModelOutcome(DomainError):
-    """The request may have reached the provider; the result must not be retried."""
-
-    def __init__(self, message: str = "Model outcome is unknown") -> None:
-        super().__init__("HARNESS_MODEL_UNKNOWN", message, 409)
-
-
-def _tool_list(value: Any) -> list[str] | None:
-    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        return None
-    return value
-
-
-def _path_arguments(arguments: dict[str, Any]) -> list[str] | None:
-    paths: list[str] = []
-    direct = arguments.get("path")
-    if isinstance(direct, str):
-        paths.append(direct)
-    edits = arguments.get("edits")
-    if edits is not None:
-        if not isinstance(edits, list):
-            return None
-        for item in edits:
-            if not isinstance(item, dict):
-                return None
-            path = item.get("path")
-            if not isinstance(path, str):
-                return None
-            paths.append(path)
-    return paths or None
+from mgar_v3.harness.contracts import (
+    UnknownModelOutcome as UnknownModelOutcome,
+)
 
 
 class HarnessRuntime:
@@ -120,7 +94,7 @@ class HarnessRuntime:
         model_calls = 0
         tool_calls = 0
         revision = 0
-        declared = self._declared_tools()
+        declared = declared_tools(self.tools)
         self._emit(task, "run_started", revision, {"task_kind": task.task_kind})
         last_verification: VerificationReceipt | None = None
         unresolved: list[str] = []
@@ -361,16 +335,6 @@ class HarnessRuntime:
             return
         receipts.append(receipt)
 
-    def _declared_tools(self) -> dict[str, ToolSpec]:
-        declared: dict[str, ToolSpec] = {}
-        for spec in self.tools.specs():
-            if spec.name in declared:
-                raise DomainError(
-                    "HARNESS_TOOL_DUPLICATE", "Tool registry declared a duplicate name", 409
-                )
-            declared[spec.name] = spec
-        return declared
-
     def _precheck(
         self,
         call: HarnessToolCall,
@@ -387,20 +351,20 @@ class HarnessRuntime:
                 "HARNESS_TOOL_UNDECLARED",
             )
         if spec.capability == "read":
-            paths = _path_arguments(call.arguments)
+            paths = tool_path_arguments(call.arguments)
             if paths is None or any(not grant.can_read(path) for path in paths):
                 return self._denied(
                     task, call, "read path is outside the grant", "HARNESS_READ_DENIED"
                 )
             return None
         if spec.capability == "write":
-            paths = _path_arguments(call.arguments)
+            paths = tool_path_arguments(call.arguments)
             if paths is None or any(not grant.can_write(path) for path in paths):
                 return self._denied(
                     task, call, "write path is outside the grant", "HARNESS_WRITE_DENIED"
                 )
             return None
-        argv = _tool_list(call.arguments.get("argv"))
+        argv = string_list_argument(call.arguments.get("argv"))
         if argv is None or not grant.can_execute(argv):
             return self._denied(
                 task, call, "command is outside the grant", "HARNESS_COMMAND_DENIED"

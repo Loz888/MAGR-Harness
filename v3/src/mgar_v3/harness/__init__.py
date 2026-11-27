@@ -1,5 +1,7 @@
 """Harness V4 contracts and reference composition."""
 
+from typing import TYPE_CHECKING
+
 from mgar_v3.harness.adapters import (
     HarnessToolRegistry,
     InMemoryBudgetLedger,
@@ -60,6 +62,7 @@ from mgar_v3.harness.contracts import (
     ToolContext,
     ToolRegistry,
     ToolSpec,
+    UnknownModelOutcome,
     VerificationCheck,
     VerificationReceipt,
     VerificationRequest,
@@ -89,7 +92,22 @@ from mgar_v3.harness.model import (
     adapter_for,
     estimate_tokens,
 )
-from mgar_v3.harness.runtime import HarnessRuntime, UnknownModelOutcome
+
+if TYPE_CHECKING:
+    from mgar_v3.harness.runtime import HarnessRuntime
+
+
+def __getattr__(name: str) -> type["HarnessRuntime"]:
+    if name == "HarnessRuntime":
+        from mgar_v3.harness.runtime import HarnessRuntime
+
+        return HarnessRuntime
+    raise AttributeError(name)
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))
+
 
 __all__ = [
     "ANTHROPIC_MESSAGES",

@@ -48,6 +48,7 @@ from mgar_v3.routing.live import load_router_permit
 from mgar_v3.routing.model import DeepSeekRouter
 from mgar_v3.routing.worker import FixtureRouter, RouterProvider, RouterWorker
 from mgar_v3.settings import ROOT, Settings
+from mgar_v3.store.migrate import MIGRATION_DIRECTORY, check_migrations, migration_manifest
 from mgar_v3.web_access import (
     SESSION_COOKIE,
     SESSION_SECONDS,
@@ -132,6 +133,7 @@ def create_app(
     draft_transport: Transport | None = None,
 ) -> FastAPI:
     configuration = settings or Settings()
+    required_migrations = migration_manifest(MIGRATION_DIRECTORY)
     provided = engine
     live_permit = None
     if configuration.live_profile_path and configuration.live_authorization_path:
@@ -622,9 +624,9 @@ def create_app(
         if supervisor is not None and supervisor.done():
             raise DomainError("SUPERVISOR_UNAVAILABLE", "Execution supervisor is unavailable", 503)
         with service.transaction() as conn:
-            migrations = conn.execute("SELECT count(*) AS n FROM app.schema_migrations").fetchone()
-            if migrations is None or migrations["n"] < 11:
-                raise DomainError("MIGRATIONS_PENDING", "Database migrations are incomplete", 503)
+            schema = check_migrations(conn, required_migrations)
+        if schema["code"] != "OK":
+            raise DomainError(schema["code"], "Database schema does not match this release", 503)
         return {"database": "ready", "release_status": "ENGINEERING_INCOMPLETE"}
 
     @app.post("/api/v3/events", status_code=202, dependencies=[Depends(authenticated)])

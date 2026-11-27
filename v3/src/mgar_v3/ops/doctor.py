@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import re
 import subprocess
 from pathlib import Path
@@ -17,35 +16,18 @@ from redis.exceptions import RedisError
 from mgar_v3.domain import DomainError
 from mgar_v3.harness.broker import IsolatedExecutionBroker, _docker_environment
 from mgar_v3.harness.product_runtime import product_readiness
-from mgar_v3.settings import ROOT, Settings
+from mgar_v3.settings import Settings
+from mgar_v3.store.migrate import MIGRATION_DIRECTORY, check_migrations, migration_manifest
 
 
 def migration_status(conn: psycopg.Connection[Any], directory: Path) -> dict[str, Any]:
-    required = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                for p in sorted(directory.glob("*.sql"))}
-    if not required:
-        return {"code": "MIGRATIONS_MISSING"}
-    table = conn.execute("SELECT to_regclass('app.schema_migrations')").fetchone()
-    if not table or not table[0]:
-        return {"code": "SCHEMA_NOT_INITIALIZED"}
-    applied = dict(conn.execute("SELECT name,sha256 FROM app.schema_migrations").fetchall())
-    unknown = sorted(applied.keys() - required.keys())
-    changed = sorted(name for name in applied.keys() & required.keys()
-                     if applied[name] != required[name])
-    pending = sorted(required.keys() - applied.keys())
-    if changed:
-        return {"code": "SCHEMA_CHECKSUM_MISMATCH", "files": changed}
-    if unknown:
-        return {"code": "SCHEMA_NEWER_THAN_RELEASE", "files": unknown}
-    if pending:
-        return {"code": "SCHEMA_UPGRADE_REQUIRED", "files": pending}
-    return {"code": "OK", "applied": len(applied), "latest": max(applied)}
+    return check_migrations(conn, migration_manifest(directory))
 
 
 def _postgres(settings: Settings) -> dict[str, Any]:
     try:
         with psycopg.connect(settings.database_url.get_secret_value(), connect_timeout=3) as conn:
-            return migration_status(conn, ROOT / "migrations")
+            return migration_status(conn, MIGRATION_DIRECTORY)
     except psycopg.Error as exc:
         details = str(exc).lower()
         if exc.sqlstate in {"28P01", "28000"} or "password authentication failed" in details:
