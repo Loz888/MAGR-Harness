@@ -1,0 +1,134 @@
+{
+  "schema_version": "magr-context-compaction-v2-protocol-v1",
+  "experiment_id": "E2-R2-256K",
+  "status": "DESIGNED_NOT_RUN",
+  "repository": "Loz888/MAGR-Harness",
+  "repository_head_at_design": "6a6b19664596a1ed212ea2d51f8205dabfe5a442",
+  "baseline_experiment": "v3/experiments/capability-eval-v1/phase2/e2",
+  "model": {
+    "provider": "deepseek",
+    "api": "chat.completions",
+    "base_url": "https://api.deepseek.com",
+    "model_id": "deepseek-flash",
+    "expected_release": "DeepSeek-V4.1-Flash-1017",
+    "verify_before_run": "GET /models",
+    "thinking": {
+      "type": "enabled",
+      "reasoning_effort": "max"
+    },
+    "max_tokens": 16384,
+    "stream": true,
+    "stream_options": {
+      "include_usage": true
+    },
+    "temperature": null
+  },
+  "context_budget": {
+    "total_tokens": 262144,
+    "input_tokens_max": 237568,
+    "output_tokens_max": 16384,
+    "framing_and_estimation_reserve_tokens": 8192,
+    "meaning": "client-enforced experiment budget; not the provider's maximum context window",
+    "full_history_target_input_tokens_min": 220000,
+    "full_history_target_input_tokens_max": 230000
+  },
+  "arms": [
+    {
+      "id": "A",
+      "name": "Full History",
+      "primary": true
+    },
+    {
+      "id": "B",
+      "name": "Truncation",
+      "primary": true
+    },
+    {
+      "id": "C",
+      "name": "Extractive Summary",
+      "primary": true
+    },
+    {
+      "id": "D",
+      "name": "MAGR Compaction V2",
+      "primary": true,
+      "features": [
+        "evidence-aware",
+        "runtime-managed-artifact-reader",
+        "multi-tool-call-validation",
+        "bounded-output-continuation",
+        "adaptive-context-budget"
+      ]
+    }
+  ],
+  "dataset": {
+    "development_tasks": 30,
+    "holdout_tasks": 10,
+    "repeats": 3,
+    "context_scales_tokens": [
+      262144
+    ],
+    "quality_trials": 480
+  },
+  "pilot": {
+    "development_tasks": 4,
+    "holdout_tasks": 2,
+    "repeats": 1,
+    "arms": 4,
+    "trials": 24,
+    "max_model_calls_per_trial": 4,
+    "budget_usd": 10,
+    "requires_explicit_approval": true
+  },
+  "concurrency": {
+    "levels": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "separate_from_quality_matrix": true,
+    "report": [
+      "actual_in_flight",
+      "requests_per_second",
+      "completed_trials_per_minute",
+      "request_p50_ms",
+      "request_p95_ms",
+      "request_p99_ms",
+      "trial_p50_ms",
+      "trial_p95_ms",
+      "trial_p99_ms",
+      "http_429",
+      "timeouts"
+    ]
+  },
+  "limits": {
+    "max_model_calls_per_trial": 4,
+    "max_continuations": 2,
+    "initial_compaction_fraction": 0.55,
+    "adaptive_increment": 0.1,
+    "max_compaction_fraction": 0.95
+  },
+  "acceptance": {
+    "noninferiority_success_rate_difference_lower_95ci": -0.05,
+    "holdout_success_rate_min": 0.9,
+    "failure_code_exact_match_min": 0.99,
+    "cursor_rejections": 0,
+    "multi_tool_protocol_errors": 0,
+    "partial_tool_execution": 0,
+    "permission_mutations": 0,
+    "evidence_and_artifact_byte_integrity": 1,
+    "cumulative_input_token_savings_lower_95ci_gt": 0,
+    "total_io_tokens_per_success_below_full_history": true,
+    "cost_per_success_below_full_history": true
+  },
+  "credentials": {
+    "environment_variable": "DEEPSEEK_API_KEY",
+    "must_not_be_committed": true
+  },
+  "execution_status": {
+    "source_code_changes": 0,
+    "api_requests_sent": 0,
+    "reason": "No local Work runtime/API credential or approved spend cap has been verified in this chat execution."
+  }
+}
