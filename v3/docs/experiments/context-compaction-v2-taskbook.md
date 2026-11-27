@@ -300,6 +300,82 @@ Pilot：
 - 报告请求级 P50/P95/P99、Trial 端到端 P50/P95/P99、成功吞吐 trials/min、API requests/s、429 数和失败数。
 - 并发实验独立计费，不与质量实验混算。
 
+## 5.5 公共 GitHub Benchmark Track（新增）
+
+主实验不能只依赖自建合成任务。E2-R2 同时引入公开 Benchmark，采用“公开基准复现 + MAGR 专项受控任务”双轨设计。公开 Benchmark 结果单独报告，不与原 E2-R1 的合成任务结果合并计算。
+
+### A. 长上下文与 Context Compaction
+
+1. **LongBench v2** — https://github.com/THUDM/LongBench
+   - 503 道多选题，覆盖单文档、多文档、长上下文学习、长对话、代码仓库理解和结构化数据理解；上下文长度跨越约 8K 至 2M，适合长上下文理解压力测试。
+   - 使用官方任务、原始上下文、官方答案与评测脚本。四组 A/B/C/D 对同一条样本运行。
+   - 先扫描并冻结每条样本的 Token 长度分布。优先抽取 Full History 在 237,568 输入 Token 上限内可容纳的样本，按长度分桶报告。
+   - 如果某条原始样本超过输入上限，不得偷偷截断后仍标记 Full History；应单独进入超长检索轨道，或从四臂主比较中排除并披露。
+   - 不得为了凑到 256K 而简单重复文本或随意拼接其他题目的内容。若需要 256K stress case，必须另标为 MAGR 自定义扩展集，公开原始样本 ID、追加干扰材料来源、拼接规则和 Hash，不能冒称官方 LongBench 成绩。
+
+2. **LongBench v1 / LongBench-E** — 同一仓库的 \`LongBench/\` 目录
+   - 用于与既有长文 QA、摘要、检索、代码补全任务做兼容性回归。
+   - 原始 LongBench 大多数样本约 5K–15K Token，因此不能单独证明 256K 场景有效；仅作为短/中上下文辅助层。
+
+### B. Agent Memory 与跨会话记忆
+
+3. **LongMemEval** — https://github.com/xiaowu0162/LongMemEval
+   - 500 道问题，覆盖信息抽取、多会话推理、知识更新、时间推理和拒答。
+   - LongMemEval-S 约 115K Token 量级的历史，可直接进入本轮 256K 客户端预算；LongMemEval-M 含约 500 个会话，作为更长历史与外部记忆检索轨道，运行前实际计量，超出 256K 的样本不得冒充单次 256K Full History。
+   - 保留官方数据版本、评测脚本和问题类型分层。Answer accuracy、session/turn recall、abstention 分开报告。
+
+4. **LongMemEval-V2** — https://github.com/xiaowu0162/LongMemEval-V2
+   - 面向 Agentic Context，使用长程多模态 Web-Agent 轨迹，评价记忆系统压缩证据后供下游问答使用的能力，并关注答案准确率和查询延迟。
+   - 作为 V2 的高相关外部验证轨道；先检查数据可访问性、模态依赖、许可和 API 成本，再冻结可运行子集。
+
+5. **MemoryAgentBench** — https://github.com/HUST-AI-HYZ/MemoryAgentBench
+   - 覆盖 Accurate Retrieval、Test-Time Learning、Long-Range Understanding、Conflict Resolution 四项能力；包含 EventQA、FactConsolidation 等数据。
+   - 采用其“inject once, query multiple times”交互形式，评估 Memory 写入/更新/冲突处理，不只测单轮压缩。
+   - 各能力分项报告，不合成一个未经定义的总分。
+
+6. **LoCoMo** — https://github.com/snap-research/locomo
+   - 包含 10 段长程对话及 QA、事件摘要标注。
+   - 作为低成本补充和错误分析集；只有 10 段对话，不能单独作为统计显著性或生产泛化结论的主要依据。
+
+### C. Retrieval 子基准（独立于 Context Compaction 主分数）
+
+7. **CoIR** — https://github.com/CoIR-team/coir
+   - 代码信息检索，10 个数据集、8 类任务、7 个领域、约 200 万文档。
+   - 适合验证 MAGR 的代码检索、BM25/Dense/RRF/Reranker；报告 nDCG@10、Recall@k、MRR、QPS、P50/P95/P99。
+
+8. **BRIGHT** — https://github.com/xlang-ai/BRIGHT
+   - 推理密集型检索，包含 12 个领域的数据；适合检验复杂问题下的检索质量，不等同于普通语义相似度测试。
+   - 报告 nDCG@10、Recall@k、检索延迟和重排开销。
+
+9. **BEIR** — https://github.com/beir-cellar/beir
+   - 15+ 异构 IR 数据集的统一评测框架；可选择 NFCorpus 等任务作为通用检索补充。
+   - 不应将所有数据集无差别混成一个分数，按数据集和任务类型分别报告。
+
+10. **CodeSearchNet** — https://github.com/github/CodeSearchNet
+    - 代码/自然语言检索数据及人工相关性标注仍可用于复现；该 GitHub 仓库已于 2023-04-11 归档，原挑战已结束。
+    - 作为历史兼容基线，不作为唯一或最新代码检索基准。
+
+### D. Coding 子基准（独立于 E2 主实验）
+
+11. **SWE-bench Verified** — https://github.com/SWE-bench/SWE-bench
+    - 500 个经工程师验证可解决的真实 GitHub Issue，采用 Docker 环境、Patch 应用和仓库测试判定。
+    - 用于单独评价 Coding Agent 质量；它不是 Context Compaction 专项基准，不能把 SWE-bench 通过率解释为上下文压缩收益。
+    - 需要固定数据集版本、容器镜像、依赖、测试命令、Patch 限制和预算。先运行小子集估算 DeepSeek 调用与 Docker 资源，再决定是否扩大。
+
+### E. Recovery 评测边界
+
+目前没有一个上述公开数据集能够直接替代 MAGR 的 Worker SIGKILL、Lease/Epoch Fencing、Operation Unknown、Outbox/Receipt 和 CAS 字节恢复测试。Recovery 继续使用仓库内冻结的 E02 / H12-R09 故障注入协议，并把公开 Coding Benchmark 的任务执行轨迹作为额外负载来源；不得声称 LongBench、LongMemEval 或 SWE-bench 本身验证了分布式恢复正确性。
+
+### F. 公共 Benchmark 接入与公平性规则
+
+- 每个外部仓库必须固定 commit SHA / release / 数据文件 SHA-256；禁止直接跟随 \`main\` 浮动版本。
+- 记录许可证、数据来源、使用限制、原始 split、样本 ID、答案文件 Hash、预处理脚本 Hash。
+- A/B/C/D 必须对同一题、同一原始上下文、同一 DeepSeek 模型、同一 System Prompt、同一工具 Schema、同一预算和同一评分器运行。
+- 公共 Benchmark 的公开标签不等同于独立私有 Holdout。开发调参可用公开 dev；最终结果使用官方 test 或冻结的未参与调参子集，并明确标注标签是否公开。
+- 不能把 LongBench 的 QA 准确率、LongMemEval 的记忆问答准确率、CoIR 的检索 nDCG 和 SWE-bench 的 issue resolution rate 加权成一个总成功率。
+- 公开数据集如需转换成 256K 上下文，必须保留官方原生长度轨道，并另建明确标记的 256K stress extension；扩展材料不得覆盖或泄露 gold evidence。
+- 公开基准结果与 MAGR 自建交接任务结果分开汇报；若样本重叠或曾用于调参，必须披露。
+
 ## 6. 指标与统计方法
 
 ### 6.1 Token 与成本
@@ -476,6 +552,10 @@ Pilot：
 - [ ] E2-R2 protocol.json。
 - [ ] E2-R2 manifest.json（含源文件、配置、Prompt、数据集和模型元数据 Hash）。
 - [ ] 冻结的 256K 开发集和独立持出集。
+- [ ] LongBench v2、LongMemEval / V2、MemoryAgentBench、LoCoMo 的公开基准适配器与冻结数据清单。
+- [ ] CoIR / BRIGHT / BEIR / CodeSearchNet 的独立 Retrieval 子基准报告。
+- [ ] SWE-bench Verified 的独立 Coding 子基准报告（若 Pilot 预算和运行环境允许）。
+- [ ] 所有公开 Benchmark 的 commit SHA、数据 Hash、许可证和 split 说明。
 - [ ] 离线四组上下文构建结果。
 - [ ] 真实 API 原始请求与响应账本（脱敏）。
 - [ ] 每请求 usage、成本、延迟和并发记录。
@@ -504,6 +584,16 @@ Pilot：
 - E2-R1 失败记录：../capability-eval-v1/phase2/e2/failures.md
 - E2-R1 机器指标：../capability-eval-v1/phase2/e2/metrics.json
 - E2-R1 工具诊断：../capability-eval-v1/phase2/e2/tool-diagnostics.json
+- LongBench v2：https://github.com/THUDM/LongBench
+- LongMemEval：https://github.com/xiaowu0162/LongMemEval
+- LongMemEval-V2：https://github.com/xiaowu0162/LongMemEval-V2
+- MemoryAgentBench：https://github.com/HUST-AI-HYZ/MemoryAgentBench
+- LoCoMo：https://github.com/snap-research/locomo
+- CoIR：https://github.com/CoIR-team/coir
+- BRIGHT：https://github.com/xlang-ai/BRIGHT
+- BEIR：https://github.com/beir-cellar/beir
+- CodeSearchNet：https://github.com/github/CodeSearchNet
+- SWE-bench：https://github.com/SWE-bench/SWE-bench
 - DeepSeek Models & Pricing：https://api-docs.deepseek.com/quick_start/pricing/
 - DeepSeek Chat Completions：https://api-docs.deepseek.com/api/create-chat-completion/
 - DeepSeek Models API：https://api-docs.deepseek.com/api/list-models/
