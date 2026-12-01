@@ -1,0 +1,224 @@
+{
+  "date_utc": "2026-12-01T14:43:29.321530+00:00",
+  "scope": "controller-owned synthetic Python export repair, real local Docker, no provider or platform calls",
+  "engineering_gate": "PASS",
+  "sa22_live_gate": "NOT_RUN",
+  "harness_commit": "0f978692a688dcac7303f14fbc84976954ad04b7",
+  "super_agent_commit": "d98c2f2f9d3974d1bab3515c5c8dc7e9d0fd6ee5",
+  "sandbox": {
+    "schema": "r03-sandbox-lock-v1",
+    "image": "mgar-v3-sandbox-r03:local",
+    "image_id": "sha256:7a4ba4574848782d2b58d8792bef371a9cea5479ba6ad2017970953670e5774f",
+    "base_image": "golang:1.27.1-bookworm",
+    "base_image_id": "sha256:5d12712a32f8abba7d2612d3aa1917b8524d2b0f090117ce89d86907f6aa8c1f",
+    "source_sha256": "9a6eec5ce1dbc356d12f866e0bccb5e704323ea825ce8343ba651042b4583262",
+    "bootstrap_sha256": "b98f0b656f7c74d1ab836c3d30681bc439f579de8af0d368253c65a085228193",
+    "runner_sha256": "012cbafebbd888e8cb476d5b3e9905978c0bbddcf2e6f7ab850bc8f5c40cf138",
+    "go_version": "go version go1.27.1 linux/amd64",
+    "python_version": "Python 3.11.2",
+    "built_at": "2026-12-01T14:36:34Z"
+  },
+  "gate": {
+    "command": "make verify TASK=SA22-HARNESS-REPAIR",
+    "counts": {
+      "tests": 48,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "exit_code": 0,
+    "source_sha256": "573e13faff69027ed21fc67e023074290f25266b95d9f5b1bc1a65a81f181032"
+  },
+  "worker_only_candidate": {
+    "status": "incomplete",
+    "missing": [
+      "baseline",
+      "final"
+    ],
+    "worker_receipt_ref": "a9f1601e4a8c3154bb3bd391901d7e20a66247bcaf0e08e0eb58ea8d49d350a6",
+    "exit_code": 0,
+    "self_check": "test_empty_export_includes_header (test_export.ExportTests.test_empty_export_includes_header) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nOK\n",
+    "observed_csv": "name\nalpha\n"
+  },
+  "independent_candidate": {
+    "status": "verified",
+    "request": {
+      "base_commit": "3aff12f0708c1d2086c279207072cb4c565b9398",
+      "baseline_tree": "2626ab5214be3eed1df4ee5997e2ecec4b6d537028d113808dd73973246013f1",
+      "coding_id": "1f547091-5573-4c44-b1ef-6d1e71d86e0f",
+      "execution_epoch": 1,
+      "existing_tests_hash": "90018c997e84d570d9a5e5b862af6160d26cf8d9997d13fd3920338481f35bd5",
+      "expected_failure_id": "last-row",
+      "final_tree": "58fa6ecb6b6f6e59622603c076acd28d6d3d56f8f7afa2c920901e7ed8c958a9",
+      "harness_commit": "0f978692a688dcac7303f14fbc84976954ad04b7",
+      "image_id": "sha256:7a4ba4574848782d2b58d8792bef371a9cea5479ba6ad2017970953670e5774f",
+      "probe": {
+        "asset_sha256": "21e3acacb618e1bf4c0d54c0bd7c898472004373dfae9a7bb9c193d481ef4dae",
+        "case_ids": [
+          "last-row"
+        ],
+        "plan_id": "export-last-row",
+        "runner": "python-json-v1",
+        "schema_version": "harness-public-probe-plan-v1"
+      },
+      "repository": "fixture/sa22-export",
+      "run_id": "3d9f4757-b5b9-40ca-bb58-718bb5162041",
+      "schema_version": "sa22-harness-repair-v1",
+      "super_agent_commit": "d98c2f2f9d3974d1bab3515c5c8dc7e9d0fd6ee5",
+      "ticket_id": "40db2b10-ad85-4bb5-a143-94a3bbe68473"
+    },
+    "request_sha256": "8c9e284ef21e6af80733ff4df19487af4752d220096c6bf90831ac21cbc28d4e",
+    "phases": {
+      "baseline": {
+        "report_ref": "5ec4dfd9cb050ebf1bdb0252bf6968f4628e6f396a31cf28274ec314007c9c44",
+        "environment_spec_hash": "0d54b9c899b9f7807bc25309618e902a7a9559b7659f42666f8cb29574dfd706",
+        "commands": [
+          {
+            "suite_id": "target-behavior",
+            "argv": [
+              "python3",
+              "-B",
+              "/harness-public-probe/21e3acacb618e1bf4c0d54c0bd7c898472004373dfae9a7bb9c193d481ef4dae.py"
+            ],
+            "exit_code": 1,
+            "environment_hash": "c6632595c64a9b567ee770d5293c9c8fbfdb4173590b1b757ce1907b9579e90e",
+            "log_hash": "a8aa6ab3c5cf7a907ac9fdc895f14d74bbd56ada63883bde39be28e9f4d5875b",
+            "log_complete": true,
+            "log_truncated": false,
+            "receipt_ref": "99ea2786c4e1d1a38729da1858349dd9393f04eb090794a190afbcc12bbdf110",
+            "cases": [
+              {
+                "test_id": "last-row",
+                "outcome": "failed"
+              }
+            ],
+            "log": "HARNESS_PUBLIC_PROBE_V1 {\"plan_id\": \"export-last-row\", \"asset_sha256\": \"21e3acacb618e1bf4c0d54c0bd7c898472004373dfae9a7bb9c193d481ef4dae\", \"cases\": [{\"id\": \"last-row\", \"status\": \"assertion_failed\"}]}\n"
+          },
+          {
+            "suite_id": "existing-regression",
+            "argv": [
+              "python3",
+              "-I",
+              "-B",
+              "-c",
+              "import sys, unittest; sys.path.append('/workspace'); unittest.main(module=None)",
+              "discover",
+              "-s",
+              "tests",
+              "-v"
+            ],
+            "exit_code": 0,
+            "environment_hash": "c6632595c64a9b567ee770d5293c9c8fbfdb4173590b1b757ce1907b9579e90e",
+            "log_hash": "ff7152fca2bacd4a3ffece1cb49fd0c95828ab52a052f7bfb6689fbd85ea54dc",
+            "log_complete": true,
+            "log_truncated": false,
+            "receipt_ref": "2cac80c9c1a1b6446549021edbf2a496b3c2d085a54f5e9ffbe40cfacee821fe",
+            "cases": [
+              {
+                "test_id": "test_empty_export_includes_header (test_export.ExportTests.test_empty_export_includes_header)",
+                "outcome": "passed"
+              }
+            ],
+            "log": "test_empty_export_includes_header (test_export.ExportTests.test_empty_export_includes_header) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nOK\n"
+          }
+        ]
+      },
+      "final": {
+        "report_ref": "f0822871d3e7af405373787ee81510af0594b17e010f84cf49a4770fc3e65dc5",
+        "environment_spec_hash": "0d54b9c899b9f7807bc25309618e902a7a9559b7659f42666f8cb29574dfd706",
+        "commands": [
+          {
+            "suite_id": "target-behavior",
+            "argv": [
+              "python3",
+              "-B",
+              "/harness-public-probe/21e3acacb618e1bf4c0d54c0bd7c898472004373dfae9a7bb9c193d481ef4dae.py"
+            ],
+            "exit_code": 0,
+            "environment_hash": "c6632595c64a9b567ee770d5293c9c8fbfdb4173590b1b757ce1907b9579e90e",
+            "log_hash": "a2b7192de11cb9763e5e470a4234ae512264530abd4b032d11574d8536d3787d",
+            "log_complete": true,
+            "log_truncated": false,
+            "receipt_ref": "c54341962a008b92803fb6c193fd88617d0161a5fffe51fac21398eb4d4584d3",
+            "cases": [
+              {
+                "test_id": "last-row",
+                "outcome": "passed"
+              }
+            ],
+            "log": "HARNESS_PUBLIC_PROBE_V1 {\"plan_id\": \"export-last-row\", \"asset_sha256\": \"21e3acacb618e1bf4c0d54c0bd7c898472004373dfae9a7bb9c193d481ef4dae\", \"cases\": [{\"id\": \"last-row\", \"status\": \"passed\"}]}\n"
+          },
+          {
+            "suite_id": "existing-regression",
+            "argv": [
+              "python3",
+              "-I",
+              "-B",
+              "-c",
+              "import sys, unittest; sys.path.append('/workspace'); unittest.main(module=None)",
+              "discover",
+              "-s",
+              "tests",
+              "-v"
+            ],
+            "exit_code": 0,
+            "environment_hash": "c6632595c64a9b567ee770d5293c9c8fbfdb4173590b1b757ce1907b9579e90e",
+            "log_hash": "ff7152fca2bacd4a3ffece1cb49fd0c95828ab52a052f7bfb6689fbd85ea54dc",
+            "log_complete": true,
+            "log_truncated": false,
+            "receipt_ref": "4763ec8a6126e87b5f6a501de97eda121cce26d85eb925778b41e9f660f167b5",
+            "cases": [
+              {
+                "test_id": "test_empty_export_includes_header (test_export.ExportTests.test_empty_export_includes_header)",
+                "outcome": "passed"
+              }
+            ],
+            "log": "test_empty_export_includes_header (test_export.ExportTests.test_empty_export_includes_header) ... ok\n\n----------------------------------------------------------------------\nRan 1 test in 0.000s\n\nOK\n"
+          }
+        ]
+      }
+    }
+  },
+  "cross_repo_tree_check": {
+    "super_agent_commit": "d98c2f2f9d3974d1bab3515c5c8dc7e9d0fd6ee5",
+    "harness_commit": "0f978692a688dcac7303f14fbc84976954ad04b7",
+    "request_sha256": "8c9e284ef21e6af80733ff4df19487af4752d220096c6bf90831ac21cbc28d4e",
+    "baseline_tree": "2626ab5214be3eed1df4ee5997e2ecec4b6d537028d113808dd73973246013f1",
+    "final_tree": "58fa6ecb6b6f6e59622603c076acd28d6d3d56f8f7afa2c920901e7ed8c958a9"
+  },
+  "additional_checks": {
+    "runtime_wheel_cli_check_exit": 0,
+    "source_archive_tests_passed": 2,
+    "ruff": "PASS",
+    "mypy_checked_files": 344
+  },
+  "legacy_comparison": {
+    "base_commit": "6a6b19664596a1ed212ea2d51f8205dabfe5a442",
+    "targets": [
+      "tests/test_harness_headless.py",
+      "tests/test_h12_r05_reporters.py"
+    ],
+    "base_and_candidate": {
+      "passed": 26,
+      "failed": 12
+    },
+    "failures": [
+      "tests/test_h12_r05_reporters.py::test_actual_fixed_reporter_observes_every_test_and_failure[unittest]",
+      "tests/test_h12_r05_reporters.py::test_actual_fixed_reporter_observes_every_test_and_failure[go]",
+      "tests/test_h12_r05_reporters.py::test_actual_fixed_reporter_observes_every_test_and_failure[node]",
+      "tests/test_h12_r05_reporters.py::test_actual_fixed_reporter_observes_every_test_and_failure[mocha]",
+      "tests/test_h12_r05_reporters.py::test_actual_fixed_reporter_observes_every_test_and_failure[ava]",
+      "tests/test_h12_r05_reporters.py::test_new_summary_requires_independent_dimensions_and_never_totals_unknown_as_zero[valid]",
+      "tests/test_h12_r05_reporters.py::test_new_summary_requires_independent_dimensions_and_never_totals_unknown_as_zero[dimensions-missing]",
+      "tests/test_h12_r05_reporters.py::test_new_summary_requires_independent_dimensions_and_never_totals_unknown_as_zero[seal]",
+      "tests/test_h12_r05_reporters.py::test_new_summary_requires_independent_dimensions_and_never_totals_unknown_as_zero[tree]",
+      "tests/test_h12_r05_reporters.py::test_new_summary_requires_independent_dimensions_and_never_totals_unknown_as_zero[required]",
+      "tests/test_h12_r05_reporters.py::test_new_summary_requires_independent_dimensions_and_never_totals_unknown_as_zero[count-missing]",
+      "tests/test_h12_r05_reporters.py::test_new_summary_requires_independent_dimensions_and_never_totals_unknown_as_zero[null]"
+    ],
+    "reasons": [
+      "5 language cases require the historical H12 sandbox-lock.json",
+      "7 summary cases require matching frozen H00 bytes"
+    ]
+  }
+}

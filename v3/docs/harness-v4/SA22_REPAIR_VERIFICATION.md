@@ -4,7 +4,15 @@ Harness 在隔离环境上验证两份封存的代码树，交付与当前候选
 
 ## 准备验证请求
 
-在具备本地 Docker 的 Linux 验证主机上，从 `v3/` 运行 `make setup` 和 `make sandbox-build`。后者将本次生成的镜像 ID 写入 `.local/r03/sandbox-lock.json`。验证控制器保存这份锁、探针和证据，Worker 只能写自己的任务工作区。两个源码目录由控制器从同一任务的基线和最后一次编辑后的工作区分别封存。CLI 是本机操作入口，目录由部署方指定。网络请求仅传业务标识和哈希，接入方从自己的授权记录解析快照及证据位置。
+验证主机需要 Linux、Git、Make、uv、Python 3.12 和可访问的本地 Docker。首次安装时，进入 `v3/` 后执行以下命令。仓库的构建脚本从本机读取指定基础镜像，并将构建得到的镜像 ID 写入 `.local/r03/sandbox-lock.json`。
+
+```bash
+make setup
+docker pull golang:1.27.1-bookworm
+make sandbox-build
+```
+
+验证控制器保存这份锁、探针和证据，Worker 只能写自己的任务工作区。两个源码目录由控制器从同一任务的基线和最后一次编辑后的工作区分别封存。CLI 是本机操作入口，目录由部署方指定。网络请求仅传业务标识和哈希，接入方从自己的授权记录解析快照及证据位置。
 
 控制器按以下时序生成 `sa22-harness-repair-v1` 的 JSON 文件。
 
@@ -50,3 +58,7 @@ Harness 在隔离环境上验证两份封存的代码树，交付与当前候选
 业务端仅接受控制器持有的证据库和登记的回执引用。更新最终树、Run 或执行代次后，以新绑定复查。业务状态仍由 Engine 在当前授权下写入。
 
 在源码目录 `v3/` 可运行 `make setup-evaluation` 和 `make verify TASK=SA22-HARNESS-REPAIR` 复跑受控用例。实群验收需在两库都接线后分别核对已验证的补丁、原话题送达回执及审查入口的仓库权限。
+
+## 已复验的工程候选
+
+Harness `0f97869` 的注册验收共 48 项，全部通过。首个候选通过 Worker 自检后仍丢失最后一行，独立证据缺失，判定为 `incomplete`。第二个候选在同一 Docker 镜像中复现了基线丢行，修复后通过冻结探针和原有回归，已安装的运行时 CLI 复查为 `verified`。固定 Super-Agent 版本单独计算的两份代码树哈希与回执一致。旧 H12 对照中的 12 项失败在升级前后均可复现。两库完整提交、镜像 ID、逐命令退出码、日志和旧用例清单见[工程验收记录](accept/SA22-HARNESS-REPAIR/engineering.json)。
