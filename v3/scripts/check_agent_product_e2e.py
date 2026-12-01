@@ -8,6 +8,7 @@ No real model requests are allowed. Only a uniquely named disposable DB is mutat
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import secrets
 import socket
@@ -28,55 +29,30 @@ from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
 
 from mgar_v3.api import create_app
-from mgar_v3.harness.contracts import sha256_text
 from mgar_v3.harness.service import CodingTaskRequest, DeterministicCodingModel
 from mgar_v3.settings import ROOT, Settings
 from mgar_v3.store.migrate import migrate
 
 
-class ControlledWorkflow(DeterministicCodingModel):
-    """Tool proposals for new-file and green-baseline acceptance, with no inference."""
+class ControlledStaticSite(DeterministicCodingModel):
+    """Build a static preview with controlled tool calls."""
 
-    def __init__(self, scenario: str) -> None:
-        self.scenario = scenario
+    def __init__(self) -> None:
         self.step = 0
 
     def complete(self, request, cancellation):
         cancellation.ensure_active()
         step = self.step
         self.step += 1
-        if self.scenario == "static":
-            if step == 0:
-                files = {
-                    "index.html": "<!doctype html><html><head>"
-                    '<link rel="stylesheet" href="app.css">'
-                    '<script src="app.js" defer></script></head><body><h1>Preview fixture</h1>'
-                    '<p id="status">Loading</p></body></html>',
-                    "app.css": "h1 { color: rgb(17, 94, 89); }\n",
-                    "app.js": 'document.getElementById("status").textContent="JS READY";\n',
-                }
-                return self._tool(
-                    request,
-                    "apply_edits",
-                    {
-                        "expected_tree": request.workspace_tree,
-                        "edits": [
-                            {
-                                "path": path,
-                                "expected_sha256": None,
-                                "create": True,
-                                "content": content,
-                            }
-                            for path, content in files.items()
-                        ],
-                    },
-                )
-            if step == 1:
-                return self._tool(request, "run_command", {"command_id": "build"})
-            return self._text("页面已创建并通过构建/内容检查；未运行行为测试。")
         if step == 0:
-            return self._tool(request, "read_file", {"path": "calc.py"})
-        if step == 1:
+            files = {
+                "index.html": "<!doctype html><html><head>"
+                '<link rel="stylesheet" href="app.css">'
+                '<script src="app.js" defer></script></head><body><h1>Preview fixture</h1>'
+                '<p id="status">Loading</p></body></html>',
+                "app.css": "h1 { color: rgb(17, 94, 89); }\n",
+                "app.js": 'document.getElementById("status").textContent="JS READY";\n',
+            }
             return self._tool(
                 request,
                 "apply_edits",
@@ -84,35 +60,18 @@ class ControlledWorkflow(DeterministicCodingModel):
                     "expected_tree": request.workspace_tree,
                     "edits": [
                         {
-                            "path": "test_regression.py",
+                            "path": path,
                             "expected_sha256": None,
                             "create": True,
-                            "content": "import unittest\nfrom calc import add\n"
-                            "class Regression(unittest.TestCase):\n"
-                            "    def test_both_operands(self): self.assertEqual(add(2, 3), 5)\n",
+                            "content": content,
                         }
+                        for path, content in files.items()
                     ],
                 },
             )
-        if step in {2, 4}:
-            return self._tool(request, "run_tests", {"command_id": "tests"})
-        if step == 3:
-            old = "def add(a, b):\n    return a - b\n"
-            return self._tool(
-                request,
-                "apply_edits",
-                {
-                    "expected_tree": request.workspace_tree,
-                    "edits": [
-                        {
-                            "path": "calc.py",
-                            "expected_sha256": sha256_text(old),
-                            "content": "def add(a, b):\n    return a + b\n",
-                        }
-                    ],
-                },
-            )
-        return self._text("新增回归测试复现了未覆盖的问题，修复后两项测试通过。")
+        if step == 1:
+            return self._tool(request, "run_command", {"command_id": "build"})
+        return self._text("页面已创建并通过构建/内容检查；未运行行为测试。")
 
 
 def run(output: Path) -> None:
@@ -210,9 +169,7 @@ def run(output: Path) -> None:
                     }
                 )
                 if "静态页面" in request.objective:
-                    return ControlledWorkflow("static")
-                if "回归复现" in request.objective:
-                    return ControlledWorkflow("regression")
+                    return ControlledStaticSite()
                 comment = "注释" in request.objective
                 return DeterministicCodingModel(
                     task_kind=request.task_kind,
@@ -246,6 +203,8 @@ def run(output: Path) -> None:
                 time.sleep(0.05)
             assert server.started, "Disposable UI server did not start"
             with sync_playwright() as p:
+                # Readiness can inspect the real Docker runtime while the dialog is open.
+                expect.set_options(timeout=60_000)
                 browser = p.chromium.launch(headless=True)
                 page = browser.new_page(viewport={"width": 1440, "height": 1000})
                 page.on("pageerror", lambda error: errors.append(str(error)))
@@ -283,7 +242,7 @@ def run(output: Path) -> None:
                         requests.append({"path": path, "body": request.post_data_json})
 
                 page.on("request", observe)
-                page.goto("http://127.0.0.1:18081/")
+                page.goto("http://127.0.0.1:18081/repo")
                 expect(page.locator("#auth-title")).to_have_text("创建你的管理员账户")
                 page.locator("#username").fill(username)
                 page.locator("#password").fill(password)
@@ -312,7 +271,7 @@ def run(output: Path) -> None:
                 checks.append("project registration and once-per-project cumulative budget grant")
 
                 def finish(previous_task_id: str = "") -> dict:
-                    until = time.monotonic() + 100
+                    until = time.monotonic() + 360
                     detail = None
                     while time.monotonic() < until:
                         page.wait_for_timeout(200)
@@ -342,12 +301,16 @@ def run(output: Path) -> None:
                             return detail
                     raise AssertionError("Task did not finish: " + str(detail))
 
-                page.locator("#product-input").fill("修复 add 的加法错误，并运行测试验证。")
+                page.locator("#product-input").fill(
+                    "修复 add 的加法错误。\ntest_calc.py::AddTests::test_positive"
+                )
                 page.locator("#product-send").click()
                 first = finish()
                 assert (project / "calc.py").read_text().endswith("return a - b\n")
-                assert result_rows[0]["tests"]["run"] == 2
-                assert result_rows[0]["tests"]["failed"] == 0
+                behavior, regression = result_rows[0]["bugfix_conditions"]
+                assert behavior["status"] == regression["status"] == "passed"
+                assert regression["evidence"][0]["tests_run"] == 2
+                assert regression["evidence"][0]["tests_failed"] == 0
                 checks.append(
                     "natural language triggers real Docker fail-edit-pass; "
                     "original project unchanged"
@@ -478,20 +441,51 @@ def run(output: Path) -> None:
                     "    def test_zero(self): self.assertEqual(add(2, 0), 2)\n"
                 )
                 open_project(uncovered)
-                page.locator("#product-input").fill(
-                    "修复未被现有测试覆盖的加法错误，先新增回归复现再修复。"
-                )
+                page.locator("#product-bugfix-start").click()
+                dialog = page.get_by_role("dialog", name="Python 缺陷复现用例")
+                dialog.get_by_label("要修复的问题").fill("修复未被现有测试覆盖的加法错误。")
+                dialog.get_by_label("行为断言或已有测试").fill("assert calc.add(2, 3) == 5")
+                dialog.get_by_role("button", name="确认并填入输入框").click()
                 page.locator("#product-send").click()
                 green = finish()
-                assert result_rows[-1]["intent"] == "bugfix"
-                assert result_rows[-1]["tests"]["run"] == 2
-                assert result_rows[-1]["tests"]["failed"] == 0
-                assert "test_regression.py" in result_rows[-1]["diff"]
-                page.screenshot(path=str(output / "browser-green-baseline.png"), full_page=True)
-                checks.append(
-                    "green baseline permits adding a failing reproducer, fixing, "
-                    "then passing regression"
+                task = result_rows[-1]
+                assert task["intent"] == task["task_kind"] == "bugfix"
+                behavior, regression = task["bugfix_conditions"]
+                assert behavior["status"] == regression["status"] == "passed"
+                before, after = behavior["evidence"]
+                assert before["tree_hash"] == task["tree_before"]
+                assert after["tree_hash"] == regression["evidence"][0]["tree_hash"] == (
+                    task["tree_after"]
                 )
+                assert before["public_probe"]["plan_hash"] == after["public_probe"]["plan_hash"]
+                assert regression["evidence"][0]["tests_run"] == 1
+                assert not regression["evidence"][0]["tests_failed"]
+                expect(page.get_by_text("修复前 · 目标断言失败，已复现")).to_be_visible()
+                expect(page.get_by_text("修复后 · 目标断言通过", exact=True)).to_be_visible()
+                expect(page.get_by_text("原项目回归 · 通过 · 1 项测试，0 项失败")).to_be_visible()
+                patch_url = page.get_by_role("link", name="下载补丁").get_attribute("href")
+                patch = page.request.get("http://127.0.0.1:18081" + patch_url)
+                assert patch.ok and hashlib.sha256(patch.body()).hexdigest() == task["patch_sha256"]
+                page.screenshot(path=str(output / "browser-green-baseline.png"), full_page=True)
+                original = next(
+                    item["body"] for item in reversed(requests)
+                    if item["path"].endswith("/sessions")
+                )
+                replay = page.request.post(
+                    "http://127.0.0.1:18081/api/v3/agent/sessions",
+                    headers={"Origin": "http://127.0.0.1:18081", "X-CSRF-Token": csrf},
+                    data=original,
+                )
+                assert replay.ok, replay.text()
+                assert replay.json()["duplicate"] and replay.json()["task_id"] == task["task_id"]
+                page.get_by_role("button", name="应用变更到项目").click()
+                expect(page.get_by_text("已应用到项目。", exact=True)).to_be_visible()
+                assert (uncovered / "calc.py").read_text().endswith("return a + b\n")
+                checks.append(
+                    "the frozen assertion fails before the patch, passes after it, and "
+                    "the original suite and downloaded patch match the receipts"
+                )
+                checks.append("replaying the bugfix request returns the same task before applying")
                 assert len({first["session_id"], static["session_id"], green["session_id"]}) == 3
                 grant_calls = [item for item in requests if item["path"].endswith("/authorization")]
                 task_calls = [
@@ -502,13 +496,10 @@ def run(output: Path) -> None:
                 assert len(grant_calls) == 3 and len(task_calls) == 4
                 assert set(task_calls[0]["body"]) == {"project_id", "text", "client_id"}
                 assert set(task_calls[1]["body"]) == {"text", "client_id"}
-                assert [row["kind"] for row in model_inputs] == ["feature"] * 4
-                assert [row["intent"] for row in model_inputs] == [
-                    "bugfix",
-                    "feature",
-                    "feature",
-                    "bugfix",
+                assert [row["kind"] for row in model_inputs] == [
+                    "bugfix", "feature", "feature", "bugfix"
                 ]
+                assert all(row["kind"] == row["intent"] for row in model_inputs)
                 checks.append(
                     "no task-kind, replacement hint or repeated consent supplied by the browser"
                 )

@@ -639,7 +639,7 @@ class ProductCodingToolRegistry(CodingToolRegistry):
     ) -> HarnessToolResult:
         if call.name == "run_tests":
             command = self.runtime_plan.commands.get("tests")
-            if command is not None and super().resolve_command(call) is not None:
+            if command is not None and super().resolve_command(call) == command.argv:
                 return self._run_product_command(
                     call.model_copy(update={
                         "name": "run_command", "arguments": {"command_id": "tests"}

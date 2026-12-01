@@ -5,15 +5,15 @@ from __future__ import annotations
 import hashlib
 import json
 import shlex
-from dataclasses import asdict, dataclass, replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import ValidationError
 
-from mgar_v3.domain import DomainError, digest
+from mgar_v3.domain import DomainError
 from mgar_v3.general_agent.capabilities import CapabilityAccess
-from mgar_v3.general_agent.coding import to_coding_request
+from mgar_v3.general_agent.coding import from_coding_request, to_coding_request
 from mgar_v3.general_agent.coding_executor_contract import CODING_CAPABILITIES, CodingDispatch
 from mgar_v3.general_agent.contracts import OutcomeArtifact, TaskSnapshot
 from mgar_v3.general_agent.graph_store import NodeClaim, NodeReceipt
@@ -21,10 +21,11 @@ from mgar_v3.general_agent.verification_contracts import (
     CodingDiff,
     CodingProof,
     CodingRun,
+    CriterionBinding,
     EvidenceObservation,
     ResultDraft,
+    StoredVerificationReport,
     VerificationPlan,
-    VerificationReport,
     VerificationStep,
 )
 from mgar_v3.harness.coding_loop import ServicePlan, ServiceReceipt
@@ -54,6 +55,7 @@ class CodingOptions:
     new_text: str = ""
     test_argv: tuple[str, ...] = ()
     service_plan: ServicePlan | None = None
+    behavior_case: str = ""
 
 
 def _deny() -> DomainError:
@@ -90,6 +92,18 @@ def _verified_result(engine: Engine, row: Row) -> tuple[dict[str, Any], Verifica
     ):
         raise _invalid()
     return result, verification
+
+
+def _bugfix_proofs(result: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    from mgar_v3.harness.acceptance import PYTHON_BUGFIX_REVISION, bugfix_conditions
+
+    if (result.get("acceptance_task") or {}).get("acceptance_revision") != PYTHON_BUGFIX_REVISION:
+        return {}
+    return {
+        item["condition_id"]: item
+        for item in bugfix_conditions(result)
+        if item["status"] == "passed"
+    }
 
 
 def _special_output(
@@ -155,10 +169,23 @@ def check_coding_proof(
     ):
         return None
     result, verification = _verified_result(engine, row)
-    if (
-        verification.tree_hash != proof.tree_sha256
-        or _special_output(proof.kind, row, result, verification) != output
-    ):
+    if verification.tree_hash != proof.tree_sha256:
+        return None
+    if proof.kind == "coding_behavior":
+        condition = _bugfix_proofs(result).get("reported_behavior")
+        patch = result.get("diff")
+        if condition is None or not isinstance(patch, str) or not patch or patch.encode() != output:
+            return None
+        evidence = engine.artifacts.put(
+            json.dumps(
+                condition,
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode()
+        )
+        return row["updated_at"], evidence
+    if _special_output(proof.kind, row, result, verification) != output:
         return None
     return row["updated_at"], row["result_hash"]
 
@@ -172,6 +199,8 @@ class CodingExecutor:
         self.engine, self.harness = engine, harness
 
     def start(self, claim: NodeClaim, access: CapabilityAccess, options: CodingOptions) -> str:
+        from mgar_v3.harness.service import coding_request_digest
+
         if claim.capability_id not in CODING_CAPABILITIES:
             raise _deny()
         path = normalize_relative_path(options.target_path)
@@ -180,7 +209,8 @@ class CodingExecutor:
         task = self.engine.general_tasks.get(claim.task_id)
         request = to_coding_request(task.spec, project_id=task.require_project())
         if (
-            (request.task_kind != "inspect" and not options.approved)
+            (options.behavior_case and request.task_kind != "bugfix")
+            or (request.task_kind != "inspect" and not options.approved)
             or (request.task_kind in {"bugfix", "feature", "refactor"} and not options.old_text)
             or (
                 request.task_kind not in {"bugfix", "feature", "refactor"}
@@ -205,11 +235,12 @@ class CodingExecutor:
             old_text=options.old_text,
             new_text=options.new_text,
             test_command=shlex.join(options.test_argv),
+            behavior_case=options.behavior_case,
         )
         dispatch = CodingDispatch(
             claim=claim,
             access=access,
-            request_sha256=digest(asdict(request)),
+            request_sha256=coding_request_digest(request),
             limits=BudgetLimits(
                 max_model_calls=resources.model_calls,
                 max_tool_calls=resources.tool_calls,
@@ -346,6 +377,11 @@ class CodingExecutor:
             )
             return content
 
+        regression_ids: set[str] | None = None
+        proofs = _bugfix_proofs(result) if task.spec.coding_policy == "bugfix" else {}
+        if regression := proofs.get("project_regression"):
+            regression_ids = {item["receipt_id"] for item in regression["evidence"]}
+
         for index, (key, kind) in enumerate(self._outputs(binding.claim, task).items()):
             if kind in {"report", "service_receipt"}:
                 proof_kind: Literal["coding_inspect", "coding_service"] = (
@@ -373,11 +409,13 @@ class CodingExecutor:
                     item
                     for item in reversed(raw_receipts)
                     if self._passing_test(item, verification, task)
+                    and (regression_ids is None or item.receipt_id in regression_ids)
                 ),
                 None,
             )
             if test is None:
                 raise _invalid()
+            test_bytes = test.model_dump_json().encode()
             test_sha = add_evidence(
                 CodingRun(
                     id=f"coding-test-{index}",
@@ -386,8 +424,11 @@ class CodingExecutor:
                     tree_sha256=test.tree_hash,
                     environment_sha256=test.environment_hash,
                     argv=test.argv,
+                    receipt_sha256=hashlib.sha256(test_bytes).hexdigest()
+                    if regression_ids
+                    else None,
                 ),
-                test.model_dump_json().encode(),
+                test_bytes,
             )
             if kind == "test_receipt":
                 artifacts[key] = test_sha
@@ -402,6 +443,18 @@ class CodingExecutor:
             if not diff.changes or not diff.patch or diff.tree_after != verification.tree_hash:
                 raise _invalid()
             artifacts[key] = self.engine.artifacts.put(diff.patch.encode())
+            if "reported_behavior" in proofs:
+                proof_steps.append(
+                    CodingProof(
+                        id=f"coding-behavior-{index}",
+                        kind="coding_behavior",
+                        output_id=key,
+                        harness_task_id=row["task_id"],
+                        harness_run_id=row["run_id"],
+                        harness_result_sha256=row["result_hash"],
+                        tree_sha256=verification.tree_hash,
+                    )
+                )
             add_evidence(
                 CodingDiff(
                     id=f"coding-diff-{index}",
@@ -432,24 +485,53 @@ class CodingExecutor:
 
     def verification(
         self, claim: NodeClaim, access: CapabilityAccess, *, verifier: str
-    ) -> VerificationReport:
+    ) -> StoredVerificationReport:
         """Create an attestation with the existing GA05 verifier; publication stays separate."""
         row, _ = self._bound_row(claim, access)
         task = self.engine.general_tasks.get(claim.task_id)
         if row["actor"] == verifier or task.plan_version is None:
             raise _deny()
         steps, artifacts, observations = self._materials(task, row)
+        # Only canonical, service-authored facts can be discharged automatically.
+        # In particular a custom criterion can reuse an existing output and ID.
+        request = to_coding_request(task.spec, project_id=task.require_project())
+        canonical = from_coding_request(request).success_criteria
+        kinds_by_output = {
+            "report": {"coding_inspect"},
+            "service": {"coding_service"},
+        }
+        if request.task_kind == "bugfix":
+            kinds_by_output.update(patch={"coding_diff", "coding_behavior"}, tests={"coding_test"})
+        links = []
+        for criterion in task.spec.success_criteria:
+            needed = kinds_by_output.get(criterion.id)
+            if criterion not in canonical or needed is None:
+                continue
+            applicable = [
+                step
+                for step in steps
+                if step.output_id in criterion.deliverable_ids
+                and step.kind in needed
+                and (not isinstance(step, CodingRun) or step.receipt_sha256 is not None)
+            ]
+            if {step.kind for step in applicable} == needed:
+                links.append(
+                    CriterionBinding(
+                        criterion_id=criterion.id, step_ids=tuple(step.id for step in applicable)
+                    )
+                )
         plan = VerificationPlan(
             task_id=task.task_id,
             task_revision=task.revision,
             plan_version=task.plan_version,
             expected_outputs=task.spec.deliverables,
             verification_steps=steps,
+            criterion_bindings=tuple(links),
         )
         store: GeneralVerificationStore = self.engine.general_verification
-        key = store.install(plan, task.version)
+        key = store.install(plan, task.version, replay_existing_v1=True)
         for step_id, entry in observations.items():
-            store.capture(key, step_id, entry)
+            store.capture(key, step_id, entry, replay=True)
         draft = ResultDraft(
             summary=f"Verified Coding run {row['run_id']}.",
             outputs=tuple(

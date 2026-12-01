@@ -34,7 +34,12 @@ from pydantic import Field, ValidationError
 
 from mgar_v3.context.compactor import estimate_tokens
 from mgar_v3.domain import DomainError, Model, digest
-from mgar_v3.harness.acceptance import AcceptanceBinding, AcceptanceContract, contract_for
+from mgar_v3.harness.acceptance import (
+    PYTHON_BUGFIX_REVISION,
+    AcceptanceBinding,
+    AcceptanceContract,
+    contract_for,
+)
 from mgar_v3.harness.coding_guidance import CODING_GUIDANCE
 from mgar_v3.harness.contracts import (
     BudgetLedger,
@@ -93,6 +98,7 @@ from mgar_v3.harness.output_protocol import (
     numeric_argument_feedback,
     validate_tool_calls,
 )
+from mgar_v3.harness.product_probe import original_suite_issue, suite_observation
 from mgar_v3.harness.project_guidance import GUIDANCE_REQUIRED, GuidanceDelivery
 from mgar_v3.harness.public_feedback import PublicFeedbackPolicy, task_semantics_hash
 from mgar_v3.harness.resource_context import project_resources
@@ -2307,6 +2313,12 @@ class CodingLoop:
                 return self._finish(
                     state, "blocked", "PUBLIC_PROBE_BASELINE_INVALID", result.content
                 )
+            if command_id == "tests" and state.task.acceptance_revision == PYTHON_BUGFIX_REVISION:
+                inventory = suite_observation(receipt)
+                if not inventory.complete:
+                    return self._finish(
+                        state, "blocked", "PRODUCT_REGRESSION_INCOMPLETE", inventory.detail,
+                    )
             if command_id == "public_probe":
                 outcome = (receipt.public_probe or {}).get("outcome")
                 if outcome not in {"red", "green"} or (
@@ -3076,6 +3088,23 @@ class CodingLoop:
             if _is_test_path(path) and path not in current.files
         )
         weakened_tests = _weakened_test_files(state.baseline_files, dict(current.files))
+        if task.acceptance_revision == PYTHON_BUGFIX_REVISION:
+            # Rerun the original Python suite and collection configuration. The
+            # submitted implementation can add tests, but cannot replace its oracle.
+            config_names = {
+                "pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "pyproject.toml",
+                "setup.cfg", "tox.ini", "conftest.py",
+            }
+            protected = {
+                path for path in state.baseline_files if _is_test_path(path)
+            } | {
+                path for path in state.baseline_files.keys() | current.files.keys()
+                if path.rsplit("/", 1)[-1] in config_names
+            }
+            weakened_tests = sorted(
+                path for path in protected
+                if state.baseline_files.get(path) != current.files.get(path)
+            )
         if deleted_tests:
             tests_weakened = True
             missing.append("the removed test files")
@@ -3105,6 +3134,10 @@ class CodingLoop:
                 check = verifier_checks.get(item.requirement_id or "")
                 detail = check.detail if check is not None else "no matching receipt"
                 is_passed = check is not None and check.status == "passed"
+                if (task.acceptance_revision == PYTHON_BUGFIX_REVISION and item.kind == "behavior"
+                        and tree == plan.checkpoint_tree):
+                    is_passed = False
+                    detail = "Fixing the reported input requires a change to the checkpoint tree."
                 evidence: tuple[str, ...] = (
                     (check.receipt_id,) if check is not None and check.receipt_id else ()
                 )
@@ -3120,6 +3153,20 @@ class CodingLoop:
                             detail += (
                                 f"; tests_run {final.tests_run} < baseline {baseline.tests_run}"
                             )
+                if (task.acceptance_revision == PYTHON_BUGFIX_REVISION
+                        and item.kind == "regression" and is_passed):
+                    original = next((r for r in state.receipts
+                                     if r.operation_id.endswith(":baseline:tests")
+                                     and r.tree_hash == plan.checkpoint_tree), None)
+                    verified = next((r for r in state.receipts
+                                     if check and r.receipt_id == check.receipt_id), None)
+                    issue = (
+                        original_suite_issue(
+                            original, verified, state.baseline_files, current.files,
+                        ) if original and verified else "Original regression receipt is missing"
+                    )
+                    if issue:
+                        is_passed, tests_weakened, detail = False, True, issue
                 if deleted_tests:
                     is_passed = False
                     detail += "; tests removed: " + ", ".join(deleted_tests)
@@ -3313,6 +3360,15 @@ class CodingLoop:
                         )
                     )
                     missing.append("a cited evidence trail")
+        for clause in contract.required_checks:
+            if clause.kind == "public_requirement" and not clause.evidence_check_ids:
+                detail = ("Additional instruction has no frozen behavior check: "
+                          + clause.description)
+                status[clause.id] = ("unmet", detail, ())
+                missing.append(detail)
+                checks.append(VerificationCheck(
+                    requirement_id=clause.id, status="missing", detail=detail,
+                ))
         if tests_weakened:
             missing.append("the original number of tests")
         passed = [item_id for item_id, value in status.items() if value[0] == "passed"]

@@ -6,6 +6,8 @@
 
 ## 分镜
 
+公开检出可在 `v3/` 运行 `make setup-evaluation` 和 `make demo-repo`，生成固定快照与缺陷说明。下文的 `make demo` 评分步骤还需要评测方单独提供的隐藏测试、预期改动和参考修复。
+
 ### 0:00–0:10 任务与边界
 
 展示 `v3/docs/v35/PRODUCT.md` 第 1 节与终端：

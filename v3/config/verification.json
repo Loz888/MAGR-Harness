@@ -1009,13 +1009,13 @@
     "components": {
       "docs": "product_description_90s_demo_and_evaluation_index_with_live_fixture_separation",
       "demo_repo": "pinned_click_snapshot_copied_offline_with_sha256_digest_check_and_overwrite_guard",
-      "demo_run": "single_adversarial_fixture_task_via_make_demo_real_docker_report_not_overwritten",
-      "aggregate": "engineering_pass_live_model_fail_live_github_write_not_run_live_agent_fail_security_pass",
+      "demo_run": "public_snapshot_and_sha256_offline; scored_fixture_requires_separate_evaluator_assets",
+      "aggregate": "published_historical_gate_records_checked_against_documentation",
       "model": "not_used",
       "github": "not_used",
-      "postgres": "real",
-      "redis": "real",
-      "docker": "real_pinned_r03_image_observed_by_demo_run",
+      "postgres": "not_used",
+      "redis": "not_used",
+      "docker": "not_used",
       "live": "inherited_from_e01_e02_e03_not_rerun"
     },
     "tests": [
@@ -2338,6 +2338,26 @@
       "tests/test_general_agent_ga12.py"
     ],
     "timeout_seconds": 180
+  },
+  "M1-PYTHON-BUGFIX": {
+    "components": {
+      "entry": "project assistant with a controlled model and real PostgreSQL",
+      "verification": "frozen behavior case and original regression suite in the locked sandbox",
+      "patch": "downloaded diff recreates exact final bytes and apply preserves prior local edits"
+    },
+    "pytest_node_selectors": true,
+    "tests": [
+      "tests/test_product_python_probe.py",
+      "tests/test_harness_product_service.py",
+      "tests/test_harness_product_api.py::test_public_natural_session_continues_after_completion_and_applies_verified_diff",
+      "tests/test_harness_product_api.py::test_repair_requires_a_target_and_freezes_the_selected_existing_test",
+      "tests/test_harness_product_api.py::test_h13_web_sdk_and_headless_share_the_authoritative_result",
+      "tests/test_harness_h17.py::test_h17_paired_product_runs[addition-repair]",
+      "tests/test_harness_v4_h03.py::test_downloaded_patch_recreates_exact_workspace_bytes",
+      "tests/test_harness_v4_h03.py::test_diff_rejects_missing_or_inexact_baseline_bytes",
+      "tests/test_harness_v4_h03.py::test_verified_apply_binds_unchanged_files_and_preserves_local_edits"
+    ],
+    "timeout_seconds": 750
   },
   "GA13": {
     "components": {

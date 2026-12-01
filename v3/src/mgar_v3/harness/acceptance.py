@@ -13,6 +13,12 @@ from mgar_v3.domain import DomainError, Model, digest
 if TYPE_CHECKING:
     from mgar_v3.harness.contracts import TaskBinding
 
+PYTHON_BUGFIX_REVISION = "python-bugfix-v1"
+BUGFIX_CONDITIONS = {
+    "reported_behavior": ("修复指定输入", ("reproduction", "behavior")),
+    "project_regression": ("保留原有行为", ("regression",)),
+}
+
 HASH = r"^[a-f0-9]{64}$"
 
 
@@ -77,7 +83,8 @@ class AcceptanceContract(Model):
             raise ValueError("Acceptance contract hash, revision or required IDs differ")
         mechanical = {c.id for c in self.required_checks if c.kind != "public_requirement"}
         if not mechanical or any(
-            not c.evidence_check_ids or not set(c.evidence_check_ids).issubset(mechanical)
+            (not c.evidence_check_ids and self.catalog_revision != PYTHON_BUGFIX_REVISION)
+            or not set(c.evidence_check_ids).issubset(mechanical)
             for c in self.required_checks if c.kind == "public_requirement"
         ):
             raise ValueError("Public clauses must retain explicit existing check associations")
@@ -186,9 +193,13 @@ def contract_for(
         required=True, requirement_id=i.get("requirement_id"),
     ) for i in items if i["required"])
     ids = tuple(c.id for c in checks)
+    links = {
+        text: tuple(c.id for c in checks if c.kind in kinds)
+        for text, kinds in BUGFIX_CONDITIONS.values()
+    } if task.acceptance_revision == PYTHON_BUGFIX_REVISION else {}
     checks += tuple(ContractCheck(
         id="public." + digest(text)[:16], kind="public_requirement",
-        description=text, required=True, evidence_check_ids=ids,
+        description=text, required=True, evidence_check_ids=links.get(text, () if links else ids),
     ) for text in task.public_requirements)
     if previous is not None:
         current = {c.id: c for c in checks}
@@ -214,6 +225,89 @@ def contract_for(
         "affected_check_ids": [c.id for c in checks],
     }
     return AcceptanceContract.model_validate({**data, "acceptance_hash": digest(data)})
+
+
+def bugfix_conditions(result: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Resolve each product condition to the Coding checks and their original receipts."""
+    from mgar_v3.harness.contracts import (
+        ExecutionReceipt,
+        TaskBinding,
+        VerificationReceipt,
+        execution_matches,
+    )
+
+    task = TaskBinding.model_validate(result["acceptance_task"])
+    contract = AcceptanceContract.model_validate(result["acceptance_contract"])
+    contract.assert_task(task)
+    items = {i["item_id"]: i for i in result["checklist"]["items"]}
+    contract.assert_checklist(result["checklist"]["items"])
+    receipts = [ExecutionReceipt.model_validate(raw) for raw in result["receipts"]]
+    verification = (
+        VerificationReceipt.model_validate(result["verification"])
+        if result.get("verification") else None
+    )
+    if verification is not None:
+        contract.assert_binding(verification.acceptance_binding, "verifier")
+        if verification.verification_id != digest(
+            verification.model_dump(mode="json", exclude={"verification_id"})
+        ):
+            raise DomainError("HARNESS_BUGFIX_UNVERIFIED", "验证回执内容已变化。", 409)
+    binding = verification.acceptance_binding if verification else None
+    clauses = {c.description: c for c in contract.required_checks if c.kind == "public_requirement"}
+    if task.acceptance_revision != PYTHON_BUGFIX_REVISION or result["task_id"] != task.task_id:
+        raise DomainError("HARNESS_BUGFIX_UNVERIFIED", "缺陷用例与验收契约不符。", 409)
+    conditions = []
+    for condition_id, (text, kinds) in BUGFIX_CONDITIONS.items():
+        clause = clauses[text]
+        evidence = []
+        passed = bool(verification and verification.task_id == task.task_id
+                      and verification.tree_hash == result["tree_after"])
+        passed = passed and tuple(items[k]["kind"] for k in clause.evidence_check_ids) == kinds
+        if condition_id == "reported_behavior" and result["tree_before"] == result["tree_after"]:
+            passed = False
+        for check_id in clause.evidence_check_ids:
+            item = items[check_id]
+            kind = item["kind"]
+            baseline = kind == "reproduction"
+            tree = result["tree_before" if baseline else "tree_after"]
+            requirement = next(req for req in task.requirements
+                               if req.requirement_id == item["requirement_id"])
+            linked = (binding.check_evidence.get(check_id, ()) if binding else ())
+            phase = "baseline" if baseline else "regression" if kind == "regression" else "final"
+            # A blocked run may stop before issuing a verifier binding. Show its raw
+            # observation without promoting it to a passed condition.
+            matching = [
+                r for r in receipts
+                if r.tree_hash == tree and r.argv == requirement.command_argv
+                and (":baseline:" in r.operation_id) == baseline
+            ]
+            receipt = next((r for r in matching if r.receipt_id in linked), None)
+            proved = (
+                receipt is not None and item["status"] == "passed" and kind in kinds
+                and receipt.receipt_id in item["evidence"]
+                and execution_matches(task, requirement, receipt)
+                and (bool(receipt.public_probe and receipt.public_probe.get("outcome") == "red")
+                     if baseline else receipt.status == "passed" and receipt.exit_code == 0
+                     and receipt.tests_run >= requirement.min_tests and not receipt.tests_failed)
+            )
+            passed = passed and proved
+            observed = receipt or (matching[-1] if matching else None)
+            if observed:
+                view = observed.model_dump(mode="json", include={
+                    "receipt_id", "tree_hash", "argv", "status", "tests_run", "tests_failed",
+                })
+                if observed.public_probe:
+                    view["public_probe"] = {
+                        k: observed.public_probe[k] for k in
+                        ("plan_hash", "asset_sha256", "cases", "outcome", "reason_code")
+                    }
+                evidence.append({"phase": phase, **view})
+        conditions.append({
+            "condition_id": condition_id, "description": text,
+            "status": "passed" if passed else "unverified",
+            "check_ids": list(clause.evidence_check_ids), "evidence": evidence,
+        })
+    return conditions
 
 
 def score_binding(

@@ -80,6 +80,7 @@ a { color: var(--accent); text-underline-offset: .18em; }
 .clarify button { margin-top: 12px; }
 .panel ol, .panel ul { padding-left: 23px; margin-bottom: 0; }
 .panel li { margin: 6px 0; }
+#general-verification, #general-deliverables { overflow-wrap: anywhere; }
 .panel .step-state { margin-left: 8px; color: var(--muted); font-size: 12px; }
 .input-area { padding: 10px 0 18px; }
 .composer { border: 1px solid #bac9c7; border-radius: 13px; box-shadow: 0 5px 15px #243f3611; padding: 12px; background: #fff; }

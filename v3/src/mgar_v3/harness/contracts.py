@@ -677,9 +677,15 @@ class WorkspaceEdit(Model):
 
 class WorkspaceChange(Model):
     path: str
-    change: Literal["added", "modified"]
+    change: Literal["added", "modified", "deleted"]
     before_sha256: str | None
-    after_sha256: str
+    after_sha256: str | None
+
+    @model_validator(mode="after")
+    def valid_postimage(self) -> Self:
+        if (self.change == "deleted") != (self.after_sha256 is None):
+            raise ValueError("Only a deleted file has no postimage")
+        return self
 
 
 class WorkspaceDiff(Model):

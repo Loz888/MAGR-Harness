@@ -29,15 +29,14 @@ Python 包发行名为 `magr-harness`。现有 `mgar` CLI、`mgar_v3` Python 导
 
 ## 历史评测演示
 
-在完整源码中运行 `make setup-evaluation`，并按上述说明启用演示所需的入口。
+在 Git 检出中运行 `make setup-evaluation`。公开任务清单和快照可用于生成示例仓库和运行文档检查。
 
 ```bash
-make demo          # 单任务 adversarial fixture 评测：真实 Docker，零付费
 make demo-repo     # 生成固定 Commit 的示例仓库与缺陷说明（不联网）
 make verify TASK=V35-D01
 ```
 
-`make demo` 覆盖：固定 Commit 快照 → 基线复现 → 结构化补丁 → 首轮失败保留 → 二轮修复 → 公开/隐藏测试回执 → sealed Review Bundle → `waiting_approval`（禁止发布）。报告写入 `.local/demo-v35/report-<UTC>/`，目录不可覆盖。
+在另行配备完整评分字段、隐藏测试和参考修复的评测环境中，按上述说明启用历史演示入口，再执行 `make demo`。它通过真实 Docker 运行单任务 fixture 评测，保留基线失败、逐轮补丁、公开和隐藏测试回执。最终的 Review Bundle 停在 `waiting_approval`，报告写入 `.local/demo-v35/report-<UTC>/`。
 
 Web 与 CLI 的任务视图完全一致：
 

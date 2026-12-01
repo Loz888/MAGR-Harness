@@ -197,7 +197,7 @@ def run(output: Path) -> None:
                 return
             route.fulfill(json=data)
             return
-        if path == "/":
+        if path == "/repo":
             file = ROOT / "web/agent.html"
         elif path.startswith("/static/"):
             file = ROOT / "web" / path.removeprefix("/static/")
@@ -241,6 +241,30 @@ def run(output: Path) -> None:
             "commands": [{"argv": ["python3", "-m", "unittest"], "exit_code": 0}],
             "patch_url": "/api/v3/harness/tasks/" + task_id + "/patch",
         }
+        if "\nassert calc.add(" in text:
+            behavior = []
+            for phase, tree, outcome in [("baseline", "a", "red"), ("final", "f", "green")]:
+                behavior.append({
+                    "phase": phase, "receipt_id": phase + "-receipt", "tree_hash": tree * 64,
+                    "argv": ["python3", "-B", "/harness-public-probe/" + "c" * 64 + ".py"],
+                    "status": "failed" if outcome == "red" else "passed",
+                    "tests_run": 1, "tests_failed": int(outcome == "red"),
+                    "public_probe": {"outcome": outcome, "asset_sha256": "c" * 64,
+                                     "cases": [{"id": "add-example", "detail": (
+                                         "Observed -1, expected 5" if outcome == "red"
+                                         else "Observed 5, expected 5"
+                                     )}]},
+                })
+            result.update(patch_sha256="d" * 64, patch_base_tree="b" * 64, bugfix_conditions=[
+                {"condition_id": "reported_behavior", "description": "修复指定输入",
+                 "status": "passed", "evidence": behavior},
+                {"condition_id": "project_regression", "description": "保留原有行为",
+                 "status": "passed", "evidence": [{
+                    "phase": "regression", "receipt_id": "suite-receipt", "tree_hash": "f" * 64,
+                    "argv": ["python3", "-m", "unittest"], "status": "passed",
+                    "tests_run": 2, "tests_failed": 0,
+                }]},
+            ])
         results[task_id] = result
         session["turns"].append(
             {"task_id": task_id, "text": text, "status": result["status"], "result": result}
@@ -253,7 +277,7 @@ def run(output: Path) -> None:
         page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.route("**/*", route_request)
-        page.goto("http://127.0.0.1:18881/")
+        page.goto("http://127.0.0.1:18881/repo")
         expect(page.locator("#product-panel")).to_be_visible()
         expect(page.locator("#product-setup-action")).to_have_text("设置权限")
         expect(page.locator("#coding-panel")).to_be_hidden()
@@ -326,11 +350,28 @@ def run(output: Path) -> None:
         reject_once[0] = True
         fail_once[0] = True
         page.locator("#product-input").fill("修复加法错误")
+        page.locator("#product-bugfix-start").click()
+        case_dialog = page.get_by_role("dialog", name="Python 缺陷复现用例")
+        case_dialog.get_by_label("行为断言或已有测试").fill("test_calc.py::CalcTest::test_add")
+        case_dialog.get_by_role("button", name="确认并填入输入框").click()
+        expect(page.locator("#product-input")).to_have_value(
+            "修复加法错误\ntest_calc.py::CalcTest::test_add"
+        )
+        page.locator("#product-bugfix-case").click()
+        expect(case_dialog.get_by_label("行为断言或已有测试")).to_have_value(
+            "test_calc.py::CalcTest::test_add"
+        )
+        case_dialog.get_by_label("行为断言或已有测试").fill("assert calc.add(2, 3) == 5")
+        case_dialog.get_by_role("button", name="确认并填入输入框").click()
+        repair_text = "修复加法错误\nassert calc.add(2, 3) == 5"
+        expect(page.locator("#product-input")).to_have_value(repair_text)
+        assert not any(c["method"] == "POST" and c["path"].endswith("/sessions") for c in calls)
+        checks.append("a confirmed assertion or existing test stays editable before send")
         page.locator("#product-send").click()
         expect(page.locator("#product-error")).to_contain_text("受控配置阻塞")
         page.locator("#product-send").click()
         expect(page.locator("#product-error")).to_contain_text("受控临时失败")
-        expect(page.locator("#product-input")).to_have_value("修复加法错误")
+        expect(page.locator("#product-input")).to_have_value(repair_text)
         page.locator("#product-send").click()
         expect(page.locator(".product-turn")).to_have_count(1)
         initial = [
@@ -341,9 +382,26 @@ def run(output: Path) -> None:
         assert initial[0]["body"]["client_id"] != initial[1]["body"]["client_id"]
         assert initial[1]["body"] == initial[2]["body"]
         assert set(initial[2]["body"]) == {"text", "project_id", "client_id"}
+        assert initial[2]["body"]["text"] == repair_text
         checks.append(
             "natural-language-only request; ambiguous retry retains client identity and input"
         )
+        verification = page.locator(".product-bugfix-results").first
+        for label in [
+            "修复指定输入 · 已验证", "保留原有行为 · 已验证", "修复前 · 目标断言失败，已复现",
+            "修复后 · 目标断言通过", "原项目回归 · 通过 · 2 项测试，0 项失败",
+        ]:
+            expect(verification.get_by_text(label, exact=True)).to_be_visible()
+        verification.locator("summary").first.click()
+        for ref in [
+            "baseline-receipt", "a" * 64, "c" * 64, "add-example", "python3 -B",
+            "Observed -1, expected 5",
+        ]:
+            expect(verification.locator("details").first).to_contain_text(ref)
+        patch = page.locator(".product-result > .github-exact-version").first
+        for name, hash_digit in [("累计补丁基树", "b"), ("补丁结果树", "f"), ("补丁 SHA-256", "d")]:
+            expect(patch).to_contain_text(name + " " + hash_digit * 64)
+        checks.append("bugfix reports identify both test trees, the original suite and patch base")
 
         page.locator("#product-input").fill("再补一个回归测试")
         expect(page.locator("#product-send")).to_be_enabled()
@@ -387,6 +445,19 @@ def run(output: Path) -> None:
 
         page.reload()
         expect(page.locator(".product-turn")).to_have_count(2)
+        expect(verification.get_by_text("修复指定输入 · 已验证", exact=True)).to_be_visible()
+        behavior = next(iter(results.values()))["bugfix_conditions"][0]
+        baseline = behavior["evidence"][0]
+        baseline["public_probe"]["outcome"] = "green"
+        baseline["status"] = "passed"
+        behavior.update(status="unverified", evidence=[baseline])
+        page.reload()
+        for label in [
+            "修复指定输入 · 待核验", "修复前 · 目标断言通过，未复现",
+            "修复后 · 未取得回执", "保留原有行为 · 已验证",
+        ]:
+            expect(verification.get_by_text(label, exact=True)).to_be_visible()
+        checks.append("unreproduced behavior and missing final receipt remain visible after reload")
         expect(page.locator("#product-project")).to_have_value("workspace-demo")
         expect(page.locator("#product-project")).to_be_enabled()
         checks.append("page reload restores the persistent conversation and project binding")

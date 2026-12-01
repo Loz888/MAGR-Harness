@@ -11,22 +11,30 @@ from test_general_agent_ga01 import create, outcome_for, spec
 from test_general_agent_ga02 import allowed, capability, claim, graph, node, receipt, start
 from test_general_agent_ga04 import Transport, approve, bound_receipt, prepare
 
-from mgar_v3.domain import DomainError
+from mgar_v3.domain import DomainError, digest
 from mgar_v3.effects.dispatcher import GeneralActionDispatcher
 from mgar_v3.general_agent import verification_store
 from mgar_v3.general_agent.actions import ActionTarget
 from mgar_v3.general_agent.capabilities import CapabilityRegistry
-from mgar_v3.general_agent.contracts import Deliverable, OutcomeArtifact, SourceRef, TaskPlan
+from mgar_v3.general_agent.contracts import (
+    Deliverable,
+    OutcomeArtifact,
+    SourceRef,
+    SuccessCriterion,
+    TaskPlan,
+)
 from mgar_v3.general_agent.verification_contracts import (
     BrowserState,
     Citation,
     CodingDiff,
     CodingRun,
+    CriterionBinding,
     EvidenceObservation,
     ExternalAction,
     Numeric,
     ResultDraft,
     VerificationPlan,
+    VerificationPlanV1,
 )
 from mgar_v3.harness.contracts import ExecutionProvenance, ExecutionReceipt, WorkspaceDiff
 
@@ -54,6 +62,15 @@ def pin(engine, task, *steps, **changes):
         plan_version=task.plan_version,
         expected_outputs=changes.pop("expected_outputs", task.spec.deliverables),
         verification_steps=steps,
+        criterion_bindings=changes.pop(
+            "criterion_bindings",
+            (
+                CriterionBinding(
+                    criterion_id=task.spec.success_criteria[0].id,
+                    step_ids=tuple(s.id for s in steps),
+                ),
+            ),
+        ),
         **changes,
     )
     store = engine.general_verification
@@ -85,9 +102,11 @@ def capture(store, key, step, content_hash, *, source=None, collector="collector
     )
 
 
-def research(engine, *, managed=False):
+def research(engine, *, managed=False, criteria=None):
     src = SourceRef(kind="web", reference=RESEARCH, version="v1")
     value = allowed().model_copy(update={"source_refs": (src,)})
+    if criteria is not None:
+        value = value.model_copy(update={"success_criteria": criteria})
     report_hash = put(engine, f"{EXCERPT}\nSource: {RESEARCH}\n".encode())
     original = put(engine, f"Published source\n{EXCERPT}\n".encode())
     if managed:
@@ -115,6 +134,85 @@ def research(engine, *, managed=False):
         max_age_seconds=120,
     )
     return task, step, report_hash
+
+
+def test_shared_report_citation_does_not_prove_an_explanation(engine):
+    criteria = tuple(
+        SuccessCriterion(id=key, description=text, deliverable_ids=("result",))
+        for key, text in (("quote", "Quote the pinned source"), ("explain", "Explain differences"))
+    )
+    task, step, artifact = research(engine, managed=True, criteria=criteria)
+    store, key = pin(
+        engine,
+        task,
+        step,
+        criterion_bindings=(CriterionBinding(criterion_id="quote", step_ids=(step.id,)),),
+    )
+    version = capture(store, key, step.id, step.source_sha256, source=step.source)
+    review = store.verify(key, draft(artifact), verifier="reviewer")
+    quote, explanation = review.criterion_results
+    assert quote.status == "verified" and quote.step_ids == (step.id,)
+    receipt = json.loads(engine.artifacts.read(quote.receipt_sha256))
+    assert receipt["deliverables"] == [{"deliverable_id": "result", "sha256": artifact}]
+    evidence = json.loads(engine.artifacts.read(receipt["evidence_sha256"][0]))
+    assert evidence["checks"] == [review.check_results[0].model_dump(mode="json")]
+    assert evidence["checks"][0]["evidence_version"] == version
+    assert explanation.status == "unverified" and explanation.receipt_sha256 is None
+    assert review.outcome is None and store.get(review.report_id) == review
+    assert store.for_task(task) == review
+    with pytest.raises(DomainError):
+        store.publish(review.report_id)
+
+
+def test_each_criterion_receipt_uses_its_own_check_and_output_version(engine):
+    criteria = tuple(
+        SuccessCriterion(
+            id=key, description=f"Quote {key} from the source", deliverable_ids=("result",)
+        )
+        for key in ("first", "second")
+    )
+    task, first, report_hash = research(engine, criteria=criteria)
+    second = first.model_copy(update={"id": "second-quote", "excerpt": "SDK"})
+    store, key = pin(
+        engine,
+        task,
+        first,
+        second,
+        criterion_bindings=(
+            CriterionBinding(criterion_id="first", step_ids=(first.id,)),
+            CriterionBinding(criterion_id="second", step_ids=(second.id,)),
+        ),
+    )
+    for step in (first, second):
+        capture(store, key, step.id, step.source_sha256, source=step.source)
+    verified = store.verify(key, draft(report_hash), verifier="reviewer")
+    a, b = verified.criterion_results
+    assert verified.status == "verified" and a.receipt_sha256 != b.receipt_sha256
+    for item, check in zip((a, b), verified.check_results, strict=True):
+        receipt = json.loads(engine.artifacts.read(item.receipt_sha256))
+        manifest = json.loads(engine.artifacts.read(receipt["evidence_sha256"][0]))
+        assert manifest["checks"] == [check.model_dump(mode="json")]
+    capture(store, key, first.id, first.source_sha256, source=first.source)
+    assert store.for_task(task) is None
+    with pytest.raises(DomainError):
+        store.publish(verified.report_id)
+    with engine.transaction():
+        refreshed = store.verify(key, draft(report_hash), verifier="reviewer")
+        swapped = put(engine, b"Replacement bytes")
+        replaced = store.verify(key, draft(swapped), verifier="reviewer")
+    assert refreshed.criterion_results[0].receipt_sha256 != a.receipt_sha256
+    assert refreshed.criterion_results[1].receipt_sha256 == b.receipt_sha256
+    assert replaced.outcome is None
+    with pytest.raises(DomainError):
+        store.publish(refreshed.report_id)
+    with pytest.raises(DomainError):
+        store.confirm(refreshed.report_id, refreshed.result_sha256, reviewer="human")
+    assert all(item.deliverables[0].sha256 == swapped for item in replaced.criterion_results)
+    assert store.for_task(task) == replaced
+    restored = store.verify(key, draft(report_hash), verifier="reviewer")
+    assert restored.report_id != refreshed.report_id
+    completed = store.publish(restored.report_id)
+    assert store.for_task(completed) == restored
 
 
 def test_graph_completion_requires_durable_independent_attestation_and_exact_outputs(engine):
@@ -495,9 +593,55 @@ def test_frozen_verification_report_and_human_confirmation_survive_restart(setti
     before = Engine(settings, artifacts)
     try:
         task, step, result_hash = research(before)
-        store, key = pin(before, task, step, require_confirmation=True)
+        from uuid import uuid4
+
+        from psycopg.types.json import Jsonb
+
+        store = before.general_verification
+        key = uuid4()
+        legacy = VerificationPlanV1(
+            task_id=task.task_id,
+            task_revision=1,
+            plan_version=task.plan_version,
+            expected_outputs=task.spec.deliverables,
+            verification_steps=(step,),
+            require_confirmation=True,
+        )
+        original = legacy.model_dump(mode="json")
+        plan_hash = digest(original)
+        with pytest.raises(DomainError, match="require criterion bindings"):
+            store.install(legacy, task.version)
+        # Restore the plan bytes an older installation would have persisted.
+        with before.transaction() as conn:
+            conn.execute(
+                "INSERT INTO app.general_verification_plans "
+                "(verification_id,task_id,task_revision,task_version,"
+                "plan_version,plan_sha256,plan) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                (
+                    key,
+                    task.task_id,
+                    task.revision,
+                    task.version,
+                    task.plan_version,
+                    plan_hash,
+                    Jsonb(original),
+                ),
+            )
+        assert store.install(legacy, task.version) == key
         capture(store, key, step.id, step.source_sha256, source=step.source)
         report = store.verify(key, draft(result_hash), verifier="verifier")
+        assert report.schema_version == "general-verification-report-v1"
+        assert "criterion_results" not in report.model_dump()
+        assert report.plan_sha256 == plan_hash
+        assert report.result_sha256 == digest(
+            {
+                "verification_id": str(key),
+                "plan_sha256": plan_hash,
+                "checks": [check.model_dump(mode="json") for check in report.check_results],
+                "result": draft(result_hash).model_dump(mode="json"),
+            }
+        )
         confirmed = store.confirm(report.report_id, report.result_sha256, reviewer="human")
     finally:
         before.close()

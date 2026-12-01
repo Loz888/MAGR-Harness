@@ -19,7 +19,11 @@ from mgar_v3.general_agent.contracts import (
 from mgar_v3.general_agent.data_analysis import DataAnalysisExecutor, DataAnalysisRequest
 from mgar_v3.general_agent.graph import Dependency, NodeInput, deterministic_plan
 from mgar_v3.general_agent.research import CitationBinding, ResearchCollection
-from mgar_v3.general_agent.verification_contracts import ResultDraft, VerificationPlan
+from mgar_v3.general_agent.verification_contracts import (
+    CriterionBinding,
+    ResultDraft,
+    VerificationPlan,
+)
 
 DATA = b"amount,region\n1,north\n4,south\n7,north\n"
 
@@ -142,6 +146,10 @@ def publish_replayed_research_data_report(engine):
         task_revision=task.revision,
         plan_version=verifying.plan_version,
         expected_outputs=spec.deliverables,
+        criterion_bindings=(
+            CriterionBinding(criterion_id="sources", step_ids=(doc.id,)),
+            CriterionBinding(criterion_id="check_data", step_ids=(numeric.id,)),
+        ),
         verification_steps=(doc, numeric),
     )
     verifier = engine.general_verification

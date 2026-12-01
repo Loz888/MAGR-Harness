@@ -24,7 +24,11 @@ from mgar_v3.general_agent.contracts import Deliverable, OutcomeArtifact, Source
 from mgar_v3.general_agent.data_analysis import DataAnalysisExecutor, DataAnalysisRequest
 from mgar_v3.general_agent.data_contracts import MAX_INPUT
 from mgar_v3.general_agent.data_formats import write_xlsx
-from mgar_v3.general_agent.verification_contracts import ResultDraft, VerificationPlan
+from mgar_v3.general_agent.verification_contracts import (
+    CriterionBinding,
+    ResultDraft,
+    VerificationPlan,
+)
 
 CSV = (
     b"amount,region,day,include\n"
@@ -263,6 +267,9 @@ def test_pg_data_node_and_independent_numeric_evidence(engine):
         task_revision=current.revision,
         plan_version=current.plan_version,
         expected_outputs=value.deliverables,
+        criterion_bindings=(
+            CriterionBinding(criterion_id="check", step_ids=(step.id,)),
+        ),
         verification_steps=(step,),
     )
     verifier = engine.general_verification

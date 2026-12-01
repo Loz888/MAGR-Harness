@@ -37,6 +37,7 @@ IMAGE_LOCK = ROOT / ".local/r03/sandbox-lock.json"
 ORIGIN = "http://127.0.0.1:18080"
 OPERATOR_TOKEN = "fixture-product-operator-token"
 MODEL_KEY = "fixture-product-model-key"
+REPAIR_REQUEST = "修复加法函数的错误，参见 test_calc.py::CalcTest::test_add"
 
 APP = '''import json
 from http.server import HTTPServer,BaseHTTPRequestHandler
@@ -142,7 +143,7 @@ def api_env(settings, engine, tmp_path, monkeypatch, request):
 def _completed(env, *, client_id="api-first"):
     env.configure()
     created = env.client.post("/api/v3/agent/sessions", json={
-        "project_id": env.project_id, "text": "修复加法函数的错误", "client_id": client_id,
+        "project_id": env.project_id, "text": REPAIR_REQUEST, "client_id": client_id,
     })
     assert created.status_code == 200, created.text
     assert created.json()["status"] == "completed", created.json()
@@ -205,9 +206,10 @@ def test_natural_entry_rejects_fixture_task_type_and_raw_execution_inputs(api_en
 def test_public_natural_session_continues_after_completion_and_applies_verified_diff(api_env):
     env = api_env
     session = _completed(env)
-    assert session["turns"][0]["text"] == "修复加法函数的错误"
+    assert session["turns"][0]["text"] == REPAIR_REQUEST
     assert env.captured[0].old_text == "" and env.captured[0].new_text == ""
     assert env.captured[0].mode == "live"
+    assert env.captured[0].task_kind == "bugfix"
     first_task = session["task_id"]
     again = env.client.post(
         f"/api/v3/agent/sessions/{session['session_id']}/messages", json={
@@ -229,6 +231,33 @@ def test_public_natural_session_continues_after_completion_and_applies_verified_
     assert "return (a + b)" in (env.source / "calc.py").read_text()
     listed = env.client.get("/api/v3/agent/sessions")
     assert listed.status_code == 200 and listed.headers["cache-control"] == "no-store"
+
+
+def test_repair_requires_a_target_and_freezes_the_selected_existing_test(api_env, monkeypatch):
+    env = api_env
+    env.configure()
+    response = env.client.post("/api/v3/agent/sessions", json={
+        "project_id": env.project_id, "text": "修复加法函数的错误", "client_id": "ambiguous",
+    })
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "PRODUCT_BUGFIX_CASE_REQUIRED"
+    assert not env.captured
+    # Hold the worker after durable submission to inspect the pre-edit plan.
+    def prepare_only(request):
+        task = env.harness._prepare(request)
+        return env.harness.get_task(task.task_id)
+
+    monkeypatch.setattr(env.harness, "submit_task", prepare_only)
+    session = env.client.get("/api/v3/agent/sessions").json()[0]
+    accepted = env.client.post(
+        f"/api/v3/agent/sessions/{session['session_id']}/messages",
+        json={"text": REPAIR_REQUEST, "client_id": "selected-test"},
+    )
+    assert accepted.status_code == 200, accepted.text
+    row = env.harness.store.get(accepted.json()["task_id"])
+    assert row["request"]["task_kind"] == "bugfix"
+    assert row["request"]["frozen_behavior_probe"]["case_ids"]
+    assert not env.captured
 
 
 def test_public_known_blocked_turn_can_continue_without_reviving_its_old_run(api_env):
@@ -253,7 +282,7 @@ def test_public_known_blocked_turn_can_continue_without_reviving_its_old_run(api
     env.harness.model_factory = normal_factory
     continued = env.client.post(
         f"/api/v3/agent/sessions/{first['session_id']}/messages", json={
-            "text": "修复加法函数的错误", "client_id": "after-known-blocked",
+            "text": REPAIR_REQUEST, "client_id": "after-known-blocked",
         },
     )
     assert continued.status_code == 200, continued.text
@@ -308,7 +337,7 @@ def test_h13_web_sdk_and_headless_share_the_authoritative_result(
 ):
     env, api = api_env, headless_gateway
     env.configure()
-    payload = {"project_id": env.project_id, "text": "修复加法函数的错误", "client_id": "h13-first"}
+    payload = {"project_id": env.project_id, "text": REPAIR_REQUEST, "client_id": "h13-first"}
     cli = _headless(api, "submit", "--input", "-", payload=payload)
     assert cli.returncode == 0, cli.stderr
     submitted = json.loads(cli.stdout)
@@ -425,7 +454,7 @@ def test_h13_background_supervisor_leaves_harness_run_for_its_worker(
         env.harness, "submit_task", HarnessCodingService.submit_task.__get__(env.harness)
     )
     with HarnessClient(OPERATOR_TOKEN, api=headless_gateway) as sdk:
-        submitted = sdk.submit(env.project_id, "修复加法函数的错误", client_id="h13-owner")
+        submitted = sdk.submit(env.project_id, REPAIR_REQUEST, client_id="h13-owner")
         task_id = submitted["submission"]["task_id"]
         try:
             assert next_tick.wait(10), "The production supervisor did not inspect the queued Run"
@@ -453,7 +482,7 @@ def test_h13_legacy_scheduler_failure_is_visible_and_a_new_turn_can_continue(
 
     monkeypatch.setattr(env.harness, "submit_task", prepare_only)
     with HarnessClient(OPERATOR_TOKEN, api=headless_gateway) as sdk:
-        original = sdk.submit(env.project_id, "修复加法函数的错误", client_id="h13-old")
+        original = sdk.submit(env.project_id, REPAIR_REQUEST, client_id="h13-old")
         task_id = original["submission"]["task_id"]
         row = env.harness.store.get(task_id)
         env.engine.fail_run(row["run_id"], "LIVE_PROFILE_REQUIRED")
@@ -468,7 +497,7 @@ def test_h13_legacy_scheduler_failure_is_visible_and_a_new_turn_can_continue(
 
         monkeypatch.setattr(env.harness, "submit_task", run_now)
         next_turn = sdk.send(
-            original["session_id"], "修复加法函数的错误", client_id="h13-continue-legacy"
+            original["session_id"], REPAIR_REQUEST, client_id="h13-continue-legacy"
         )
         new_task = next_turn["submission"]["task_id"]
         assert next_turn["status"] == "completed" and new_task != task_id
@@ -527,7 +556,7 @@ def test_h13_pause_resume_cancel_and_incomplete_exit_use_the_same_run(
         env.harness, "submit_task", HarnessCodingService.submit_task.__get__(env.harness)
     )
     with HarnessClient(OPERATOR_TOKEN, api=api) as sdk:
-        task = sdk.submit(env.project_id, "修复加法错误", client_id="h13-control")["task_id"]
+        task = sdk.submit(env.project_id, REPAIR_REQUEST, client_id="h13-control")["task_id"]
 
         def await_pause():
             deadline = time.monotonic() + 20

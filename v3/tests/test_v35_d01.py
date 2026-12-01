@@ -13,9 +13,13 @@ import json
 import re
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
+import pytest
+
 from mgar_v3.quality_eval.v35 import tasks as harness
+from scripts import demo_v35
 
 V3_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = V3_ROOT.parent
@@ -23,10 +27,10 @@ DOCS = V3_ROOT / "docs" / "v35"
 ACCEPT = DOCS / "accept"
 
 
-def _task(task_id: str) -> harness.Task:
+def _task(task_id: str) -> harness.PublicTask:
     return next(
         item
-        for item in harness.load_development(V3_ROOT / "experiments" / "v35-harness")
+        for item in harness.load_public_development(V3_ROOT / "experiments" / "v35-harness")
         if item.task_id == task_id
     )
 
@@ -156,6 +160,31 @@ def test_demo_repository_refuses_to_overwrite(tmp_path: Path) -> None:
     second = subprocess.run(argv, cwd=V3_ROOT, capture_output=True, text=True, timeout=120)
     assert second.returncode != 0
     assert "already exists" in second.stderr
+
+
+def test_public_demo_record_cannot_be_scored(tmp_path: Path) -> None:
+    experiment = V3_ROOT / "experiments" / "v35-harness"
+    public = json.loads((experiment / "tasks.jsonl").read_text().splitlines()[0])
+    public.pop("expected_changed_paths", None)
+    (tmp_path / "tasks.jsonl").write_text(json.dumps(public) + "\n")
+    assert harness.load_public_development(tmp_path)[0].task_id == public["task_id"]
+    with pytest.raises(harness.DatasetError, match="expected_changed_paths"):
+        harness.load_development(tmp_path)
+
+
+def test_modified_snapshot_is_rejected_before_replacing_example(tmp_path: Path) -> None:
+    task = _task("v35-adversarial-help-name-retry")
+    snapshot = tmp_path / task.base_commit
+    snapshot.mkdir()
+    (snapshot / "changed.py").write_text("# changed bytes\n")
+    out = tmp_path / "demo"
+    existing = out / "example-repo"
+    existing.mkdir(parents=True)
+    (existing / "notes.txt").write_text("previous copy")
+    with pytest.raises(SystemExit, match="snapshot digest mismatch"):
+        demo_v35._materialise(replace(task, snapshot_dir=snapshot), out, force=True)
+    assert (existing / "notes.txt").read_text() == "previous copy"
+    assert not (out / "demo.json").exists()
 
 
 def test_d01_is_registered_in_verification() -> None:

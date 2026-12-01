@@ -20,6 +20,7 @@ from mgar_v3.general_agent.contracts import (
 )
 from mgar_v3.general_agent.graph import ReplanTrigger, TaskGraph, deterministic_plan
 from mgar_v3.general_agent.graph_store import GraphSnapshot
+from mgar_v3.general_agent.verification_contracts import StoredVerificationReport
 from mgar_v3.harness.product import HarnessProductService
 from mgar_v3.web_access import BrowserSession
 
@@ -203,6 +204,25 @@ def register_general_task_routes(
                 draft=body.draft,
             )
         return _response(snapshot, 201)
+
+    @app.get(
+        "/api/v3/general/tasks/{task_id}/revisions/{revision}/verification",
+        response_model=StoredVerificationReport | None,
+    )
+    def read_verification(
+        task_id: UUID,
+        revision: Annotated[int, Path(ge=1, le=2**63 - 1)],
+        request: Request,
+    ) -> Response:
+        user = task_user(request)
+        engine: Engine = request.app.state.engine
+        with engine.transaction():
+            current_access(request, engine.general_tasks.get(task_id), user, write=False)
+            snapshot = engine.general_tasks.get(task_id, revision=revision)
+            report = engine.general_verification.for_task(snapshot)
+        if report is None:
+            return JSONResponse(None, headers={"Cache-Control": "no-store"})
+        return _response(report)
 
     @app.post(
         "/api/v3/general/tasks/{task_id}/graph",

@@ -1097,11 +1097,11 @@ def create_app(
     def harness_task_patch(
         task_id: str,
         service: Annotated[HarnessCodingService, Depends(harness_service)],
-    ) -> FileResponse:
-        return FileResponse(
-            service.patch_path(task_id),
+    ) -> Response:
+        return Response(
+            content=service.patch_bytes(task_id),
             media_type="text/x-diff",
-            filename=f"{task_id}.patch",
+            headers={"Content-Disposition": f'attachment; filename="{task_id}.patch"'},
         )
 
     @app.get(

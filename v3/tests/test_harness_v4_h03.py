@@ -19,6 +19,7 @@ from mgar_v3.harness.contracts import (
     WorkspaceEdit,
     sha256_text,
 )
+from mgar_v3.harness.service import CodingWorkspace
 from mgar_v3.harness.workspace import (
     Registration,
     TaskWorkspace,
@@ -191,6 +192,28 @@ def test_apply_back_requires_exact_preimage_and_preserves_user_change(tmp_path: 
     assert conflict.status == "conflict"
     assert conflict.conflicts[0].reason == "stale"
     assert "return 77" in (source / "app.py").read_text(encoding="utf-8")
+
+
+def test_verified_apply_binds_unchanged_files_and_preserves_local_edits(tmp_path: Path) -> None:
+    source = _repository(tmp_path / "project")
+    original = b"local user content\n"
+    (source / "notes.txt").write_bytes(original)
+    workspace = _workspace(tmp_path, source)
+    base = workspace.tree_hash()
+    before = workspace.read("app.py")
+    preimages = {"app.py": sha256_text(before)}
+    workspace.apply(
+        [WorkspaceEdit(path="app.py", expected_sha256=preimages["app.py"], content="x = 5\n")],
+        expected_tree=base,
+    )
+    (source / "notes.txt").write_bytes(b"newer user edit\n")
+    conflict = workspace.apply_back(source, preimages, require_verified_tree=True)
+    assert conflict.status == "conflict" and (source / "app.py").read_text() == before
+    (source / "notes.txt").write_bytes(original)
+    receipt = workspace.apply_back(source, preimages, require_verified_tree=True)
+    assert receipt.status == "applied" and receipt.tree_before == base
+    assert receipt.tree_after == workspace.tree_hash()
+    assert (source / "notes.txt").read_bytes() == original
 
 
 def test_concurrent_workspaces_detect_the_same_preimage_conflict(tmp_path: Path) -> None:
@@ -645,6 +668,55 @@ def test_diff_never_reads_baseline_symlink(tmp_path: Path) -> None:
     except DomainError:
         output = ""
     assert sentinel.strip() not in output
+
+
+def test_downloaded_patch_recreates_exact_workspace_bytes(tmp_path: Path) -> None:
+    source = tmp_path / "project"
+    source.mkdir()
+    original = {
+        "calc.py": b"first\r\nold\r\nlast",
+        "obsolete.py": b"gone\r\n",
+        "empty-removed": b"",
+        "changed\tname.py": b"one\vtwo\rthree",
+    }
+    expected = {
+        "calc.py": b"first\r\nfixed\r\nlast",
+        "new file.py": b"new\r\nlast",
+        "empty-added": b"",
+        "changed\tname.py": b"one\vthree\rfour\n",
+    }
+    for name, data in original.items():
+        (source / name).write_bytes(data)
+    workspace = _workspace(tmp_path, source)
+    for name in original.keys() - expected.keys():
+        (workspace.root / name).unlink()
+    for name, data in expected.items():
+        (workspace.root / name).write_bytes(data)
+    diff = CodingWorkspace(workspace).diff(workspace.manifest.baseline_hash)
+    changes = {item.path: item for item in diff.changes}
+    assert changes["empty-removed"].change == "deleted"
+    assert changes["empty-removed"].after_sha256 is None
+    assert changes["empty-added"].after_sha256 == sha256_text("")
+    patch = diff.patch.encode()
+    subprocess.run(["git", "apply", "--check", "-"], cwd=source, input=patch, check=True)
+    subprocess.run(["git", "apply", "-"], cwd=source, input=patch, check=True)
+    assert {p.name: p.read_bytes() for p in source.iterdir()} == expected
+
+
+def test_diff_rejects_missing_or_inexact_baseline_bytes(tmp_path: Path) -> None:
+    source = tmp_path / "project"
+    source.mkdir()
+    (source / "calc.py").write_bytes(b"base\r\n")
+    (source / "binary").write_bytes(b"\xff")
+    workspace = _workspace(tmp_path, source)
+    (workspace.root / "calc.py").write_bytes(b"changed\r\n")
+    # Older workspaces normalized CRLF when capturing baseline text.
+    (workspace.root / ".mgar/baseline-files/calc.py").write_bytes(b"base\n")
+    with pytest.raises(DomainError):
+        workspace.diff("calc.py")
+    (workspace.root / "binary").unlink()
+    with pytest.raises(DomainError):
+        workspace.diff("binary")
 
 
 def test_manifest_temp_symlink_cannot_redirect_metadata_write(tmp_path: Path) -> None:

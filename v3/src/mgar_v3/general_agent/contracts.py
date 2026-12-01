@@ -140,7 +140,9 @@ class CriterionEvidence(Model):
 class OutcomeVerificationReceipt(Model):
     """CAS record published by a trusted verifier after evaluating one criterion."""
 
-    schema_version: Literal["general-verification-receipt-v1"] = "general-verification-receipt-v1"
+    schema_version: Literal[
+        "general-verification-receipt-v1", "general-verification-receipt-v2"
+    ] = "general-verification-receipt-v1"
     status: Literal["verified"]
     task_id: UUID
     task_revision: Revision

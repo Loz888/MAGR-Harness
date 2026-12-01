@@ -107,15 +107,14 @@ def test_h17_paired_product_runs(product_env, request, repair):
         (env.source / "test_calc.py").write_text(SUITE)
         env.project_id = env.harness.register_project(str(env.source))["project_id"]
     results, records = [], []
+    objective = "修复 test_calc.py::CalcTest::test_add" if repair else "解释项目"
     for enabled in (False, True):
         main, expert = install(
             env, enabled=enabled, same_cap=True,
             consultations=(consult(path="calc.py" if repair else "README.md"),) if enabled else (),
         )
         started = time.monotonic()
-        session = env.product.create(
-            env.project_id, "修复加法计算错误" if repair else "解释项目", str(enabled),
-        )
+        session = env.product.create(env.project_id, objective, str(enabled))
         elapsed = time.monotonic() - started
         result = task_result(env, session)
         assert session["status"] == "completed", result
@@ -132,6 +131,7 @@ def test_h17_paired_product_runs(product_env, request, repair):
         writes = [op for op in ledger if op["kind"] == "edit"]
         assert len(writes) == int(repair) and all(op["state"] == "known" for op in writes)
         if repair:
+            assert result["task_kind"] == "bugfix"
             assert result["tests"]["status"] == "passed" and result["tests"]["run"] == 1
             assert (env.source / "calc.py").read_text() == BUGGY
             assert (env.harness._runtimes[session["task_id"]].workspace.root
