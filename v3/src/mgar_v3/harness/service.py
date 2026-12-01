@@ -303,29 +303,23 @@ class CodingWorkspace:
         return self.inner.apply(edits, expected_tree=expected_tree)
 
     def diff(self, tree_before: str) -> WorkspaceDiff:
-        baseline = self.inner._baseline  # frozen path -> sha256 map of the checkpoint
+        baseline = self.inner._baseline
+        current, _ = _scan(self.inner.root, self.inner.limits)
         changes: list[WorkspaceChange] = []
-        for item in self.inner.status():
-            path = item["path"]
-            before = baseline.get(path)
-            if item["status"] == "deleted":
-                after_sha256 = sha256_text("")
-            else:
-                try:
-                    after_sha256 = sha256_text(self.inner.read(path))
-                except UnicodeDecodeError:
-                    continue
+        for path in sorted(baseline.keys() | current.keys()):
+            before, after = baseline.get(path), current.get(path)
+            if before == after:
+                continue
             changes.append(
                 WorkspaceChange(
                     path=path,
-                    change="added" if before is None else "modified",
-                    # ``before`` is already the recorded digest; hashing it again
-                    # would report a hash of a hash and break independent checks.
+                    change=(
+                        "deleted" if after is None else "added" if before is None else "modified"
+                    ),
                     before_sha256=before,
-                    after_sha256=after_sha256,
+                    after_sha256=after,
                 )
             )
-        current, _ = _scan(self.inner.root, self.inner.limits)
         return WorkspaceDiff(
             workspace_id=self.inner.registration.workspace_id,
             tree_before=tree_before,
@@ -2011,9 +2005,7 @@ class HarnessCodingService:
         if request.product_previous_task_id:
             self._inherit_product_tree(workspace, request)
         service_plan = general_dispatch.service_plan if general_dispatch is not None else None
-        behavior_task = kind == "bugfix" and bool(
-            request.product_session_id or (general_dispatch and request.behavior_case)
-        )
+        behavior_task = kind == "bugfix" and bool(request.product_session_id or general_dispatch)
         suite_root = ""
         if behavior_task:
             from mgar_v3.harness.product_runtime import discover_product_plan
@@ -2024,17 +2016,26 @@ class HarnessCodingService:
                     "PRODUCT_BUGFIX_SUITE_REQUIRED", "缺陷修复需要可识别的 Python 回归套件。", 422,
                 )
             suite_root, test_argv = discovered.root, discovered.test_argv
+            if test_argv[-2:] == ("pytest", "-q"):
+                test_argv = (*test_argv[:-1], "-vv")
             if request.product_session_id or request.test_command:
                 supplied = self._test_command(workspace, request, kind)
-                accepted = {test_argv}
+                accepted = {test_argv, discovered.test_argv}
                 if test_argv[-2:] == ("discover", "-v"):
                     accepted.add(test_argv[:-1])
                 if supplied not in accepted or (
-                    request.product_session_id and request.product_plan.get("root", "") != suite_root
+                    request.product_session_id
+                    and request.product_plan.get("root", "") != suite_root
                 ):
                     raise DomainError(
                         "HARNESS_BUGFIX_REGRESSION_SCOPE", "回归命令须覆盖原项目套件。", 409,
                     )
+            if request.product_session_id:
+                verified_commands = dict(request.product_plan["commands"])
+                verified_commands["tests"] = {**verified_commands["tests"], "argv": list(test_argv)}
+                request = replace(
+                    request, product_plan={**request.product_plan, "commands": verified_commands},
+                )
         else:
             test_argv = self._test_command(workspace, request, kind) if service_plan is None and (
                 self.store is not None or request.product_session_id
@@ -2090,8 +2091,8 @@ class HarnessCodingService:
             assert self.product_model_resolver is not None
             self.product_model_resolver(request)
             request = replace(request, product_guidance={**context.public(), "text": context.text})
-            if request.approved and kind in _WRITABLE:
-                self._prepare_product_permissions(workspace)
+        if request.approved and kind in _WRITABLE and (request.product_session_id or behavior_task):
+            self._prepare_sandbox_permissions(workspace, writable=bool(request.product_session_id))
         directory = self.runs / task_id
         directory.mkdir(parents=True, exist_ok=True)
         runtime = _TaskRuntime(
@@ -2719,8 +2720,8 @@ class HarnessCodingService:
                 workspace._persist_manifest()
 
     @staticmethod
-    def _prepare_product_permissions(workspace: TaskWorkspace) -> None:
-        """Make only the authorized isolated copy writable by H04's non-root uid."""
+    def _prepare_sandbox_permissions(workspace: TaskWorkspace, *, writable: bool) -> None:
+        """Give the sandbox uid access to the isolated payload under its private parent."""
         for folder, dirs, files in os.walk(workspace.root, followlinks=False):
             parent = Path(folder)
             dirs[:] = [
@@ -2736,7 +2737,8 @@ class HarnessCodingService:
                     continue
                 with _open_read_target(workspace.root, relative) as (descriptor, _):
                     mode = os.fstat(descriptor).st_mode
-                    os.fchmod(descriptor, mode | (0o777 if path.is_dir() else 0o666))
+                    access = 0o555 if path.is_dir() else 0o444
+                    os.fchmod(descriptor, mode | access | (0o222 if writable else 0))
 
     def _background(self, runtime: _TaskRuntime) -> None:
         try:
@@ -4669,7 +4671,15 @@ def _public_probe_source_data(
 
 
 def _test_summary(result: CodingResult) -> dict[str, Any]:
+    suite = (
+        next(r.command_argv for r in result.acceptance_task.requirements
+             if r.acceptance_role == "regression")
+        if result.acceptance_revision == PYTHON_BUGFIX_REVISION and result.acceptance_task else ()
+    )
     for receipt in reversed(result.receipts):
+        if suite and (receipt.argv != suite or receipt.tree_hash != result.tree_after
+                      or ":baseline:" in receipt.operation_id):
+            continue
         if receipt.purpose == "build":
             continue
         public = receipt.public_feedback

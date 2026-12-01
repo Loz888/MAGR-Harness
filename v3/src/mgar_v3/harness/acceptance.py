@@ -83,7 +83,8 @@ class AcceptanceContract(Model):
             raise ValueError("Acceptance contract hash, revision or required IDs differ")
         mechanical = {c.id for c in self.required_checks if c.kind != "public_requirement"}
         if not mechanical or any(
-            not c.evidence_check_ids or not set(c.evidence_check_ids).issubset(mechanical)
+            (not c.evidence_check_ids and self.catalog_revision != PYTHON_BUGFIX_REVISION)
+            or not set(c.evidence_check_ids).issubset(mechanical)
             for c in self.required_checks if c.kind == "public_requirement"
         ):
             raise ValueError("Public clauses must retain explicit existing check associations")
@@ -198,7 +199,7 @@ def contract_for(
     } if task.acceptance_revision == PYTHON_BUGFIX_REVISION else {}
     checks += tuple(ContractCheck(
         id="public." + digest(text)[:16], kind="public_requirement",
-        description=text, required=True, evidence_check_ids=links.get(text, ids),
+        description=text, required=True, evidence_check_ids=links.get(text, () if links else ids),
     ) for text in task.public_requirements)
     if previous is not None:
         current = {c.id: c for c in checks}
@@ -239,7 +240,7 @@ def bugfix_conditions(result: Mapping[str, Any]) -> list[dict[str, Any]]:
     contract = AcceptanceContract.model_validate(result["acceptance_contract"])
     contract.assert_task(task)
     items = {i["item_id"]: i for i in result["checklist"]["items"]}
-    contract.assert_checklist(list(items.values()))
+    contract.assert_checklist(result["checklist"]["items"])
     receipts = [ExecutionReceipt.model_validate(raw) for raw in result["receipts"]]
     verification = (
         VerificationReceipt.model_validate(result["verification"])
@@ -247,6 +248,10 @@ def bugfix_conditions(result: Mapping[str, Any]) -> list[dict[str, Any]]:
     )
     if verification is not None:
         contract.assert_binding(verification.acceptance_binding, "verifier")
+        if verification.verification_id != digest(
+            verification.model_dump(mode="json", exclude={"verification_id"})
+        ):
+            raise DomainError("HARNESS_BUGFIX_UNVERIFIED", "验证回执内容已变化。", 409)
     binding = verification.acceptance_binding if verification else None
     clauses = {c.description: c for c in contract.required_checks if c.kind == "public_requirement"}
     if task.acceptance_revision != PYTHON_BUGFIX_REVISION or result["task_id"] != task.task_id:
@@ -258,6 +263,8 @@ def bugfix_conditions(result: Mapping[str, Any]) -> list[dict[str, Any]]:
         passed = bool(verification and verification.task_id == task.task_id
                       and verification.tree_hash == result["tree_after"])
         passed = passed and tuple(items[k]["kind"] for k in clause.evidence_check_ids) == kinds
+        if condition_id == "reported_behavior" and result["tree_before"] == result["tree_after"]:
+            passed = False
         for check_id in clause.evidence_check_ids:
             item = items[check_id]
             kind = item["kind"]

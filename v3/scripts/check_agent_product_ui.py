@@ -250,7 +250,10 @@ def run(output: Path) -> None:
                     "status": "failed" if outcome == "red" else "passed",
                     "tests_run": 1, "tests_failed": int(outcome == "red"),
                     "public_probe": {"outcome": outcome, "asset_sha256": "c" * 64,
-                                     "cases": [{"id": "add-example"}]},
+                                     "cases": [{"id": "add-example", "detail": (
+                                         "Observed -1, expected 5" if outcome == "red"
+                                         else "Observed 5, expected 5"
+                                     )}]},
                 })
             result.update(patch_sha256="d" * 64, patch_base_tree="b" * 64, bugfix_conditions=[
                 {"condition_id": "reported_behavior", "description": "修复指定输入",
@@ -390,7 +393,10 @@ def run(output: Path) -> None:
         ]:
             expect(verification.get_by_text(label, exact=True)).to_be_visible()
         verification.locator("summary").first.click()
-        for ref in ["baseline-receipt", "a" * 64, "c" * 64, "add-example", "python3 -B"]:
+        for ref in [
+            "baseline-receipt", "a" * 64, "c" * 64, "add-example", "python3 -B",
+            "Observed -1, expected 5",
+        ]:
             expect(verification.locator("details").first).to_contain_text(ref)
         patch = page.locator(".product-result > .github-exact-version").first
         for name, hash_digit in [("累计补丁基树", "b"), ("补丁结果树", "f"), ("补丁 SHA-256", "d")]:

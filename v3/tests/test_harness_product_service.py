@@ -19,7 +19,8 @@ from pydantic import SecretStr
 from mgar_v3.coordination.engine import Engine
 from mgar_v3.domain import DomainError
 from mgar_v3.evidence.artifacts import ArtifactStore
-from mgar_v3.harness.contracts import HarnessToolCall, ModelResponse, ModelUsage
+from mgar_v3.harness.acceptance import AcceptanceContract, contract_for
+from mgar_v3.harness.contracts import HarnessToolCall, ModelResponse, ModelUsage, TaskBinding
 from mgar_v3.harness.product import HarnessProductService
 from mgar_v3.harness.product_models import ProductDeepSeekChatAdapter
 from mgar_v3.harness.service import DeterministicCodingModel, HarnessCodingService
@@ -399,6 +400,15 @@ def test_product_bugfix_verifies_one_frozen_assertion_on_both_trees(product_env)
     assert env.product.export(first["session_id"])["latest_task"]["bugfix_conditions"] == [
         behavior, regression,
     ]
+    accepted = TaskBinding.model_validate(task["acceptance_task"])
+    revised = accepted.model_copy(update={
+        "public_requirements": (*accepted.public_requirements, "Also repair a different input"),
+    })
+    contract = contract_for(
+        revised, task["checklist"]["items"],
+        previous=AcceptanceContract.model_validate(task["acceptance_contract"]),
+    )
+    assert contract.required_checks[-1].evidence_check_ids == ()
     assert task["patch_base_tree"] == task["tree_before"]
     Path(task["patch_path"]).write_bytes(b"stale local download copy")
     downloaded = env.harness.patch_bytes(first["task_id"])

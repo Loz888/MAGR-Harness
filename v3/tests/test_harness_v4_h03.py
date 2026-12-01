@@ -19,6 +19,7 @@ from mgar_v3.harness.contracts import (
     WorkspaceEdit,
     sha256_text,
 )
+from mgar_v3.harness.service import CodingWorkspace
 from mgar_v3.harness.workspace import (
     Registration,
     TaskWorkspace,
@@ -691,7 +692,12 @@ def test_downloaded_patch_recreates_exact_workspace_bytes(tmp_path: Path) -> Non
         (workspace.root / name).unlink()
     for name, data in expected.items():
         (workspace.root / name).write_bytes(data)
-    patch = workspace.diff().encode()
+    diff = CodingWorkspace(workspace).diff(workspace.manifest.baseline_hash)
+    changes = {item.path: item for item in diff.changes}
+    assert changes["empty-removed"].change == "deleted"
+    assert changes["empty-removed"].after_sha256 is None
+    assert changes["empty-added"].after_sha256 == sha256_text("")
+    patch = diff.patch.encode()
     subprocess.run(["git", "apply", "--check", "-"], cwd=source, input=patch, check=True)
     subprocess.run(["git", "apply", "-"], cwd=source, input=patch, check=True)
     assert {p.name: p.read_bytes() for p in source.iterdir()} == expected

@@ -390,17 +390,16 @@ class GeneralVerificationStore:
                 raise _invalid("Evidence changed during verification.")
             if not self._graph_outputs(conn, task, outputs):
                 raise _invalid("Result outputs differ from the current graph receipts.")
+            prior = None
             if isinstance(plan, VerificationPlan):
-                prior = conn.execute(
-                    "SELECT * FROM app.general_verification_reports WHERE verification_id=%s "
-                    "ORDER BY created_at DESC,report_id DESC LIMIT 1", (key,),
-                ).fetchone()
+                prior = self._latest_report(conn, key)
                 if prior and prior["result_sha256"] == report.result_sha256:
                     return self._report(prior)
             conn.execute(
                 "INSERT INTO app.general_verification_reports "
-                "(report_id,verification_id,outcome_sha256,result_sha256,evidence_versions,report) "
-                "VALUES (%s,%s,%s,%s,%s,%s)",
+                "(report_id,verification_id,outcome_sha256,result_sha256,evidence_versions,"
+                "report,created_at) VALUES (%s,%s,%s,%s,%s,%s,"
+                "GREATEST(clock_timestamp(), %s::timestamptz + interval '1 microsecond'))",
                 (
                     report.report_id,
                     key,
@@ -408,6 +407,7 @@ class GeneralVerificationStore:
                     report.result_sha256,
                     Jsonb(self._versions(items)),
                     Jsonb(report.model_dump(mode="json")),
+                    prior["created_at"] if prior else None,
                 ),
             )
         return report
@@ -578,9 +578,21 @@ class GeneralVerificationStore:
                 return None
             return self._report(row)
 
+    @staticmethod
+    def _latest_report(conn: Connection, key: UUID) -> Row | None:
+        return conn.execute(
+            "SELECT * FROM app.general_verification_reports WHERE verification_id=%s "
+            "ORDER BY created_at DESC,report_id DESC LIMIT 1",
+            (key,),
+        ).fetchone()
+
     def _eligible(
-        self, row: Row, report: StoredVerificationReport, versions: dict[str, int]
+        self, conn: Connection, row: Row, report: StoredVerificationReport, versions: dict[str, int]
     ) -> bool:
+        if isinstance(report, VerificationReport):
+            latest = self._latest_report(conn, report.verification_id)
+            if latest is None or latest["report_id"] != report.report_id:
+                return False
         expiry = report.valid_until
         return (
             report.status == "verified"
@@ -602,7 +614,7 @@ class GeneralVerificationStore:
             self._current(conn, report.verification_id)
             versions = self._versions(self._latest(conn, report.verification_id))
             if (
-                not self._eligible(row, report, versions)
+                not self._eligible(conn, row, report, versions)
                 or report.result_sha256 != result_sha256
                 or (report.confirmed_by is not None and report.confirmed_by != reviewer)
             ):
@@ -667,7 +679,7 @@ class GeneralVerificationStore:
             versions = self._versions(self._latest(conn, report.verification_id))
             if (
                 report.plan_sha256 == saved["plan_sha256"] == _sha(plan)
-                and self._eligible(saved, report, versions)
+                and self._eligible(conn, saved, report, versions)
                 and self._graph_outputs(
                     conn, task, {item.deliverable_id: item.sha256 for item in outcome.deliverables}
                 )

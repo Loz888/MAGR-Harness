@@ -101,8 +101,9 @@ def test_ga09_inspect_hands_off_and_publishes_via_independent_ga05(engine, tmp_p
 def test_ga09_reused_canonical_id_does_not_prove_a_different_claim(engine, tmp_path):
     from mgar_v3.general_agent.contracts import SuccessCriterion
 
-    criterion = SuccessCriterion(id="report", description="Explain the version differences.",
-                                 deliverable_ids=("report",))
+    criterion = SuccessCriterion(
+        id="report", description="Explain the version differences.", deliverable_ids=("report",)
+    )
     adapter, claim, access, _ = _prepared(engine, tmp_path, criteria=(criterion,))
     child = adapter.start(claim, access, CodingOptions("README.md"))
     assert adapter.harness.join_task(child, 10)["status"] == "completed"
@@ -214,19 +215,31 @@ def test_ga09_recovery_resumes_known_result_on_the_same_run(engine, tmp_path, mo
 
 
 def test_ga09_targeted_test_cannot_replace_original_regression_suite(engine, tmp_path):
-    adapter, claim, access, _ = _prepared(engine, tmp_path, kind="bugfix", files={
-        "calc.py": "def add(a, b): return a - b\n",
-        "test_calc.py": (
-            "import unittest\nclass CalcTest(unittest.TestCase):\n"
-            "    def test_example(self): self.assertEqual(1 + 1, 2)\n"
-        ),
-    })
+    adapter, claim, access, _ = _prepared(
+        engine,
+        tmp_path,
+        kind="bugfix",
+        files={
+            "calc.py": "def add(a, b): return a - b\n",
+            "test_calc.py": (
+                "import unittest\nclass CalcTest(unittest.TestCase):\n"
+                "    def test_example(self): self.assertEqual(1 + 1, 2)\n"
+            ),
+        },
+    )
     with pytest.raises(DomainError) as error:
-        adapter.start(claim, access, CodingOptions(
-            "calc.py", approved=True, old_text="a - b", new_text="a + b",
-            behavior_case="assert calc.add(2, 3) == 5",
-            test_argv=("python3", "-m", "unittest", "test_calc.CalcTest.test_example"),
-        ))
+        adapter.start(
+            claim,
+            access,
+            CodingOptions(
+                "calc.py",
+                approved=True,
+                old_text="a - b",
+                new_text="a + b",
+                behavior_case="assert calc.add(2, 3) == 5",
+                test_argv=("python3", "-m", "unittest", "test_calc.CalcTest.test_example"),
+            ),
+        )
     assert error.value.code == "HARNESS_BUGFIX_REGRESSION_SCOPE"
     assert engine.harness.tasks() == []
 

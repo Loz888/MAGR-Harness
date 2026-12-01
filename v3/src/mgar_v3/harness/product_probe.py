@@ -8,14 +8,17 @@ import json
 import os
 import re
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
 from mgar_v3.domain import DomainError, digest
 from mgar_v3.harness.assets.product_python_probe import json_value
+from mgar_v3.harness.contracts import ExecutionReceipt, sha256_text
 from mgar_v3.harness.public_probe import read_asset
 from mgar_v3.harness.public_probe_types import PublicProbePlan
+from mgar_v3.harness.regression_types import RegressionCommand, TestResult
+from mgar_v3.harness.test_results import parse_independent_test
 from mgar_v3.harness.workspace import TaskWorkspace
 
 _PROGRAM = Path(__file__).with_name("assets") / "product_python_probe.py"
@@ -102,7 +105,12 @@ def _case(
     examples.extend(line.strip() for line in objective.splitlines() if line.strip().startswith(
         "assert "
     ))
-    nodes = _NODE_ID.findall(objective)
+    # A function may take a node ID as a string argument. Only a selector
+    # outside an explicit assertion describes a second, ambiguous case.
+    selector_text = objective
+    for example in examples:
+        selector_text = selector_text.replace(example, "")
+    nodes = _NODE_ID.findall(selector_text)
     if len(nodes) + len(examples) != 1:
         raise _invalid()
     prefix = Path(project_root)
@@ -193,3 +201,63 @@ def freeze_python_behavior(
             pass
     read_asset(plan, asset_root)
     return plan
+
+
+def suite_observation(receipt: ExecutionReceipt) -> TestResult:
+    """Read the frozen verbose reporter, including case IDs and excluded outcomes."""
+    command = RegressionCommand(
+        suite_id="original-suite", public_argv=receipt.argv, argv=receipt.argv, cwd=receipt.cwd,
+        framework="pytest" if "pytest" in receipt.argv else "unittest",
+    )
+    log = receipt.stdout + receipt.stderr
+    return parse_independent_test(
+        command, log, receipt.exit_code,
+        complete=receipt.status in {"passed", "failed"} and sha256_text(log) == receipt.log_sha256,
+    )
+
+
+def original_suite_issue(
+    baseline: ExecutionReceipt, final: ExecutionReceipt,
+    before: Mapping[str, str], after: Mapping[str, str],
+) -> str | None:
+    """Require every original case to pass and keep its originating test file byte-identical."""
+    if (baseline.argv, baseline.cwd) != (final.argv, final.cwd):
+        return "Original and final suite commands differ"
+    original, current = suite_observation(baseline), suite_observation(final)
+    if not original.complete or not current.complete or current.status != "PASS":
+        return "The original and final test inventories must be complete and every final case pass"
+    original_ids = {case.test_id for case in original.cases}
+    if not original_ids or not original_ids.issubset(case.test_id for case in current.cases):
+        return "The final regression inventory is missing original tests"
+
+    root = Path(baseline.cwd)
+    sources: set[str] = set()
+    if "pytest" in baseline.argv:
+        for case in original_ids:
+            relative = Path(case.split("::", 1)[0])
+            if relative.is_absolute() or ".." in relative.parts:
+                return "Cannot bind the pytest case to a file in the original project"
+            sources.add(str(root / relative))
+    else:
+        # unittest's verbose ID contains the defining module and class, e.g.
+        # test_sum (tests.testMath.CalcTest.test_sum). Match the original module,
+        # including custom filenames and inherited cases; fail closed on ambiguity.
+        for case in original_ids:
+            match = re.fullmatch(r".+? \(([^()]+)\)", case)
+            if not match:
+                return "Cannot resolve the original unittest source module"
+            parts = match[1].split(".")
+            candidates = set()
+            for end in reversed(range(1, len(parts))):
+                candidates = {
+                    str(root / ("/".join(parts[:end]) + suffix))
+                    for suffix in (".py", "/__init__.py")
+                }.intersection(before)
+                if candidates:
+                    break
+            if len(candidates) != 1:
+                return "Cannot uniquely identify the original unittest source file"
+            sources.update(candidates)
+    if any(path not in before or after.get(path) != before[path] for path in sources):
+        return "An originally collected test file was changed or removed"
+    return None

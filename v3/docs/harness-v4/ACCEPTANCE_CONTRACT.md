@@ -50,3 +50,16 @@ profile、任务、checklist、终态树、验证回执和产物再核对，缺�
 
 注册复验：`make verify TASK=HV4-H12-R01`，另运行 `make lint`、`make typecheck`。
 测试使用受控免费模型、一次性真实 PostgreSQL 与原有隔离命令，不使用真实供应商传输。
+
+## 项目助手的 Python 缺陷修复
+
+在修复需求中单独写一行 `assert calc.add(2, 3) == 5`，或指定单断言测试
+`test_calc.py::CalcTest::test_add`。输入和期望值须为字面量。控制器在本轮交接和用户本地改动已进入
+工作区后固定断言，记录用例 ID、脚本 SHA-256、命令和原树。两次运行均由既有 Broker
+在隔离环境只读挂载同一脚本。原树上的异常、缺依赖、已有测试失败或用例已经通过均不能证明目标错误已复现。
+
+新结果沿用 Coding 验收契约，`catalog_revision` 为 `python-bugfix-v1`。在
+`bugfix_conditions` 中，“修复指定输入”链接同一用例的原树失败和补丁树通过回执，
+“保留原有行为”链接最终树的原项目回归回执。每个链接给出阶段、回执 ID、树、命令和结果。
+运行中追加且尚无固定断言的要求保留待核验。通用 Coding 入口通过 `behavior_case`
+提交同一用例，可在原 Run 上读取这些回执。历史结果沿用当时的验收契约。

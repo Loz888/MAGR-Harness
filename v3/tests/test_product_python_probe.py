@@ -140,3 +140,60 @@ def test_freezing_checks_the_project_authority_on_selected_source_and_target(tmp
     assert error.value.code == "HARNESS_READ_DENIED"
     assert reads == ["test_calc.py", "calc.py"]
     assert not (tmp_path / "assets").exists()
+
+
+@pytest.mark.parametrize("framework", ["pytest", "unittest"])
+def test_original_suite_cannot_lose_a_passed_case_or_change_its_assertion(tmp_path, framework):
+    from mgar_v3.harness.product_probe import original_suite_issue
+
+    root = tmp_path / "nested"
+    root.mkdir()
+    filename = "checks_arithmetic.py" if framework == "pytest" else "testMath.py"
+    if framework == "pytest":
+        (root / "pytest.ini").write_text("[pytest]\npython_files = checks_*.py\n")
+        content = (
+            "import pytest\nfrom switches import active\n"
+            "def test_first(): assert True\n"
+            "@pytest.mark.skipif(not active, reason='disabled')\n"
+            "def test_second(): assert 1 + 1 == 2\n"
+        )
+        options = ("pytest", "-vv")
+    else:
+        content = (
+            "import unittest\nfrom switches import active\nclass Tests(unittest.TestCase):\n"
+            "    def test_first(self): self.assertTrue(True)\n"
+            "    @unittest.skipUnless(active, 'disabled')\n"
+            "    def test_second(self): self.assertEqual(1+1, 2)\n"
+        )
+        options = ("unittest", "discover", "-v")
+    argv = (sys.executable, "-B", "-m", *options)
+    path, switches = root / filename, root / "switches.py"
+    path.write_text(content)
+    switches.write_text("active = True\n")
+
+    def run():
+        from mgar_v3.harness.contracts import sha256_text
+
+        proc = subprocess.run(argv, cwd=root, text=True, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, timeout=20)
+        return SimpleNamespace(argv=argv, cwd="nested", status="passed", stdout=proc.stdout,
+                               stderr="", exit_code=proc.returncode,
+                               log_sha256=sha256_text(proc.stdout))
+
+    original = run()
+    files = {"nested/" + filename: content}
+    assert original_suite_issue(original, original, files, files) is None
+    switches.write_text("active = False\n")
+    assert original_suite_issue(original, run(), files, files)
+    switches.write_text("active = True\n")
+    altered = content.replace("1+1, 2", "1, 1").replace("1 + 1 == 2", "True")
+    path.write_text(altered)
+    assert original_suite_issue(original, run(), files, {"nested/" + filename: altered})
+
+
+def test_literal_test_id_in_explicit_assertion_is_data(tmp_path):
+    project, assets = tmp_path / "project", tmp_path / "assets"
+    project.mkdir()
+    (project / "lookup.py").write_text("def find(name): return name.rsplit('::', 1)[-1]")
+    plan = freeze(project, 'assert lookup.find("test_calc.py::test_add") == "test_add"', assets)
+    assert observe(plan, assets, project) == (0, "passed")

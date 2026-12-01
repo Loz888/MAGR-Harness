@@ -870,7 +870,8 @@ class HarnessProductService:
         request = CodingTaskRequest(
             project_id=project_id,
             objective=text,
-            task_kind=kind,
+            # Other languages retain their existing project verification policy.
+            task_kind="feature" if kind == "bugfix" and plan.get("kind") != "python" else kind,
             approved=bool(authorization["allow_write"]),
             mode="live",
             product_session_id=session["session_id"],
@@ -967,6 +968,10 @@ class HarnessProductService:
                 if grant["revision"] != row["request"].get("product_authorization_revision"):
                     raise DomainError(
                         "HARNESS_AUTHORIZATION_REVOKED", "本轮项目授权已被替换。", 403
+                    )
+                if row["request"].get("product_managed"):
+                    self.tenancy.require_binding(
+                        session["project_id"], row["request"]["product_membership_id"], write=True
                     )
                 if "patch_base_tree" in task and (
                     workspace.manifest.baseline_hash != task["patch_base_tree"]

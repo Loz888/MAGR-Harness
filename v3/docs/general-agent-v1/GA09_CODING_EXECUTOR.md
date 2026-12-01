@@ -6,6 +6,8 @@ GA09 将 TaskGraph 当前认领交给已有 Harness CodingLoop。新能力 `codi
 
 `pause` 和 `resume` 沿用同一子任务与 Run。已知结果在 `poll` 时结算到图，失败传播到下游，回执不明时保留未知。GA05 独立核对只读检查或服务回执的原 Harness 结果、Run 和最终文件树；补丁和测试产物沿用独立 Diff 与命令检查。有效验收记录绑定当前图产物，然后经既有发布入口完成任务。[验证存储](../../src/mgar_v3/general_agent/verification_store.py)
 
+新版 GA09 根据服务端 Coding 契约生成 GA05 v2 的逐项计划。对 Python 缺陷任务，`CodingOptions.behavior_case` 接受定向用例或带明确输入及期望值的断言。补丁条件引用固定用例的原树失败和最终树通过回执，以及独立的补丁字节检查。回归条件单独引用原项目套件在最终树上的执行回执。只有具备对应证据的服务端条件可自动通过，自定义条件留待核验。
+
 ## 验收
 
 ```bash

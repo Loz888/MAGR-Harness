@@ -533,6 +533,7 @@
           ["回执", receipt.receipt_id], ["文件树", receipt.tree_hash],
           ["命令", receipt.argv?.join(" ")], ["用例文件 SHA-256", probe?.asset_sha256],
           ["用例 ID", probe?.cases?.map((item) => item.id).join("、")], ["用例计划", probe?.plan_hash],
+          ["断言记录", probe?.cases?.map((item) => item.detail).filter(Boolean).join("\n")],
         ];
         details.append(node("p", "github-exact-version", references.filter(([, value]) => value)
           .map(([name, value]) => name + "  " + value).join("\n")));

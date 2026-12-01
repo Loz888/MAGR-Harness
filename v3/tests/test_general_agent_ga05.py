@@ -196,16 +196,23 @@ def test_each_criterion_receipt_uses_its_own_check_and_output_version(engine):
     assert store.for_task(task) is None
     with pytest.raises(DomainError):
         store.publish(verified.report_id)
-    refreshed = store.verify(key, draft(report_hash), verifier="reviewer")
+    with engine.transaction():
+        refreshed = store.verify(key, draft(report_hash), verifier="reviewer")
+        swapped = put(engine, b"Replacement bytes")
+        replaced = store.verify(key, draft(swapped), verifier="reviewer")
     assert refreshed.criterion_results[0].receipt_sha256 != a.receipt_sha256
     assert refreshed.criterion_results[1].receipt_sha256 == b.receipt_sha256
-    swapped = put(engine, b"Replacement bytes")
-    replaced = store.verify(key, draft(swapped), verifier="reviewer")
     assert replaced.outcome is None
+    with pytest.raises(DomainError):
+        store.publish(refreshed.report_id)
+    with pytest.raises(DomainError):
+        store.confirm(refreshed.report_id, refreshed.result_sha256, reviewer="human")
     assert all(item.deliverables[0].sha256 == swapped for item in replaced.criterion_results)
     assert store.for_task(task) == replaced
-    completed = store.publish(refreshed.report_id)
-    assert store.for_task(completed) == refreshed
+    restored = store.verify(key, draft(report_hash), verifier="reviewer")
+    assert restored.report_id != refreshed.report_id
+    completed = store.publish(restored.report_id)
+    assert store.for_task(completed) == restored
 
 
 def test_graph_completion_requires_durable_independent_attestation_and_exact_outputs(engine):

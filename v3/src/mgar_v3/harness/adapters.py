@@ -210,9 +210,9 @@ class LocalWorkspace:
             changes.append(
                 WorkspaceChange(
                     path=path,
-                    change="added" if old is None else "modified",
+                    change="deleted" if new is None else "added" if old is None else "modified",
                     before_sha256=None if old is None else sha256_text(old),
-                    after_sha256=sha256_text(new or ""),
+                    after_sha256=None if new is None else sha256_text(new),
                 )
             )
             patches.extend(
