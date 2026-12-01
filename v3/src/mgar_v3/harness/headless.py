@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
+from subprocess import SubprocessError
 from typing import Any
 
 import httpx
 from pydantic import SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from mgar_v3.domain import DomainError
+from mgar_v3.evidence.artifacts import ArtifactStore
 from mgar_v3.harness.client import HarnessAPIError, HarnessClient, JsonObject
 from mgar_v3.settings import ROOT
 
@@ -56,6 +60,15 @@ def register_commands(parser: argparse.ArgumentParser) -> None:
     commands = parser.add_subparsers(dest="harness_command", required=True)
     commands.add_parser("projects")
     commands.add_parser("sessions")
+    verify = commands.add_parser("verify-repair", help="Run an independent Python repair check")
+    check = commands.add_parser("check-repair", help="Check stored evidence for the current repair")
+    for cmd in (verify, check):
+        cmd.add_argument("--request", type=Path, required=True, help="Controller request JSON")
+        cmd.add_argument("--evidence", type=Path, required=True, help="Controller evidence store")
+    for path in ("baseline", "final", "probe-root", "image-lock"):
+        verify.add_argument("--" + path, type=Path, required=True)
+    check.add_argument("--baseline-ref", help="Baseline report SHA-256 from verify-repair")
+    check.add_argument("--final-ref", help="Final report SHA-256 from verify-repair")
     general = commands.add_parser("general", help="Create, clarify, plan and inspect general tasks")
     general_commands = general.add_subparsers(dest="general_command", required=True)
     for name in ("submit", "task", "revise", "plan", "graph"):
@@ -117,6 +130,56 @@ def _print(value: Any, *, error: bool = False) -> None:
     print(
         json.dumps(value, ensure_ascii=False), file=sys.stderr if error else sys.stdout, flush=True
     )
+
+
+def _registered_repair_ref(phase_directory: Path, supplied: str | None) -> str | None:
+    if supplied is None:
+        return None
+    if not re.fullmatch(r"[0-9a-f]{64}", supplied):
+        raise ValueError("A report reference must be a lowercase SHA-256 digest")
+    marker = phase_directory / "report-ref.json"
+    try:
+        if marker.resolve(strict=True) != marker or not marker.is_file():
+            return None
+        with marker.open("rb") as stream:
+            raw = stream.read(4097)
+        if len(raw) > 4096:
+            return None
+        record = json.loads(raw)
+    except (OSError, ValueError, RuntimeError):
+        return None
+    if isinstance(record, dict) and record.get("artifact_hash") == supplied:
+        return supplied
+    return None
+
+
+def _repair(args: argparse.Namespace) -> int:
+    from mgar_v3.harness.repair_verification import RepairVerificationRequest, assess, verify
+
+    try:
+        request = RepairVerificationRequest.model_validate_json(args.request.read_bytes())
+        if args.harness_command == "verify-repair":
+            result = verify(
+                request, baseline=args.baseline, final=args.final, probe_root=args.probe_root,
+                image_lock=args.image_lock, evidence=args.evidence,
+            )
+        else:
+            registered = args.evidence.resolve() / "requests" / request.request_sha256
+            result = assess(
+                request, ArtifactStore(args.evidence / "artifacts"),
+                baseline_ref=_registered_repair_ref(registered / "baseline", args.baseline_ref),
+                final_ref=_registered_repair_ref(registered / "final", args.final_ref),
+            )
+    except ValidationError as exc:
+        errors = exc.errors(include_input=False, include_context=False, include_url=False)
+        _print({"code": "REPAIR_INPUT_INVALID", "errors": errors}, error=True)
+        return 3
+    except (DomainError, OSError, ValueError, SubprocessError) as exc:
+        code = exc.code if isinstance(exc, DomainError) else "REPAIR_CONFIGURATION_ERROR"
+        _print({"code": code, "message": str(exc)}, error=True)
+        return 3
+    _print(result.model_dump(mode="json"))
+    return {"verified": 0, "failed": 1, "incomplete": 2}[result.status]
 
 
 def _status(result: JsonObject) -> int:
@@ -226,6 +289,8 @@ def _call(client: HarnessClient, args: argparse.Namespace) -> int:
 
 
 def run(args: argparse.Namespace) -> int:
+    if args.harness_command in ("verify-repair", "check-repair"):
+        return _repair(args)
     try:
         token = _ClientSettings().local_token.get_secret_value()
         with HarnessClient(token, api=args.api) as client:

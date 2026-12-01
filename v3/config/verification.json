@@ -2371,5 +2371,19 @@
       "tests/test_harness_h18.py::test_restore_retries_same_target_after_missing_pg_restore"
     ],
     "timeout_seconds": 300
+  },
+  "SA22-HARNESS-REPAIR": {
+    "components": {
+      "execution": "pinned Docker sandbox",
+      "evidence": "controller-owned CAS with independent baseline and final reports",
+      "acceptance": "controlled Python export repair",
+      "super_agent_delivery": "NOT_RUN"
+    },
+    "tests": [
+      "tests/test_repair_verification.py",
+      "tests/test_repair_verification_cli.py",
+      "tests/test_sa22_repair_verification_docker.py"
+    ],
+    "timeout_seconds": 360
   }
 }

@@ -2,123 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any
 
 from mgar_v3.domain import DomainError
 from mgar_v3.evidence.artifacts import ArtifactStore
+from mgar_v3.harness.independent_runner import load_report as load_report
 from mgar_v3.harness.regression_types import (
     DimensionReceipt,
     IndependentComparison,
-    IndependentRegressionReport,
-    IndependentTestReceipt,
     RegressionPlan,
     seal,
-    valid_seal,
 )
-from mgar_v3.harness.test_results import parse_independent_test
-
-
-def load_report(
-    artifacts: ArtifactStore,
-    reference: str,
-    plan: RegressionPlan,
-    *,
-    task_id: str,
-    experiment_id: str,
-    phase: Literal["baseline", "final"],
-    tree: str,
-    role: Literal[
-        "public_regression", "target_behavior", "structural_constraints"
-    ] = "public_regression",
-    execution_task_id: str | None = None,
-    run_id: str | None = None,
-    execution_epoch: int | None = None,
-    environment_spec_hash: str | None = None,
-) -> tuple[IndependentRegressionReport, tuple[IndependentTestReceipt, ...]]:
-    report = IndependentRegressionReport.model_validate_json(artifacts.read(reference))
-    if not (
-        valid_seal(report)
-        and report.producer == "independent-runner"
-        and report.task_id == task_id
-        and report.experiment_id == experiment_id
-        and report.phase == phase
-        and report.role == role
-        and report.tree_hash == tree
-        and report.observed_tree_before == report.observed_tree_after == tree
-        and report.plan_hash == plan.plan_hash
-        and report.suite_ids == tuple(s.suite_id for s in plan.commands)
-        and len(report.receipt_refs) == len(plan.commands)
-        and bool(plan.commands)
-        and len(set(report.receipt_refs)) == len(plan.commands)
-        and (environment_spec_hash is None or report.environment_spec_hash == environment_spec_hash)
-    ):
-        raise ValueError("Independent manifest, final tree or complete command scope differs")
-    if phase == "final":
-        if not (
-            run_id
-            and execution_task_id
-            and execution_epoch
-            and report.run_id == run_id
-            and report.execution_task_id == execution_task_id
-            and report.execution_epoch is not None
-            and 1 <= report.execution_epoch <= execution_epoch
-        ):
-            raise ValueError("Independent evidence belongs to another Run/epoch")
-    elif (
-        report.run_id is not None
-        or report.execution_task_id is not None
-        or report.execution_epoch is not None
-    ):
-        raise ValueError("Baseline was not an independent original-tree observation")
-    receipts = []
-    for suite, ref in zip(plan.commands, report.receipt_refs, strict=True):
-        value = IndependentTestReceipt.model_validate_json(artifacts.read(ref))
-        if not (
-            valid_seal(value)
-            and value.task_id == report.task_id
-            and value.experiment_id == report.experiment_id
-            and value.run_id == report.run_id
-            and value.execution_task_id == report.execution_task_id
-            and value.execution_epoch == report.execution_epoch
-            and value.phase == report.phase
-            and value.role == role
-            and value.suite_id == suite.suite_id
-            and value.plan_hash == plan.plan_hash
-            and value.tree_hash == tree
-            and value.verifier_tree_before == value.verifier_tree_after == tree
-            and value.public_tests_hash == report.public_tests_hash
-            and value.public_argv == suite.public_argv
-            and value.argv == suite.argv
-            and value.cwd == suite.cwd
-            and value.environment_spec_hash == report.environment_spec_hash
-            and value.image_id == report.image_id
-            and value.command_id
-            and value.handle_id
-        ):
-            raise ValueError("Independent command receipt scope or identity differs")
-        raw = artifacts.read(value.log_hash)
-        complete = (
-            value.log_complete
-            and not value.log_truncated
-            and value.state in {"exited", "failed"}
-            and len(raw) == value.log_bytes
-        )
-        parsed = parse_independent_test(
-            suite, raw.decode("utf-8"), value.exit_code, complete=complete
-        )
-        if parsed != value.result:
-            raise ValueError("Saved counters differ from raw independent test evidence")
-        receipts.append(value)
-    observed = (
-        "BLOCKED"
-        if any(not r.result.complete for r in receipts)
-        else "FAIL"
-        if any(r.result.status == "FAIL" for r in receipts)
-        else "PASS"
-    )
-    if report.status != observed:
-        raise ValueError("Independent report status differs from command outcomes")
-    return report, tuple(receipts)
 
 
 def compare_reports(

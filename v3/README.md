@@ -10,6 +10,8 @@ Python 包发行名为 `magr-harness`。现有 `mgar` CLI、`mgar_v3` Python 导
 
 [项目首页](../README.md) · [网页使用](docs/agent-ui.md) · [CLI 与 Python SDK](docs/harness-v4/HEADLESS.md) · [Runner](docs/harness-v4/RUNNER.md) · [安装与恢复](docs/harness-v4/H18_OPERATIONS.md) · [验收与任务卡](docs/harness-v4/TASKS.md)
 
+对 Super-Agent 提交的 Python 修复，可在验证主机上独立复现缺陷、验证最终代码树并复查保存的回执。[SA22 独立修复验证](docs/harness-v4/SA22_REPAIR_VERIFICATION.md)
+
 ## 运行环境与旧流程
 
 `make setup` 在 `.venv` 安装运行包。可直接运行 `.venv/bin/mgar`。源码仓库或同版本完整发行包中的 `make setup-evaluation` 会在 `.local/evaluation-venv` 安装全部评测模块与开发工具。`make test`、`make verify` 使用该独立环境。数据库配置沿用当前目录的 `.env`，评测应使用独立的测试数据库。

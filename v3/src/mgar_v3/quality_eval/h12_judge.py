@@ -31,6 +31,7 @@ from mgar_v3.harness.contracts import (
 )
 from mgar_v3.harness.diagnostics import failure_diagnosis
 from mgar_v3.harness.project_commands import ProjectKind, parse_tests
+from mgar_v3.harness.regression_inputs import test_hashes as test_hashes
 from mgar_v3.harness.semantic_types import TaskBaselinePolicy
 from mgar_v3.harness.workspace import _copy_tree_nofollow, _scan, _tree_hash
 from mgar_v3.quality_eval.h12_public_regression import declared_assertion_failure, public_test_argv
@@ -63,73 +64,6 @@ def _private_json(path: Path, value: Any) -> None:
 def tree_hash(workspace: Path) -> str:
     """Bind regular contents and exact internal link targets like TaskWorkspace."""
     return _tree_hash(_scan(Path(workspace))[0])
-
-
-def test_hashes(workspace: Path) -> dict[str, str]:
-    """Freeze existing tests/configuration before the model can edit anything."""
-    hashes = _scan(Path(workspace))[0]
-    result = {}
-    for path, value in hashes.items():
-        name = Path(path).name
-        if (
-            set(Path(path).parts) & {"tests", "test", "verification"}
-            or name.startswith("test_")
-            or name.endswith("_test.go")
-            or name
-            in {
-                "conftest.py",
-                "pytest.ini",
-                ".coveragerc",
-                "pyproject.toml",
-                "setup.cfg",
-                "tox.ini",
-                ".mocharc.json",
-                ".mocharc.js",
-                "ava.config.js",
-                "ava.config.mjs",
-                "tsconfig.json",
-            }
-        ):
-            result[path] = value
-    package = Path(workspace) / "package.json"
-    if package.is_file():
-        parsed = json.loads(package.read_text())
-        scripts = parsed.get("scripts", {})
-        result["package.json::scripts.test"] = digest(scripts.get("test"))
-        result["package.json::test-configuration"] = digest(
-            {
-                "pretest": scripts.get("pretest"),
-                "posttest": scripts.get("posttest"),
-                **{name: parsed.get(name) for name in ("ava", "mocha", "jest")},
-            }
-        )
-    # Additions of configuration/conftest files can disable collection just as
-    # edits can. Model-added ordinary tests remain permitted.
-    result["::test-configuration-paths"] = digest(
-        sorted(
-            path
-            for path in hashes
-            if Path(path).name
-            in {
-                "conftest.py",
-                "pytest.ini",
-                ".coveragerc",
-                "pyproject.toml",
-                "setup.cfg",
-                "tox.ini",
-                ".mocharc.json",
-                ".mocharc.js",
-                "ava.config.js",
-                "ava.config.mjs",
-                "tsconfig.json",
-                "package.json",
-            }
-        )
-    )
-    return result
-
-
-test_hashes.__test__ = False  # type: ignore[attr-defined]
 
 
 def _implementation(
