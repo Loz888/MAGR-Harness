@@ -152,7 +152,7 @@
               <p>描述一个需求，贴入报错，或者从一个问题开始。<br />助手会阅读项目、安排步骤，并验证修改。</p>
               <div class="product-suggestions">
                 <button type="button" data-agent-prompt="先阅读这个项目，说明整体架构和运行方式。"><span>◈</span><strong>了解这个项目</strong><small>从结构和入口开始</small></button>
-                <button type="button" data-agent-prompt="检查项目中的测试失败，定位原因并修复，补充回归测试。"><span>⌕</span><strong>排查并修复问题</strong><small>找到原因，验证修改</small></button>
+                <button type="button" id="product-bugfix-start"><span>⌕</span><strong>修复 Python 缺陷</strong><small>指定输入和预期结果</small></button>
                 <button type="button" data-agent-prompt="检查如何运行这个项目，准备环境并启动应用。"><span>↗</span><strong>运行起来</strong><small>准备环境与启动预览</small></button>
               </div>
             </div>
@@ -168,6 +168,7 @@
             <div class="product-composer-footer">
               <span id="product-composer-hint">选择项目后，直接描述你想完成的事。</span>
               <div class="product-composer-actions">
+                <button type="button" id="product-bugfix-case" class="product-text-button">填写复现用例</button>
                 <button type="button" id="product-pause" class="product-text-button" hidden>暂停</button>
                 <button type="button" id="product-resume" class="product-text-button" hidden>继续执行</button>
                 <button type="button" id="product-cancel" class="product-text-button" hidden>停止</button>

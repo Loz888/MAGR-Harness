@@ -26,7 +26,12 @@ from uuid import UUID, uuid4
 from pydantic import ValidationError
 
 from mgar_v3.domain import DomainError, digest
-from mgar_v3.harness.acceptance import AcceptanceScope
+from mgar_v3.harness.acceptance import (
+    BUGFIX_CONDITIONS,
+    PYTHON_BUGFIX_REVISION,
+    AcceptanceScope,
+    bugfix_conditions,
+)
 from mgar_v3.harness.adapters import (
     InMemoryBudgetLedger,
     LocalVerifier,
@@ -433,6 +438,11 @@ class DeterministicCodingModel:
             )
         if not any(message.name == "run_tests" for message in tool_messages):
             return self._tool(request, "run_tests", {"argv": list(self.test_argv)})
+        if any(tool.name == "read_public_probe" for tool in request.tools) and not any(
+            call.name == "run_tests" and call.arguments == {"command_id": "public_probe"}
+            for message in request.messages for call in message.tool_calls
+        ):
+            return self._tool(request, "run_tests", {"command_id": "public_probe"})
         return self._text(
             f"Updated {self.target_path} with an incremental replacement and ran the tests."
         )
@@ -517,8 +527,10 @@ class CodingToolRegistry:
         recovery_io: RecoveryIO | None = None,
         command_timeout_seconds: float = 120.0,
         feedback_plan: RegressionPlan | None = None,
+        test_cwd: str = ".",
     ) -> None:
         self.workspace = workspace
+        self.test_cwd = test_cwd
         self.broker = broker
         self.session = session
         self.test_argv = test_argv
@@ -1002,12 +1014,13 @@ class CodingToolRegistry:
                 return self._command_correction(call)
             is_build = bool(self.build_argv and call.arguments == {"command_id": "build"})
             purpose: Literal["build", "test"] = "build" if is_build else "test"
+            cwd = self.test_cwd if argv == self.test_argv else "."
             started = time.monotonic()
             request = ExecutionRequest(
                 operation_id=context.operation_id,
                 purpose=purpose,
                 argv=argv,
-                cwd=".",
+                cwd=cwd,
                 timeout_seconds=self.command_timeout_seconds,
                 execution_epoch=context.task.execution_epoch,
             )
@@ -1076,7 +1089,7 @@ class CodingToolRegistry:
                     ),
                 ),
                 argv=argv,
-                cwd=".",
+                cwd=cwd,
                 exit_code=final.exit_code if final.exit_code is not None else -1,
                 stdout=output,
                 stderr="",
@@ -1207,6 +1220,7 @@ class CodingTaskRequest:
     mode: str = "deterministic"
     # Product metadata is constructed by the authenticated orchestration service,
     # never accepted by the historical task/fixture API. No credentials live here.
+    behavior_case: str = ""
     product_session_id: str = ""
     product_expert_enabled: bool = False
     product_expert_max_tokens: int = 0
@@ -1226,6 +1240,14 @@ class CodingTaskRequest:
     product_knowledge_scopes: dict[str, str] = field(default_factory=dict)
     product_mcp_endpoint_hash: str = ""
     product_intent: str = ""
+
+
+
+def coding_request_digest(request: CodingTaskRequest) -> str:
+    data = asdict(request)
+    if not request.behavior_case:
+        data.pop("behavior_case")
+    return digest(data)
 
 
 class TaskControl:
@@ -1816,7 +1838,7 @@ class HarnessCodingService:
         if (
             self.store is None or self.evaluation_profile is not None
             or request.mode != "deterministic" or request.product_session_id
-            or digest(asdict(request)) != dispatch.request_sha256
+            or coding_request_digest(request) != dispatch.request_sha256
         ):
             raise DomainError("GENERAL_CODING_SCOPE", "Invalid Coding hand-off.", 403)
         task = dispatch.require_current(self.engine)
@@ -1989,9 +2011,34 @@ class HarnessCodingService:
         if request.product_previous_task_id:
             self._inherit_product_tree(workspace, request)
         service_plan = general_dispatch.service_plan if general_dispatch is not None else None
-        test_argv = self._test_command(workspace, request, kind) if service_plan is None and (
-            self.store is not None or request.product_session_id
-        ) else ()
+        behavior_task = kind == "bugfix" and bool(
+            request.product_session_id or (general_dispatch and request.behavior_case)
+        )
+        suite_root = ""
+        if behavior_task:
+            from mgar_v3.harness.product_runtime import discover_product_plan
+
+            discovered = discover_product_plan(workspace.snapshot().files)
+            if discovered.kind != "python" or not discovered.test_argv:
+                raise DomainError(
+                    "PRODUCT_BUGFIX_SUITE_REQUIRED", "缺陷修复需要可识别的 Python 回归套件。", 422,
+                )
+            suite_root, test_argv = discovered.root, discovered.test_argv
+            if request.product_session_id or request.test_command:
+                supplied = self._test_command(workspace, request, kind)
+                accepted = {test_argv}
+                if test_argv[-2:] == ("discover", "-v"):
+                    accepted.add(test_argv[:-1])
+                if supplied not in accepted or (
+                    request.product_session_id and request.product_plan.get("root", "") != suite_root
+                ):
+                    raise DomainError(
+                        "HARNESS_BUGFIX_REGRESSION_SCOPE", "回归命令须覆盖原项目套件。", 409,
+                    )
+        else:
+            test_argv = self._test_command(workspace, request, kind) if service_plan is None and (
+                self.store is not None or request.product_session_id
+            ) else ()
         grant = self._grant(registration, kind, test_argv, request)
         if general_dispatch is not None:
             grant = grant.model_copy(update={
@@ -2000,6 +2047,21 @@ class HarnessCodingService:
                 **({"allowed_commands": (_program(service_plan.argv),), "execute": True}
                    if service_plan else {}),
             })
+        frozen_probe = None
+        if behavior_task:
+            from mgar_v3.harness.product_probe import freeze_python_behavior
+
+            def authorize_case(path: str) -> None:
+                if not grant.can_read(path):
+                    raise DomainError("HARNESS_READ_DENIED", "用例路径超出本次项目授权。", 403)
+
+            frozen_probe = freeze_python_behavior(
+                request.behavior_case or request.objective, self.root / "behavior-probes",
+                project_root=suite_root, workspace=workspace,
+                authorize=authorize_case,
+            )
+            commands = tuple(dict.fromkeys((*grant.allowed_commands, _program(frozen_probe.argv))))
+            grant = grant.model_copy(update={"allowed_commands": commands})
         if request.product_session_id:
             from mgar_v3.harness.project_context import (
                 authorize_project_sources,
@@ -2060,6 +2122,9 @@ class HarnessCodingService:
                 registration,
                 {
                     **asdict(request),
+                    **({"frozen_behavior_probe": frozen_probe.model_dump(mode="json"),
+                        "frozen_suite_root": suite_root}
+                       if frozen_probe else {}),
                     "workspace_root": str(workspace.root),
                     "source_root": str(entry["path"]),
                     "trusted_test_argv": list(test_argv),
@@ -2131,6 +2196,7 @@ class HarnessCodingService:
                 if key in CodingTaskRequest.__dataclass_fields__
             }
         )
+        resumed_behavior = self._frozen_behavior(request, row)
         if request.product_session_id:
             assert self.product_model_resolver is not None
             self.product_model_resolver(request)
@@ -2244,7 +2310,11 @@ class HarnessCodingService:
                     or origin.repository != registration.repository
                 ):
                     raise DomainError("RECOVERY_SCOPE_DENIED", "Command owner differs", 403)
-                if request.product_session_id and operation["kind"] == "tool":
+                probe_plan = resumed_behavior or (
+                    self.evaluation_profile.public_probe if self.evaluation_profile else None
+                )
+                if (request.product_session_id and operation["kind"] == "tool"
+                        and (probe_plan is None or receipt.argv != probe_plan.argv)):
                     from mgar_v3.harness.product_runtime import (
                         ProductRuntimePlan,
                         recovered_product_command,
@@ -2272,9 +2342,6 @@ class HarnessCodingService:
                     ):
                         product_command_tree = process_receipt["tree_hash"]
                     continue
-                probe_plan = (
-                    self.evaluation_profile.public_probe if self.evaluation_profile else None
-                )
                 build_argv = (
                     self.evaluation_profile.public_build_argv if self.evaluation_profile else ()
                 )
@@ -2341,7 +2408,6 @@ class HarnessCodingService:
                         })
                         extra = {"command_kind": "build", "test_runner": "build"}
                     elif probe_plan is not None and receipt.argv == probe_plan.argv:
-                        assert self.evaluation_profile is not None
                         task_binding = TaskBinding(
                             task_id=task_id,
                             thread_id=row["thread_id"],
@@ -2351,10 +2417,13 @@ class HarnessCodingService:
                             repository=registration.repository,
                             base_commit=registration.base_commit,
                             workspace_id=registration.workspace_id,
-                            acceptance_revision=self.evaluation_profile.acceptance_revision,
+                            acceptance_revision=(self.evaluation_profile.acceptance_revision
+                                if self.evaluation_profile else PYTHON_BUGFIX_REVISION),
                             objective=request.objective.strip(),
                             task_kind=cast(Any, request.task_kind),
-                            requirements=self._requirements(request.task_kind, allowed_argv[0]),
+                            requirements=self._requirements(
+                                request.task_kind, allowed_argv[0], probe_plan,
+                            ),
                         )
                         probe_result = normalize_probe_receipt(
                             probe_plan,
@@ -2362,7 +2431,9 @@ class HarnessCodingService:
                             task=task_binding,
                             expected_tree=raw_receipt.tree_hash,
                             log_complete=complete,
-                            log_limit_bytes=self.evaluation_profile.sandbox_log_bytes,
+                            log_limit_bytes=(self.evaluation_profile.sandbox_log_bytes
+                                if self.evaluation_profile else
+                                1_048_576 if request.product_session_id else 65_536),
                         )
                         receipt = probe_result.execution
                         test_status = (
@@ -3332,14 +3403,30 @@ class HarnessCodingService:
             )
         return list(reversed(results[-50:]))
 
-    def patch_path(self, task_id: str) -> Path:
+    def patch_bytes(self, task_id: str) -> bytes:
         result = self.get_task(task_id)
-        candidate = Path(str(result.get("patch_path", "")))
-        if not candidate.is_file():
+        patch = result.get("diff")
+        if not isinstance(patch, str):
             raise DomainError("HARNESS_PATCH_UNAVAILABLE", "No patch was produced", 404)
-        return candidate
+        if result.get("patch_sha256") and sha256_text(patch) != result["patch_sha256"]:
+            raise DomainError("HARNESS_PATCH_MISMATCH", "Saved patch digest differs", 409)
+        return patch.encode("utf-8")
 
     # -- run ------------------------------------------------------------
+
+    def _frozen_behavior(
+        self, request: CodingTaskRequest, row: dict[str, Any] | None,
+    ) -> PublicProbePlan | None:
+        raw = row["request"].get("frozen_behavior_probe") if row else None
+        if not raw:
+            if request.task_kind == "bugfix" and (
+                request.product_session_id or request.behavior_case
+            ):
+                raise DomainError("PUBLIC_PROBE_REQUIRED", "本轮没有固定的缺陷用例。", 409)
+            return None
+        plan = PublicProbePlan.model_validate(raw)
+        read_asset(plan, self.root / "behavior-probes")
+        return plan
 
     def _run(self, runtime: _TaskRuntime) -> dict[str, Any]:
         task_id = runtime.task_id
@@ -3428,7 +3515,8 @@ class HarnessCodingService:
                 kind,
             )
         )
-        requirements = self._requirements(kind, test_argv)
+        behavior_probe = self._frozen_behavior(request, row)
+        requirements = self._requirements(kind, test_argv, behavior_probe)
         if request.product_session_id and not test_argv and kind not in {"inspect", "run_app"}:
             build = request.product_plan.get("commands", {}).get("build", {}).get("argv", ())
             if not build:
@@ -3490,11 +3578,15 @@ class HarnessCodingService:
             repository=registration.repository,
             base_commit=registration.base_commit,
             workspace_id=registration.workspace_id,
-            acceptance_revision=profile.acceptance_revision if profile else "web-v1",
+            acceptance_revision=(PYTHON_BUGFIX_REVISION if behavior_probe else
+                                 profile.acceptance_revision if profile else "web-v1"),
             objective=request.objective.strip(),
             task_kind=cast(Any, kind),
             requirements=requirements,
-            public_requirements=profile.public_requirements if profile else (),
+            public_requirements=(
+                tuple(text for text, _ in BUGFIX_CONDITIONS.values()) if behavior_probe
+                else profile.public_requirements if profile else ()
+            ),
             acceptance_baseline_commit=profile.acceptance_baseline_commit if profile else None,
             acceptance_scope=AcceptanceScope(
                 workspace_id=registration.workspace_id, repository=registration.repository,
@@ -3655,8 +3747,9 @@ class HarnessCodingService:
             if request.product_session_id
             else self.image_lock,
             allow_internal_write_symlinks=bool(request.product_session_id),
-            public_probe=profile.public_probe if profile else None,
-            public_probe_root=self.public_probe_root,
+            public_probe=behavior_probe or (profile.public_probe if profile else None),
+            public_probe_root=(self.root / "behavior-probes" if behavior_probe
+                               else self.public_probe_root),
         )
         broker.recovery_io = io
         broker._task_binding = task
@@ -3683,6 +3776,7 @@ class HarnessCodingService:
             recovery_io=io,
             command_timeout_seconds=min(max_seconds, 1800) if profile else 120,
             **product_kwargs,
+            test_cwd=row["request"].get("frozen_suite_root") or "." if row else ".",
             **({"feedback_plan": profile.independent_regression_plan}
                if profile and profile.public_feedback_policy else {}),
         )
@@ -3890,6 +3984,11 @@ class HarnessCodingService:
         if io is not None:
             assert self.store is not None
             with io.locked():
+                if behavior_probe and result.status == "completed":
+                    read_asset(behavior_probe, self.root / "behavior-probes")
+                    if request.product_session_id:
+                        assert self.product_model_resolver is not None
+                        self.product_model_resolver(request)
                 if workspace.snapshot().tree_hash != result.tree_after:
                     raise DomainError("HARNESS_TERMINAL_TREE_UNSTABLE", "Final tree changed", 409)
                 self.store.record_tree(
@@ -4007,6 +4106,7 @@ class HarnessCodingService:
             "created_at": datetime.now(UTC).isoformat(),
             "tree_before": result.tree_before,
             "tree_after": result.tree_after,
+            "patch_base_tree": workspace.manifest.baseline_hash,
             "changes": [change.model_dump(mode="json") for change in result.diff.changes],
             "diff": result.diff.patch,
             "patch_path": str(patch_file),
@@ -4130,6 +4230,11 @@ class HarnessCodingService:
             ):
                 raise DomainError("ACCEPTANCE_ARTIFACT_MISSING",
                                   "Required acceptance artifacts were not produced", 409)
+        if result.acceptance_revision == PYTHON_BUGFIX_REVISION:
+            conditions = bugfix_conditions(payload)
+            payload["bugfix_conditions"] = conditions
+            if result.status == "completed" and any(c["status"] != "passed" for c in conditions):
+                raise DomainError("HARNESS_BUGFIX_UNVERIFIED", "缺陷修复缺少本轮验收证据。", 409)
         cancel_requested_at = runtime.control.cancel_requested_at
         cancel_observed_at = (
             runtime.finished_at if cancel_requested_at and result.status == "cancelled" else ""
@@ -4308,7 +4413,7 @@ class HarnessCodingService:
         return _no_bytecode(tuple(profile.test_argv))
 
     def _requirements(
-        self, kind: str, test_argv: tuple[str, ...]
+        self, kind: str, test_argv: tuple[str, ...], behavior_probe: PublicProbePlan | None = None,
     ) -> tuple[VerificationRequirement, ...]:
         profile = self.evaluation_profile
         additional = (
@@ -4329,8 +4434,8 @@ class HarnessCodingService:
             ),)
             if profile is not None and profile.public_build_argv else ()
         )
-        if profile is not None and profile.verification_protocol == "public-probe-v1":
-            plan = profile.public_probe
+        if behavior_probe or (profile and profile.verification_protocol == "public-probe-v1"):
+            plan = behavior_probe or (profile.public_probe if profile else None)
             if plan is None or not test_argv:
                 raise DomainError(
                     "PUBLIC_PROBE_REQUIRED", "Behavior and regression plans are required", 409

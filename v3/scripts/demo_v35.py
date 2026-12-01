@@ -12,8 +12,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from mgar_v3.quality_eval.v35 import tasks as harness
 
@@ -23,8 +25,8 @@ DEFAULT_TASK = "v35-adversarial-help-name-retry"
 DEFAULT_OUT = V3_ROOT / ".local" / "demo-v35"
 
 
-def _select(task_id: str) -> harness.Task:
-    available = harness.load_development(EXPERIMENT)
+def _select(task_id: str) -> harness.PublicTask:
+    available = harness.load_public_development(EXPERIMENT)
     for task in available:
         if task.task_id == task_id:
             return task
@@ -32,24 +34,29 @@ def _select(task_id: str) -> harness.Task:
     raise SystemExit(f"unknown demo task: {task_id}; available: {known}")
 
 
-def _materialise(task: harness.Task, out: Path, *, force: bool) -> None:
+def _materialise(task: harness.PublicTask, out: Path, *, force: bool) -> None:
     repo = out / "example-repo"
-    if repo.exists():
-        if not force:
-            raise SystemExit(f"example repository already exists: {repo} (pass --force)")
-        shutil.rmtree(repo)
-    repo.mkdir(parents=True)
-    for source in harness.snapshot_files(task.snapshot_dir):
-        relative = source.relative_to(task.snapshot_dir)
-        target = repo / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
-    digest = harness.snapshot_digest(task.snapshot_dir)
-    if digest != task.snapshot_digest:
-        raise SystemExit("snapshot digest mismatch; the pinned assets were modified")
+    if repo.exists() and not force:
+        raise SystemExit(f"example repository already exists: {repo} (pass --force)")
+    if (not task.snapshot_dir.is_dir() or task.snapshot_dir.name != task.base_commit
+            or not re.fullmatch(r"[0-9a-f]{40}", task.base_commit)):
+        raise SystemExit("missing or incorrectly pinned snapshot directory")
+    out.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=out) as scratch:
+        staged = Path(scratch) / "example-repo"
+        staged.mkdir()
+        for source in harness.snapshot_files(task.snapshot_dir):
+            target = staged / source.relative_to(task.snapshot_dir)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source, target)
+        if harness.snapshot_digest(staged) != task.snapshot_digest:
+            raise SystemExit("snapshot digest mismatch; the pinned assets were modified")
+        if force and repo.exists():
+            shutil.rmtree(repo)
+        staged.rename(repo)
 
 
-def _write_notes(task: harness.Task, out: Path) -> None:
+def _write_notes(task: harness.PublicTask, out: Path) -> None:
     notes = f"""# 示例仓库：{task.repository} @ {task.base_commit}
 
 这是 V3.5 演示用的固定 Commit 快照，内容只读复制自 `v3/experiments/v35-harness`。
@@ -67,7 +74,7 @@ def _write_notes(task: harness.Task, out: Path) -> None:
 
 公开测试：{chr(10).join(f"- `{target}`" for target in task.public_targets)}
 
-在执行 `make demo` 后，评测报告会给出基线失败、每轮补丁、公开/隐藏测试回执与
+配有完整评分资产的评测环境执行 `make demo` 后，评测报告会给出基线失败、每轮补丁、公开/隐藏测试回执与
 Review Bundle 路径。缺陷不是注入的伪造代码，而是该固定 Commit 上真实存在的缺陷。
 
 ## 边界

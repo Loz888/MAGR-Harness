@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, cast
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field, model_validator
+from pydantic import AwareDatetime, Field, TypeAdapter, model_validator
 
 from mgar_v3.domain import Model
 from mgar_v3.general_agent.contracts import (
@@ -43,6 +43,7 @@ class CodingRun(Step):
     tree_sha256: Sha256
     environment_sha256: Sha256
     argv: Annotated[tuple[Text, ...], Field(min_length=1, max_length=64)]
+    receipt_sha256: Sha256 | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class CodingDiff(Step):
@@ -52,7 +53,7 @@ class CodingDiff(Step):
 
 
 class CodingProof(Step):
-    kind: Literal["coding_inspect", "coding_service"]
+    kind: Literal["coding_inspect", "coding_service", "coding_behavior"]
     harness_task_id: Identifier
     harness_run_id: UUID
     harness_result_sha256: Sha256
@@ -99,8 +100,7 @@ VerificationStep = Annotated[
 ]
 
 
-class VerificationPlan(Model):
-    schema_version: Literal["general-verification-plan-v1"] = "general-verification-plan-v1"
+class _Plan(Model):
     task_id: UUID
     task_revision: Revision
     plan_version: Revision
@@ -117,6 +117,43 @@ class VerificationPlan(Model):
         if {step.output_id for step in self.verification_steps} != set(outputs):
             raise ValueError("All expected outputs need verification steps.")
         return self
+
+
+class CriterionBinding(Model):
+    """The trusted plan author declares which checks prove this specific criterion."""
+
+    criterion_id: Identifier
+    step_ids: Annotated[tuple[Identifier, ...], Field(min_length=1, max_length=40)]
+
+    @model_validator(mode="after")
+    def unique_checks(self) -> Self:
+        unique(self.step_ids, "criterion checks")
+        return self
+
+
+class VerificationPlanV1(_Plan):
+    schema_version: Literal["general-verification-plan-v1"] = "general-verification-plan-v1"
+
+
+class VerificationPlan(_Plan):
+    schema_version: Literal["general-verification-plan-v2"] = "general-verification-plan-v2"
+    criterion_bindings: Annotated[tuple[CriterionBinding, ...], Field(max_length=24)]
+
+    @model_validator(mode="after")
+    def check_bindings(self) -> Self:
+        steps = {step.id for step in self.verification_steps}
+        unique(tuple(link.criterion_id for link in self.criterion_bindings), "bound criteria")
+        if any(set(link.step_ids) - steps for link in self.criterion_bindings):
+            raise ValueError("A criterion references an undeclared verification step.")
+        return self
+
+
+StoredVerificationPlan = Annotated[
+    VerificationPlanV1 | VerificationPlan, Field(discriminator="schema_version")
+]
+PLAN_READER: TypeAdapter[StoredVerificationPlan] = TypeAdapter(
+    cast(type[StoredVerificationPlan], StoredVerificationPlan)
+)
 
 
 class EvidenceObservation(Model):
@@ -141,12 +178,11 @@ class CheckResult(Model):
     step_id: Identifier
     status: Literal["verified", "unverified"]
     reason: Identifier | None = None
-    evidence_version: Revision | None = None
+    evidence_version: Revision | Sha256 | None = None
     evidence_sha256: Sha256 | None = None
 
 
-class VerificationReport(Model):
-    schema_version: Literal["general-verification-report-v1"] = "general-verification-report-v1"
+class _Report(Model):
     report_id: UUID
     verification_id: UUID
     verifier: Identifier
@@ -158,3 +194,28 @@ class VerificationReport(Model):
     check_results: tuple[CheckResult, ...]
     outcome: OutcomeContract | None = None
     confirmed_by: Identifier | None = None
+
+
+class VerificationReportV1(_Report):
+    schema_version: Literal["general-verification-report-v1"] = "general-verification-report-v1"
+
+
+class CriterionResult(Model):
+    criterion_id: Identifier
+    status: Literal["verified", "unverified"]
+    step_ids: tuple[Identifier, ...]
+    deliverables: tuple[OutcomeArtifact, ...]
+    receipt_sha256: Sha256 | None
+
+
+class VerificationReport(_Report):
+    schema_version: Literal["general-verification-report-v2"] = "general-verification-report-v2"
+    criterion_results: tuple[CriterionResult, ...]
+
+
+StoredVerificationReport = Annotated[
+    VerificationReportV1 | VerificationReport, Field(discriminator="schema_version")
+]
+REPORT_READER: TypeAdapter[StoredVerificationReport] = TypeAdapter(
+    cast(type[StoredVerificationReport], StoredVerificationReport)
+)

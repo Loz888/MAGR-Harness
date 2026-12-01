@@ -32,6 +32,20 @@ class DatasetError(ValueError):
 
 
 @dataclass(frozen=True)
+class PublicTask:
+    """Fields published with a demonstration snapshot."""
+
+    task_id: str
+    repository: str
+    base_commit: str
+    snapshot_dir: Path
+    snapshot_digest: str
+    prompt: str
+    allowed_paths: tuple[str, ...]
+    public_targets: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Task:
     task_id: str
     kind: str
@@ -112,24 +126,45 @@ def _resolve(experiment: Path, relative: str) -> Path:
     return candidate
 
 
-def _task_from_payload(experiment: Path, payload: Mapping[str, Any]) -> Task:
+def _public_task(experiment: Path, payload: Mapping[str, Any]) -> PublicTask:
     if payload.get("schema") != SCHEMA:
         raise DatasetError(f"{payload.get('task_id')}: unknown task schema")
-    return Task(
+    return PublicTask(
         task_id=payload["task_id"],
-        kind=payload["kind"],
-        language=payload["language"],
         repository=payload["repository"],
-        source_url=payload["source_url"],
         base_commit=payload["base_commit"],
-        gold_commit=payload.get("gold_commit"),
-        gold_note=payload.get("gold_note"),
         snapshot_dir=_resolve(experiment, payload["snapshot_dir"]),
         snapshot_digest=payload["snapshot_digest"],
         prompt=payload["prompt"],
         allowed_paths=tuple(payload["allowed_paths"]),
-        expected_changed_paths=tuple(payload["expected_changed_paths"]),
         public_targets=tuple(payload["public_targets"]),
+    )
+
+
+def _task_from_payload(experiment: Path, payload: Mapping[str, Any]) -> Task:
+    public = _public_task(experiment, payload)
+    scoring_fields = {"expected_changed_paths", "hidden_targets", "hidden_files",
+                      "hidden_tests", "gold_files"}
+    missing = scoring_fields - payload.keys()
+    if missing:
+        raise DatasetError(
+            f"{public.task_id}: missing scoring fields: {', '.join(sorted(missing))}"
+        )
+    return Task(
+        task_id=public.task_id,
+        kind=payload["kind"],
+        language=payload["language"],
+        repository=public.repository,
+        source_url=payload["source_url"],
+        base_commit=public.base_commit,
+        gold_commit=payload.get("gold_commit"),
+        gold_note=payload.get("gold_note"),
+        snapshot_dir=public.snapshot_dir,
+        snapshot_digest=public.snapshot_digest,
+        prompt=public.prompt,
+        allowed_paths=public.allowed_paths,
+        expected_changed_paths=tuple(payload["expected_changed_paths"]),
+        public_targets=public.public_targets,
         public_files=tuple(_resolve(experiment, item) for item in payload["public_files"]),
         hidden_targets=tuple(payload["hidden_targets"]),
         hidden_files=tuple(_resolve(experiment, item) for item in payload["hidden_files"]),
@@ -156,6 +191,10 @@ def _load_jsonl(path: Path) -> list[dict[str, Any]]:
     if not path.is_file():
         raise DatasetError(f"missing dataset file: {path}")
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def load_public_development(experiment: Path) -> list[PublicTask]:
+    return [_public_task(experiment, row) for row in _load_jsonl(experiment / DEV_FILE)]
 
 
 def load_development(experiment: Path) -> list[Task]:

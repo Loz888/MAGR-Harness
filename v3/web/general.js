@@ -204,7 +204,55 @@
     }
   }
 
-  function showTask(task, candidateGraph = null) {
+  function renderVerification(task, report) {
+    byId("general-verification").hidden = !report;
+    const results = byId("general-criterion-results");
+    const record = byId("general-verification-record");
+    results.replaceChildren();
+    record.replaceChildren();
+    if (!report) return;
+    const legacy = report.schema_version === "general-verification-report-v1";
+    byId("general-verification-scope").textContent = legacy
+      ? "历史 v1 报告按交付物汇总检查。"
+      : "v2 报告按成功条件核验。";
+    const names = new Map(task.spec.success_criteria.map((item) => [item.id, item.description]));
+    const checks = new Map(report.check_results.map((check) => [check.step_id, check]));
+    const status = (item) => item.status === "verified" ? "通过" : "待核验";
+    const checkLabel = (item) => [
+      item.step_id, status(item), item.reason,
+      item.evidence_version && `证据版本 ${item.evidence_version}`, item.evidence_sha256,
+    ].filter(Boolean).join(" · ");
+    if (legacy) {
+      for (const check of checks.values()) results.append(element("li", "", checkLabel(check)));
+    } else {
+      for (const criterion of report.criterion_results) {
+        const row = element("li", "", `${names.get(criterion.criterion_id) || criterion.criterion_id} · ${status(criterion)}`);
+        const details = element("details");
+        details.append(element("summary", "", "查看证据"));
+        const list = element("ul");
+        if (!criterion.step_ids.length) list.append(element("li", "", "尚无适用检查"));
+        for (const id of criterion.step_ids) {
+          const check = checks.get(id);
+          if (check) list.append(element("li", "", checkLabel(check)));
+        }
+        for (const file of criterion.deliverables) {
+          list.append(element("li", "", `交付物 ${file.deliverable_id} · ${file.sha256}`));
+        }
+        if (criterion.receipt_sha256) list.append(element("li", "", `回执 SHA-256 · ${criterion.receipt_sha256}`));
+        details.append(list);
+        row.append(details);
+        results.append(row);
+      }
+    }
+    record.append(
+      element("li", "", `核验时间 · ${new Date(report.checked_at).toLocaleString()}`),
+      element("li", "", `验证计划 SHA-256 · ${report.plan_sha256}`),
+      element("li", "", `结果 SHA-256 · ${report.result_sha256}`),
+    );
+    if (report.confirmed_by) record.append(element("li", "", `确认人 · ${report.confirmed_by}`));
+  }
+
+  function showTask(task, candidateGraph = null, report = null) {
     const previous = current?.task_id || "";
     const next = task?.task_id || "";
     const changed = previous !== next || current?.revision !== task?.revision;
@@ -249,6 +297,7 @@
     }));
     renderClarification(changed);
     renderPlan();
+    renderVerification(task, report);
     byId("general-result").hidden = !task.outcome;
     byId("general-outcome").textContent = task.outcome?.summary || "";
     byId("general-deliverables").replaceChildren(...(task.outcome?.deliverables || []).map((file) =>
@@ -275,7 +324,9 @@
       try { planned = await call(`${path}/graph`); }
       catch (error) { if (error.status !== 404) throw error; }
     }
-    showTask(task, planned?.graph.task_revision === task.revision ? planned : null);
+    const report = ["verifying", "completed"].includes(task.state)
+      ? await call(`${path}/revisions/${task.revision}/verification`) : null;
+    showTask(task, planned?.graph.task_revision === task.revision ? planned : null, report);
   }
 
   function fence(task) {

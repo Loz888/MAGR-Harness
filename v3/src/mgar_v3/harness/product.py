@@ -22,7 +22,7 @@ from psycopg.types.json import Jsonb
 
 from mgar_v3.context.policy import ContextPolicy
 from mgar_v3.domain import DomainError, digest
-from mgar_v3.harness.contracts import BudgetLimits, ModelAdapter
+from mgar_v3.harness.contracts import BudgetLimits, ModelAdapter, sha256_text
 from mgar_v3.harness.extension_adapters import default_catalog
 from mgar_v3.harness.model import ModelCapabilities
 from mgar_v3.harness.plugins import ModelPlugin, PluginCatalog, PluginPin, ToolMount, ToolPlugin
@@ -40,7 +40,11 @@ _SESSION = re.compile(r"hs-[a-f0-9]{24}")
 
 def infer_intent(text: str) -> str:
     """An initial policy choice; the agent still plans the individual steps."""
-    value = text.lower()
+    # Quoted example data can itself contain words such as “只读” or “preview”.
+    value = "\n".join(
+        line for line in re.sub(r"`assert [^`\n]+`", "", text.lower()).splitlines()
+        if not line.strip().startswith("assert ")
+    )
     explicit_write = re.search(
         r"修复|修正|纠正|修改|新增|实现|创建|调整|删除|替换|\b(add|create|implement|change|fix)\b",
         value,
@@ -674,7 +678,8 @@ class HarnessProductService:
             session, task = self._session_view(session_id, user_id)
         fields = (
             "task_id", "status", "reason", "summary", "tree_before", "tree_after", "diff",
-            "changes", "commands", "tests", "checklist", "patch_sha256", "patch_url",
+            "changes", "commands", "tests", "checklist", "patch_base_tree", "patch_sha256",
+            "patch_url", "bugfix_conditions",
             "input_tokens", "output_tokens", "model_calls", "tool_calls", "settled_cost_micros",
             "reserved_micros", "usage_known", "events_cursor", "stream_version",
         )
@@ -825,8 +830,7 @@ class HarnessProductService:
         project = self._project(project_id)
         managed = self.tenancy.managed(project_id)
         membership_id = str(session["membership_id"] or "")
-        intent = infer_intent(text)
-        kind = "feature" if intent == "bugfix" else intent
+        kind = infer_intent(text)
         if managed:
             self.tenancy.require_binding(project_id, membership_id, write=kind != "inspect")
         with self.engine.transaction() as conn:
@@ -877,7 +881,7 @@ class HarnessProductService:
             ),
             product_managed=managed is not None,
             product_membership_id=membership_id,
-            product_intent=intent,
+            product_intent=kind,
             product_turn_id=turn,
             product_model_revision=status["revision"],
             product_context_policy=status["context_policy"],
@@ -891,7 +895,7 @@ class HarnessProductService:
             product_previous_task_id=previous_id or "",
             product_plan=plan,
             product_context=(
-                f"Initial intent: {intent}. For bugs, investigate and reproduce, add a "
+                f"Initial intent: {kind}. For bugs, investigate and reproduce, add a "
                 "targeted regression when coverage is missing, then fix and verify. "
                 "A green suite does not prove the reported bug absent. Do not weaken "
                 "tests; report what was actually verified.\n"
@@ -960,6 +964,15 @@ class HarnessProductService:
             with workspace_lock(workspace.root):
                 if workspace.snapshot().tree_hash != expected_tree:
                     raise DomainError("HARNESS_APPLY_STALE", "审查后代码树发生变化。", 409)
+                if grant["revision"] != row["request"].get("product_authorization_revision"):
+                    raise DomainError(
+                        "HARNESS_AUTHORIZATION_REVOKED", "本轮项目授权已被替换。", 403
+                    )
+                if "patch_base_tree" in task and (
+                    workspace.manifest.baseline_hash != task["patch_base_tree"]
+                    or sha256_text(workspace.diff()) != task["patch_sha256"]
+                ):
+                    raise DomainError("HARNESS_APPLY_STALE", "当前补丁与已审查的补丁不同。", 409)
                 with self.engine.transaction() as conn:
                     existing = conn.execute(
                         "SELECT * FROM app.harness_apply_receipts WHERE task_id=%s", (task_id,)
@@ -982,7 +995,10 @@ class HarnessProductService:
                     preimages = {
                         item["path"]: baseline.get(item["path"]) for item in workspace.status()
                     }
-                    receipt = workspace.apply_back(Path(row["request"]["source_root"]), preimages)
+                    receipt = workspace.apply_back(
+                        Path(row["request"]["source_root"]), preimages,
+                        require_verified_tree=bool(task.get("bugfix_conditions")),
+                    )
                     value = receipt.model_dump(mode="json")
                 except Exception:
                     with self.engine.transaction() as conn:

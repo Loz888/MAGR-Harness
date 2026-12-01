@@ -6,6 +6,7 @@ natural-language text; no paid HTTP transport or external publication is used.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 from pathlib import Path
@@ -357,17 +358,112 @@ def test_disabling_model_authorization_blocks_previous_configuration_before_new_
     assert len(env.model_requests) == 2
 
 
-def prepare_bugfix(env):
-    (env.source / "calc.py").write_text(BUGGY)
-    (env.source / "test_calc.py").write_text(SUITE)
+BUG_REPORT = "修复加法计算错误\nassert calc.add(2, 3) == 5"
+
+
+def configure_bugfix(env, *, module=BUGGY, original_suite=None):
+    (env.source / "calc.py").write_text(module)
+    (env.source / "test_calc.py").write_text(
+        original_suite or SUITE.replace("add(2, 3), 5", "add(2, 0), 2")
+    )
     # Re-registering records the updated source inventory before authorizing.
     env.project_id = env.harness.register_project(str(env.source))["project_id"]
     env.save_model()
     env.authorize()
-    session = env.product.create(env.project_id, "修复加法计算错误", "bugfix")
+
+
+def prepare_bugfix(env):
+    configure_bugfix(env)
+    session = env.product.create(env.project_id, BUG_REPORT, "bugfix")
     assert session["status"] == "completed", env.harness.get_task(session["task_id"])
     assert (env.source / "calc.py").read_text() == BUGGY
     return session
+
+
+def test_product_bugfix_verifies_one_frozen_assertion_on_both_trees(product_env):
+    env = product_env
+    first = prepare_bugfix(env)
+    task = env.harness.get_task(first["task_id"])
+    assert task["task_kind"] == "bugfix"
+    behavior, regression = task["bugfix_conditions"]
+    assert behavior["status"] == regression["status"] == "passed"
+    red, green = behavior["evidence"]
+    assert red["public_probe"]["plan_hash"] == green["public_probe"]["plan_hash"]
+    assert red["tree_hash"] == task["tree_before"] and red["public_probe"]["outcome"] == "red"
+    assert green["tree_hash"] == task["tree_after"] and green["public_probe"]["outcome"] == "green"
+    assert [e["tree_hash"] for e in regression["evidence"]] == [task["tree_after"]]
+    assert any(r["status"] == "passed" and r["tree_hash"] == task["tree_before"]
+               and not r.get("public_probe") for r in task["receipts"])
+    repeated = env.product.create(env.project_id, BUG_REPORT, "bugfix")
+    assert repeated["duplicate"] and repeated["task_id"] == first["task_id"]
+    assert env.product.export(first["session_id"])["latest_task"]["bugfix_conditions"] == [
+        behavior, regression,
+    ]
+    assert task["patch_base_tree"] == task["tree_before"]
+    Path(task["patch_path"]).write_bytes(b"stale local download copy")
+    downloaded = env.harness.patch_bytes(first["task_id"])
+    assert hashlib.sha256(downloaded).hexdigest() == task["patch_sha256"]
+    assert downloaded == task["diff"].encode()
+    env.authorize()
+    with pytest.raises(DomainError) as replaced:
+        env.product.apply(first["session_id"], first["task_id"], task["tree_after"])
+    assert replaced.value.code == "HARNESS_AUTHORIZATION_REVOKED"
+
+
+def test_product_bugfix_unrelated_failure_cannot_reproduce_report(product_env):
+    env = product_env
+    configure_bugfix(env, module=FIXED, original_suite=SUITE.replace("), 5", "), 7"))
+    session = env.product.create(env.project_id, BUG_REPORT, "unrelated-failure")
+    task = env.harness.get_task(session["task_id"])
+    assert task["status"] == "blocked" and task["reason"] == "PUBLIC_REPRODUCTION_NOT_CONFIRMED"
+    assert task["bugfix_conditions"][0]["status"] == "unverified"
+    assert task["bugfix_conditions"][0]["evidence"][0]["public_probe"]["outcome"] == "green"
+    assert not env.model_requests
+
+
+def test_product_bugfix_known_red_survives_controller_restart(product_env):
+    env = product_env
+    configure_bugfix(env)
+    def stop_after_baseline(point, payload):
+        if point == "model_after_settlement":
+            raise SystemExit("stop after baseline and first model call")
+    env.harness.fault_hook = stop_after_baseline
+    with pytest.raises(SystemExit, match="stop after baseline"):
+        env.product.create(env.project_id, BUG_REPORT, "resume-bugfix")
+    row = env.harness.store.tasks()[0]
+    operation_id = row["task_id"] + ":baseline:public_probe"
+    known = env.harness.store.operation(row["task_id"], operation_id)
+    assert known["state"] == "known"
+    env.engine.close()
+    replacement = Engine(env.settings, ArtifactStore(env.settings.artifact_root))
+    try:
+        replacement.recover()
+        harness = HarnessCodingService(
+            env.settings.harness_root, actor="owner", image_lock=IMAGE_LOCK,
+            engine=replacement, model_factory=env.harness.model_factory,
+        )
+        product = HarnessProductService(harness, WebAnalysisSettings(replacement, env.settings))
+        try:
+            plan = row["request"]["frozen_behavior_probe"]
+            asset = harness.root / "behavior-probes" / plan["asset_sha256"] / "probe.py"
+            original = asset.read_bytes()
+            asset.chmod(0o644)
+            asset.write_bytes(original + b"\n")
+            with pytest.raises(DomainError, match="hash differs"):
+                harness.recover_task(row["task_id"])
+            asset.write_bytes(original)
+            asset.chmod(0o444)
+            task = harness.recover_task(row["task_id"])
+            assert task["status"] == "completed", (task["reason"], task["summary"])
+            assert harness.store.operation(row["task_id"], operation_id)["result_hash"] == (
+                known["result_hash"]
+            )
+            replay = product.create(env.project_id, BUG_REPORT, "resume-bugfix")
+            assert replay["duplicate"] and replay["task_id"] == row["task_id"]
+        finally:
+            product.close()
+    finally:
+        replacement.close()
 
 
 def test_actual_container_bugfix_continues_from_prior_isolated_tree_and_applies_once(product_env):
@@ -377,6 +473,7 @@ def test_actual_container_bugfix_continues_from_prior_isolated_tree_and_applies_
     assert second["status"] == "completed", env.harness.get_task(second["task_id"])
     task = env.harness.get_task(second["task_id"])
     assert "return (a + b)" in task["diff"]
+    assert task["patch_base_tree"] != task["tree_before"]
     assert (env.source / "calc.py").read_text() == BUGGY
     applied = env.product.apply(second["session_id"], second["task_id"], task["tree_after"])
     assert applied["status"] == "applied"

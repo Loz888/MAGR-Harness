@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from decimal import DecimalException
 from typing import TYPE_CHECKING, Any
@@ -18,16 +19,23 @@ from mgar_v3.general_agent.contracts import (
 )
 from mgar_v3.general_agent.verification_checks import check_action, check_content
 from mgar_v3.general_agent.verification_contracts import (
+    PLAN_READER,
+    REPORT_READER,
     CheckResult,
     CodingDiff,
     CodingProof,
     CodingRun,
+    CriterionResult,
     EvidenceObservation,
     ExternalAction,
     ResultDraft,
     SourceStep,
+    StoredVerificationPlan,
+    StoredVerificationReport,
     VerificationPlan,
+    VerificationPlanV1,
     VerificationReport,
+    VerificationReportV1,
     VerificationStep,
 )
 from mgar_v3.harness.tenancy import require_membership
@@ -37,7 +45,12 @@ if TYPE_CHECKING:
 
 _DOMAIN_CHECKS = {
     "coding": {
-        "coding_diff", "coding_test", "coding_build", "coding_inspect", "citation", "document",
+        "coding_diff",
+        "coding_test",
+        "coding_build",
+        "coding_inspect",
+        "citation",
+        "document",
     },
     "research": {"citation", "browser"},
     "data": {"numeric"},
@@ -66,11 +79,17 @@ class GeneralVerificationStore:
         return task
 
     @staticmethod
-    def _validate_plan(task: TaskSnapshot, plan: VerificationPlan) -> None:
+    def _validate_plan(task: TaskSnapshot, plan: StoredVerificationPlan) -> None:
         if task.plan_version != plan.plan_version or {
             item.id: item for item in plan.expected_outputs
         } != {item.id: item for item in task.spec.deliverables}:
             raise _invalid("Verification plan is outside the declared output and plan scope.")
+        if isinstance(plan, VerificationPlan):
+            criteria = {item.id: set(item.deliverable_ids) for item in task.spec.success_criteria}
+            outputs = {step.id: step.output_id for step in plan.verification_steps}
+            for link in plan.criterion_bindings:
+                if criteria.get(link.criterion_id) != {outputs[step] for step in link.step_ids}:
+                    raise _invalid("Criterion checks must cover its exact declared outputs.")
         for step in plan.verification_steps:
             if isinstance(step, SourceStep) and step.source not in task.spec.source_refs:
                 raise _invalid("Verification source and version are outside the declared scope.")
@@ -102,7 +121,7 @@ class GeneralVerificationStore:
         if len(trees) > 1:
             raise _invalid("Coding checks must cover the same resulting file tree.")
 
-    def install(self, plan: VerificationPlan, expected_version: int) -> UUID:
+    def install(self, plan: StoredVerificationPlan, expected_version: int) -> UUID:
         """Install an independent, service-authored verification contract."""
         with self.engine.transaction() as conn:
             task = self._task(conn, plan.task_id, plan.task_revision, expected_version)
@@ -117,6 +136,8 @@ class GeneralVerificationStore:
                 if verification["plan_sha256"] != identity:
                     raise _invalid("Verification plan already pinned for this version.")
                 return UUID(str(verification["verification_id"]))
+            if isinstance(plan, VerificationPlanV1):
+                raise _invalid("New verification plans require criterion bindings (v2).")
             key = uuid4()
             conn.execute(
                 "INSERT INTO app.general_verification_plans "
@@ -139,7 +160,7 @@ class GeneralVerificationStore:
         self,
         conn: Connection,
         verification_id: UUID,
-    ) -> tuple[TaskSnapshot, VerificationPlan, str]:
+    ) -> tuple[TaskSnapshot, StoredVerificationPlan, str]:
         row = conn.execute(
             "SELECT * FROM app.general_verification_plans WHERE verification_id=%s",
             (verification_id,),
@@ -147,7 +168,7 @@ class GeneralVerificationStore:
         if row is None:
             raise _invalid("Verification plan was not found.")
         task = self._task(conn, row["task_id"], row["task_revision"], row["task_version"])
-        plan = VerificationPlan.model_validate(row["plan"])
+        plan = PLAN_READER.validate_python(row["plan"])
         if row["plan_sha256"] != _sha(plan) or task.plan_version != plan.plan_version:
             raise _invalid("Verification plan binding changed.")
         return task, plan, row["plan_sha256"]
@@ -187,6 +208,15 @@ class GeneralVerificationStore:
                 raise _invalid("Evidence differs from the locked source version and content.")
             if not isinstance(step, SourceStep) and observation.source is not None:
                 raise _invalid("Evidence source is outside the step definition.")
+            if isinstance(plan, VerificationPlan):
+                prior = conn.execute(
+                    "SELECT evidence_version,observation FROM app.general_verification_evidence "
+                    "WHERE verification_id=%s AND step_id=%s "
+                    "ORDER BY evidence_version DESC LIMIT 1",
+                    (key, step_id),
+                ).fetchone()
+                if prior and prior["observation"] == observation.model_dump(mode="json"):
+                    return int(prior["evidence_version"])
             conn.execute(
                 "INSERT INTO app.artifacts(content_hash,byte_count) VALUES (%s,%s) "
                 "ON CONFLICT DO NOTHING",
@@ -292,7 +322,7 @@ class GeneralVerificationStore:
     def _versions(items: dict[str, tuple[int, EvidenceObservation]]) -> dict[str, int]:
         return {key: pair[0] for key, pair in items.items()}
 
-    def verify(self, key: UUID, result: ResultDraft, *, verifier: str) -> VerificationReport:
+    def verify(self, key: UUID, result: ResultDraft, *, verifier: str) -> StoredVerificationReport:
         """Verify outside the Engine transaction, then fence every input at publication."""
         with self.engine.transaction() as conn:
             task, plan, plan_hash = self._current(conn, key)
@@ -313,6 +343,13 @@ class GeneralVerificationStore:
             checked, valid = self._step(
                 task, step, items.get(step.id), content[step.output_id], verifier, now
             )
+            if (
+                isinstance(plan, VerificationPlan)
+                and checked.status == "verified"
+                and checked.evidence_version is None
+            ):
+                # Journal and Harness results have immutable, content-addressed versions.
+                checked = checked.model_copy(update={"evidence_version": checked.evidence_sha256})
             checks.append(checked)
             if valid is not None:
                 expiries.append(valid)
@@ -323,8 +360,14 @@ class GeneralVerificationStore:
             "checks": [check.model_dump(mode="json") for check in checks],
             "result": result.model_dump(mode="json"),
         }
-        outcome = self._outcome(task, plan, result, binding) if verified else None
-        report = VerificationReport(
+        criteria: tuple[CriterionResult, ...] = ()
+        if isinstance(plan, VerificationPlan):
+            criteria = self._criteria(task, plan, key, result, checks, verifier)
+            verified = verified and all(item.status == "verified" for item in criteria)
+            binding["verifier"] = verifier
+            binding["criterion_results"] = [item.model_dump(mode="json") for item in criteria]
+        outcome = self._outcome(task, plan, result, binding, criteria) if verified else None
+        fields = dict(
             report_id=uuid4(),
             verification_id=key,
             verifier=verifier,
@@ -336,12 +379,24 @@ class GeneralVerificationStore:
             check_results=tuple(checks),
             outcome=outcome,
         )
+        report: StoredVerificationReport
+        if isinstance(plan, VerificationPlan):
+            report = VerificationReport.model_validate({**fields, "criterion_results": criteria})
+        else:
+            report = VerificationReportV1.model_validate(fields)
         with self.engine.transaction() as conn:
             self._current(conn, key)
             if self._versions(self._latest(conn, key)) != self._versions(items):
                 raise _invalid("Evidence changed during verification.")
             if not self._graph_outputs(conn, task, outputs):
                 raise _invalid("Result outputs differ from the current graph receipts.")
+            if isinstance(plan, VerificationPlan):
+                prior = conn.execute(
+                    "SELECT * FROM app.general_verification_reports WHERE verification_id=%s "
+                    "ORDER BY created_at DESC,report_id DESC LIMIT 1", (key,),
+                ).fetchone()
+                if prior and prior["result_sha256"] == report.result_sha256:
+                    return self._report(prior)
             conn.execute(
                 "INSERT INTO app.general_verification_reports "
                 "(report_id,verification_id,outcome_sha256,result_sha256,evidence_versions,report) "
@@ -357,15 +412,89 @@ class GeneralVerificationStore:
             )
         return report
 
-    def _outcome(
+    def _criteria(
         self,
         task: TaskSnapshot,
         plan: VerificationPlan,
+        key: UUID,
+        result: ResultDraft,
+        checks: list[CheckResult],
+        verifier: str,
+    ) -> tuple[CriterionResult, ...]:
+        by_id = {check.step_id: check for check in checks}
+        bindings = {link.criterion_id: link.step_ids for link in plan.criterion_bindings}
+        plan_hash = _sha(plan)
+        results = []
+        for criterion in task.spec.success_criteria:
+            steps = bindings.get(criterion.id, ())
+            selected = [by_id[step] for step in steps]
+            outputs = tuple(
+                out for out in result.outputs if out.deliverable_id in criterion.deliverable_ids
+            )
+            receipt_hash = None
+            if selected and all(check.status == "verified" for check in selected):
+                manifest = self.engine.artifacts.put(
+                    json.dumps(
+                        {
+                            "verification_id": str(key),
+                            "plan_sha256": plan_hash,
+                            "verifier": verifier,
+                            "criterion_id": criterion.id,
+                            "checks": [check.model_dump(mode="json") for check in selected],
+                        },
+                        sort_keys=True,
+                        separators=(",", ":"),
+                        ensure_ascii=False,
+                    ).encode()
+                )
+                receipt = OutcomeVerificationReceipt(
+                    schema_version="general-verification-receipt-v2",
+                    status="verified",
+                    task_id=task.task_id,
+                    task_revision=task.revision,
+                    plan_version=plan.plan_version,
+                    verification_version=task.version,
+                    criterion_id=criterion.id,
+                    criterion_sha256=_sha(criterion),
+                    deliverables=outputs,
+                    evidence_sha256=(manifest,),
+                )
+                receipt_hash = self.engine.artifacts.put(receipt.model_dump_json().encode())
+            results.append(
+                CriterionResult(
+                    criterion_id=criterion.id,
+                    status="verified" if receipt_hash else "unverified",
+                    step_ids=steps,
+                    deliverables=outputs,
+                    receipt_sha256=receipt_hash,
+                )
+            )
+        return tuple(results)
+
+    def _outcome(
+        self,
+        task: TaskSnapshot,
+        plan: StoredVerificationPlan,
         result: ResultDraft,
         binding: dict[str, Any],
+        criteria: tuple[CriterionResult, ...],
     ) -> OutcomeContract:
-        import json
-
+        if isinstance(plan, VerificationPlan):
+            return OutcomeContract(
+                task_revision=task.revision,
+                plan_version=plan.plan_version,
+                deliverables=result.outputs,
+                summary=result.summary,
+                evidence=tuple(
+                    CriterionEvidence(
+                        criterion_id=item.criterion_id,
+                        receipt_sha256=item.receipt_sha256,
+                    )
+                    for item in criteria
+                    if item.receipt_sha256 is not None
+                ),
+            )
+        # Replay the exact v1 aggregate manifest and receipt bytes.
         manifest = self.engine.artifacts.put(
             json.dumps(
                 binding,
@@ -406,10 +535,8 @@ class GeneralVerificationStore:
         )
 
     @staticmethod
-    def _report(row: Row) -> VerificationReport:
-        return VerificationReport.model_validate(
-            {**row["report"], "confirmed_by": row["confirmed_by"]}
-        )
+    def _report(row: Row) -> StoredVerificationReport:
+        return REPORT_READER.validate_python({**row["report"], "confirmed_by": row["confirmed_by"]})
 
     def _stored_report(self, conn: Connection, report_id: UUID) -> Row:
         row = conn.execute(
@@ -420,11 +547,40 @@ class GeneralVerificationStore:
             raise _invalid("Verification report was not found.")
         return row
 
-    def get(self, report_id: UUID) -> VerificationReport:
+    def get(self, report_id: UUID) -> StoredVerificationReport:
         with self.engine.transaction() as conn:
             return self._report(self._stored_report(conn, report_id))
 
-    def _eligible(self, row: Row, report: VerificationReport, versions: dict[str, int]) -> bool:
+    def for_task(self, task: TaskSnapshot) -> StoredVerificationReport | None:
+        """Read the verification for this revision or its exact published outcome."""
+        if task.state not in {"completed", "verifying"}:
+            return None
+        with self.engine.transaction() as conn:
+            if task.outcome is None:
+                scope = "p.task_version=%s"
+                value: str | int = task.version
+            else:
+                scope = "r.outcome_sha256=%s"
+                value = _sha(task.outcome)
+            row = conn.execute(
+                "SELECT r.* FROM app.general_verification_plans p "
+                "JOIN app.general_verification_reports r USING (verification_id) "
+                "WHERE p.task_id=%s AND p.task_revision=%s AND p.plan_version=%s AND "
+                + scope
+                + " ORDER BY r.created_at DESC,r.report_id DESC LIMIT 1",
+                (task.task_id, task.revision, task.plan_version, value),
+            ).fetchone()
+            if row is None:
+                return None
+            if task.outcome is None and row["evidence_versions"] != self._versions(
+                self._latest(conn, row["verification_id"])
+            ):
+                return None
+            return self._report(row)
+
+    def _eligible(
+        self, row: Row, report: StoredVerificationReport, versions: dict[str, int]
+    ) -> bool:
         expiry = report.valid_until
         return (
             report.status == "verified"
@@ -436,7 +592,9 @@ class GeneralVerificationStore:
             and row["evidence_versions"] == versions
         )
 
-    def confirm(self, report_id: UUID, result_sha256: str, *, reviewer: str) -> VerificationReport:
+    def confirm(
+        self, report_id: UUID, result_sha256: str, *, reviewer: str
+    ) -> StoredVerificationReport:
         """Trusted human review port with an exact result digest."""
         with self.engine.transaction() as conn:
             row = self._stored_report(conn, report_id)
@@ -505,11 +663,14 @@ class GeneralVerificationStore:
         ).fetchall()
         for saved in matches:
             report = self._report(saved)
-            plan = VerificationPlan.model_validate(saved["plan"])
+            plan = PLAN_READER.validate_python(saved["plan"])
             versions = self._versions(self._latest(conn, report.verification_id))
             if (
                 report.plan_sha256 == saved["plan_sha256"] == _sha(plan)
                 and self._eligible(saved, report, versions)
+                and self._graph_outputs(
+                    conn, task, {item.deliverable_id: item.sha256 for item in outcome.deliverables}
+                )
                 and (not plan.require_confirmation or report.confirmed_by is not None)
             ):
                 return

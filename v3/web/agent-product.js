@@ -59,6 +59,28 @@
     const input = node("input"); input.type = "checkbox"; input.checked = checked;
     row.append(input, document.createTextNode(label)); host.append(row); return input;
   }
+  function editBugfixCase() {
+    const composer = $("product-input");
+    const lines = composer.value.trim().split("\n");
+    const last = lines.at(-1).trim();
+    const previousCase = /^(?:`?assert\s|\S+\.py::)/.test(last) ? lines.pop() : "";
+    const view = dialog("Python 缺陷复现用例");
+    const goal = inputField(view.body, "要修复的问题", lines.join("\n"), true);
+    const test = inputField(view.body, "行为断言或已有测试", previousCase);
+    test.placeholder = "assert calc.add(2, 3) == 5";
+    view.body.append(node("p", "field-help", "填写一行函数调用和预期值，例如 assert calc.add(2, 3) == 5。也可填写已有测试，例如 test_calc.py::CalcTest::test_add。"));
+    const confirm = node("button", "primary-button", "确认并填入输入框");
+    confirm.type = "button";
+    confirm.addEventListener("click", () => {
+      if (!test.value.trim()) { view.error.textContent = "请填写行为断言或已有测试。"; test.focus(); return; }
+      const objective = goal.value.trim();
+      const prefix = /修复|修正|纠正|\bfix\b/i.test(objective) ? "" : "修复以下 Python 用例中的错误。";
+      const text = [prefix, objective, test.value.trim()].filter(Boolean).join("\n");
+      if (text.length > composer.maxLength) { view.error.textContent = "需求和用例合计最多 " + composer.maxLength + " 个字符。"; return; }
+      composer.value = text; view.host.close(); title(); composer.focus();
+    });
+    view.body.append(confirm); test.focus();
+  }
   async function importGitHubSnapshot(run) {
     const view = dialog("修复这份 GitHub 代码");
     view.body.append(node("p", "", run.repository + " · " + run.commit),
@@ -292,6 +314,9 @@
     $("product-project").disabled = !data.projects.length;
     $("product-project-settings").disabled = !data.projectId;
     $("product-send").disabled = data.sending || (!data.projectId && !state.isOwner);
+    $("product-bugfix-case").hidden = active();
+    $("product-bugfix-case").disabled = data.sending;
+    $("product-bugfix-start").disabled = data.sending;
     const hasText = Boolean($("product-input").value.trim());
     const stopping = active() && data.status !== "paused" && !hasText;
     $("product-send").type = active() ? "button" : "submit";
@@ -482,11 +507,48 @@
     $("product-input").value = "";
     title(); renderHistory(); $("product-input").focus();
   }
+  function bugfixVerification(result) {
+    const section = node("section", "product-bugfix-results");
+    section.append(node("h3", "", "缺陷修复验收"));
+    const phases = {baseline: "修复前", final: "修复后", regression: "原项目回归"};
+    const statuses = {passed: "通过", failed: "失败", timeout: "执行超时", error: "执行出错", denied: "未获执行权限"};
+    const conditionPhases = {reported_behavior: ["baseline", "final"], project_regression: ["regression"]};
+    for (const condition of result.bugfix_conditions) {
+      section.append(node("strong", "", condition.description + " · " + (condition.status === "passed" ? "已验证" : "待核验")));
+      const list = node("ul", "product-bugfix-receipts");
+      for (const phase of conditionPhases[condition.condition_id] || []) {
+        const receipt = condition.evidence?.find((item) => item.phase === phase);
+        if (!receipt) { list.append(node("li", "", phases[phase] + " · 未取得回执")); continue; }
+        const probe = receipt.public_probe;
+        let outcome = statuses[receipt.status] || receipt.status;
+        if (probe?.outcome === "red") outcome = phase === "baseline" ? "目标断言失败，已复现" : "目标断言仍失败";
+        if (probe?.outcome === "green") outcome = phase === "baseline" ? "目标断言通过，未复现" : "目标断言通过";
+        if (probe?.outcome === "invalid") outcome = "用例未能验证" + (probe.reason_code ? " · " + probe.reason_code : "");
+        if (phase === "regression" && Number.isInteger(receipt.tests_run) && Number.isInteger(receipt.tests_failed)) {
+          outcome += " · " + receipt.tests_run + " 项测试，" + receipt.tests_failed + " 项失败";
+        }
+        const details = node("details", "product-details");
+        details.append(node("summary", "", phases[phase] + " · " + outcome));
+        const references = [
+          ["回执", receipt.receipt_id], ["文件树", receipt.tree_hash],
+          ["命令", receipt.argv?.join(" ")], ["用例文件 SHA-256", probe?.asset_sha256],
+          ["用例 ID", probe?.cases?.map((item) => item.id).join("、")], ["用例计划", probe?.plan_hash],
+        ];
+        details.append(node("p", "github-exact-version", references.filter(([, value]) => value)
+          .map(([name, value]) => name + "  " + value).join("\n")));
+        const row = node("li"); row.append(details); list.append(row);
+      }
+      section.append(list);
+    }
+    return section;
+  }
   function resultView(result, taskId) {
     const content = node("div", "product-result");
     content.append(markdown(result.summary || result.reason || statusLabels[result.status] || "执行进度已保存"));
     const stats = [];
-    if (result.verification_scope === "build_only") {
+    if (result.bugfix_conditions?.length) {
+      content.append(bugfixVerification(result));
+    } else if (result.verification_scope === "build_only") {
       content.append(node("p", "product-verification-note", "仅构建/内容检查；未运行行为测试"));
     } else if (result.tests?.status === "not_run") {
       stats.push("未运行行为测试");
@@ -508,6 +570,12 @@
     if (result.diff) {
       const details = node("details", "product-details product-diff"); details.append(node("summary", "", "审查完整 Diff"), node("pre", "coding-diff", result.diff));
       content.append(details);
+    }
+    if (result.patch_base_tree && result.patch_sha256 && result.diff) {
+      content.append(node("p", "github-exact-version", [
+        "累计补丁基树  " + result.patch_base_tree, "补丁结果树  " + result.tree_after,
+        "补丁 SHA-256  " + result.patch_sha256,
+      ].join("\n")));
     }
     const actions = node("div", "product-result-actions");
     if (result.patch_url?.startsWith("/api/v3/harness/tasks/")) {
@@ -896,6 +964,8 @@
   window.ProductAgent = {enter, leave, exit, refresh, poll, newChat, renderHistory, prepareModelSettings, importGitHubSnapshot};
 
   $("product-composer").addEventListener("submit", send);
+  $("product-bugfix-case").addEventListener("click", editBugfixCase);
+  $("product-bugfix-start").addEventListener("click", editBugfixCase);
   $("product-input").addEventListener("input", title);
   $("product-send").addEventListener("click", (event) => {
     if (!active()) return;

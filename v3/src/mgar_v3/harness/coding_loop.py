@@ -34,7 +34,12 @@ from pydantic import Field, ValidationError
 
 from mgar_v3.context.compactor import estimate_tokens
 from mgar_v3.domain import DomainError, Model, digest
-from mgar_v3.harness.acceptance import AcceptanceBinding, AcceptanceContract, contract_for
+from mgar_v3.harness.acceptance import (
+    PYTHON_BUGFIX_REVISION,
+    AcceptanceBinding,
+    AcceptanceContract,
+    contract_for,
+)
 from mgar_v3.harness.coding_guidance import CODING_GUIDANCE
 from mgar_v3.harness.contracts import (
     BudgetLedger,
@@ -3076,6 +3081,20 @@ class CodingLoop:
             if _is_test_path(path) and path not in current.files
         )
         weakened_tests = _weakened_test_files(state.baseline_files, dict(current.files))
+        if task.acceptance_revision == PYTHON_BUGFIX_REVISION:
+            # Rerun the original Python suite and collection configuration. The
+            # submitted implementation can add tests, but cannot replace its oracle.
+            config_names = {"pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "conftest.py"}
+            protected = {
+                path for path in state.baseline_files if _is_test_path(path)
+            } | {
+                path for path in state.baseline_files.keys() | current.files.keys()
+                if path.rsplit("/", 1)[-1] in config_names
+            }
+            weakened_tests = sorted(
+                path for path in protected
+                if state.baseline_files.get(path) != current.files.get(path)
+            )
         if deleted_tests:
             tests_weakened = True
             missing.append("the removed test files")

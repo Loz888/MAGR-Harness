@@ -401,6 +401,10 @@ def test_general_api_uses_existing_auth_and_keeps_execution_fields_server_owned(
             revised = expect(browser.post(url + "/revisions", headers=headers, json=amendment), 201)
             assert revised["state"] == "ready" and revised["revision"] == 2
             assert expect(browser.get(url + "/revisions/1", headers=headers)) == task
+            verification_url = url + "/revisions/1/verification"
+            report = browser.get(verification_url, headers=headers)
+            assert report.status_code == 200 and report.json() is None
+            assert report.headers["cache-control"] == "no-store"
             assert (
                 browser.post(url + "/revisions", headers=headers, json=amendment).status_code == 409
             )
@@ -408,11 +412,13 @@ def test_general_api_uses_existing_auth_and_keeps_execution_fields_server_owned(
             other = member(browser, "bob")
             assert browser.post(TASKS, headers=other, json=payload).status_code == 403
             assert browser.get(url, headers=other).status_code == 404
+            assert browser.get(verification_url, headers=other).status_code == 404
             assert expect(browser.get(TASKS, headers=other)) == []
             headers = member(browser, "alice")
             expect(owner.delete(endpoint + "/members/" + users["alice"], headers=ADMIN), 204)
             assert expect(browser.get(TASKS, headers=headers)) == []
             revoked = browser.get(url, headers=headers)
+            assert browser.get(verification_url, headers=headers).status_code == 404
             absent = browser.get(TASKS + "/" + str(uuid4()), headers=headers)
             assert revoked.status_code == absent.status_code == 404
             revoked_error, absent_error = revoked.json(), absent.json()

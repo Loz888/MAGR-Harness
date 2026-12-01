@@ -27,7 +27,11 @@ from mgar_v3.general_agent.research import (
 from mgar_v3.general_agent.research_pdf import report_pdf, verified_pdf_text
 from mgar_v3.general_agent.research_web import PublicWebReader, extract_page
 from mgar_v3.general_agent.verification_checks import check_content
-from mgar_v3.general_agent.verification_contracts import ResultDraft, VerificationPlan
+from mgar_v3.general_agent.verification_contracts import (
+    CriterionBinding,
+    ResultDraft,
+    VerificationPlan,
+)
 
 FIRST = "https://first.example/research"
 SECOND = "https://second.example/research"
@@ -270,6 +274,9 @@ def test_graph_research_result_is_checked_and_published_by_ga05(engine):
         task_revision=task.revision,
         plan_version=verifying.plan_version,
         expected_outputs=spec.deliverables,
+        criterion_bindings=(
+            CriterionBinding(criterion_id="check", step_ids=(check.id,)),
+        ),
         verification_steps=(check,),
     )
     verifier = engine.general_verification

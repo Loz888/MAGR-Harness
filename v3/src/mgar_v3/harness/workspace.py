@@ -11,8 +11,10 @@ Git commands run with hooks, fsmonitor and optional locks disabled.
 
 from __future__ import annotations
 
+import difflib
 import fcntl
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -171,6 +173,17 @@ def _read_text_nofollow(path: Path) -> str:
     descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
     with os.fdopen(descriptor, "rb") as handle:
         return handle.read().decode("utf-8")
+
+
+def _patch_filename(name: str) -> str:
+    # Git accepts C-quoted header paths, including octal-escaped control bytes.
+    if all(char.isprintable() and char not in {' ', '"', '\\'} for char in name):
+        return name
+    escaped = "".join(
+        f"\\{ord(char):03o}" if ord(char) < 32 or char in '\\"' or ord(char) == 127 else char
+        for char in name
+    )
+    return f'"{escaped}"'
 
 
 def _write_json_atomic(directory: Path, name: str, payload: dict[str, Any]) -> None:
@@ -368,7 +381,10 @@ def _open_write_parent(root: Path, relative: str, *, create: bool = False) -> It
         os.close(descriptor)
 
 
-def _scan(root: Path, limits: WorkspaceLimits | None = None) -> tuple[dict[str, str], list[str]]:
+def _scan(
+    root: Path, limits: WorkspaceLimits | None = None, *,
+    excluded_paths: frozenset[str] = frozenset(),
+) -> tuple[dict[str, str], list[str]]:
     """Hash regular files and exact link identities; report unsafe links separately."""
 
     limits = limits or WorkspaceLimits()
@@ -381,6 +397,7 @@ def _scan(root: Path, limits: WorkspaceLimits | None = None) -> tuple[dict[str, 
             name
             for name in directories
             if not is_workspace_artifact((current_path / name).relative_to(root).as_posix())
+            and (current_path / name).relative_to(root).as_posix() not in excluded_paths
         )
         for name in sorted(directories):
             if (current_path / name).is_symlink():
@@ -389,7 +406,7 @@ def _scan(root: Path, limits: WorkspaceLimits | None = None) -> tuple[dict[str, 
         for name in sorted(files):
             path = current_path / name
             relative = path.relative_to(root).as_posix()
-            if is_workspace_artifact(relative):
+            if is_workspace_artifact(relative) or relative in excluded_paths:
                 continue
             if path.is_symlink():
                 if len(hashes) >= limits.max_files:
@@ -857,12 +874,13 @@ class WorkspaceRegistry:
                 if safe_source.is_symlink() or not safe_source.is_file():
                     continue
                 try:
-                    text = safe_source.read_text(encoding="utf-8")
+                    data = _read_regular_bytes(directory, relative, self.limits.max_file_bytes)
+                    data.decode("utf-8")
                 except (UnicodeDecodeError, OSError):
                     continue
                 destination = target_root.joinpath(*relative.split("/"))
                 destination.parent.mkdir(parents=True, exist_ok=True)
-                destination.write_text(text, encoding="utf-8")
+                destination.write_bytes(data)
 
     def _copy_local(self, source: Path, destination: Path) -> list[str]:
         excluded: list[str] = []
@@ -1302,51 +1320,56 @@ class TaskWorkspace:
         return result
 
     def diff(self, path: str = "") -> str:
-        import difflib
-
         relative = _check_relative(path) if path not in {"", "."} else ""
+        current, _ = _scan(self.root, self.limits)
+        baseline_files = self._metadata_root() / "baseline-files"
         parts: list[str] = []
-        for change in self.status():
-            item = change["path"]
+        for item in sorted(self._baseline.keys() | current.keys()):
+            old, new = self._baseline.get(item), current.get(item)
+            if old == new:
+                continue
             if relative and item != relative and not item.startswith(relative + "/"):
                 continue
-            before = self._baseline_text(item)
-            after = self._read_text(item)
-            parts.append(f"diff --git a/{item} b/{item}\n")
-            parts.extend(
-                difflib.unified_diff(
-                    (before or "").splitlines(keepends=True),
-                    (after or "").splitlines(keepends=True),
-                    fromfile=f"a/{item}",
-                    tofile=f"b/{item}",
-                )
-            )
+            before = self._patch_text(baseline_files, item, old)
+            after = self._patch_text(self.root, item, new)
+            left, right = _patch_filename(f"a/{item}"), _patch_filename(f"b/{item}")
+            parts.append(f"diff --git {left} {right}\n")
+            if old is None:
+                parts.append("new file mode 100644\n")
+                left = "/dev/null"
+            if new is None:
+                parts.append("deleted file mode 100644\n")
+                right = "/dev/null"
+            # Patch records are LF-delimited. Preserve CR, Unicode line separators
+            # and an unterminated last line as literal file content.
+            for line in difflib.unified_diff(
+                io.StringIO(before, newline="\n").readlines(),
+                io.StringIO(after, newline="\n").readlines(),
+                fromfile=left, tofile=right,
+            ):
+                parts.append(line)
+                if not line.endswith("\n"):
+                    parts.append("\n\\ No newline at end of file\n")
         return "".join(parts)
 
-    def _baseline_text(self, path: str) -> str | None:
-        root = self._metadata_root() / "baseline-files"
-        if root.is_symlink() or not root.is_dir():
+    def _patch_text(self, root: Path, path: str, expected: str | None) -> str:
+        if expected is None:
+            return ""
+        if ".env" in path.lower().split("/"):
+            raise DomainError("WORKSPACE_PATH_DENIED", "Protected environment path", 403)
+        if expected.startswith("symlink:"):
+            raise DomainError("WORKSPACE_PATCH_UNSUPPORTED", "Cannot export a symlink change", 409)
+        try:
+            data = _read_regular_bytes(root, path, self.limits.max_file_bytes)
+            if hashlib.sha256(data).hexdigest() != expected:
+                raise DomainError("WORKSPACE_STALE", "Patch bytes differ from their tree", 409)
+            if b"\x00" in data:
+                raise DomainError("WORKSPACE_PATCH_UNSUPPORTED", "Cannot export binary data", 409)
+            return data.decode("utf-8")
+        except (UnicodeDecodeError, OSError) as exc:
             raise DomainError(
-                "WORKSPACE_MANIFEST_MISMATCH",
-                "Workspace baseline directory is unavailable",
-                409,
-            )
-        target = _safe_target(root, path)
-        if not target.is_file():
-            return None
-        try:
-            return _read_text_nofollow(target)
-        except UnicodeDecodeError:
-            return None
-
-    def _read_text(self, path: str) -> str | None:
-        target = _safe_target(self.root, path)
-        if not target.is_file():
-            return None
-        try:
-            return _read_text_nofollow(target)
-        except UnicodeDecodeError:
-            return None
+                "WORKSPACE_PATCH_UNSUPPORTED", "Exact UTF-8 patch content is unavailable", 409
+            ) from exc
 
     # -- edit and apply back --------------------------------------------
 
@@ -1541,6 +1564,8 @@ class TaskWorkspace:
         self,
         target_root: Path,
         expected_preimages: Mapping[str, str | None],
+        *,
+        require_verified_tree: bool = False,
     ) -> ApplyReceipt:
         target = Path(target_root)
         if target.is_symlink():
@@ -1631,6 +1656,17 @@ class TaskWorkspace:
                     "conflict", [], conflicts, _tree_hash(_scan(self.root, self.limits)[0])
                 )
             with _source_lock(source_root):
+                excluded = frozenset(self.manifest.excluded)
+                if require_verified_tree:
+                    source_tree = _tree_hash(_scan(
+                        source_root, self.limits, excluded_paths=excluded,
+                    )[0])
+                    if source_tree != self.manifest.baseline_hash:
+                        conflict = ApplyConflict(
+                            path=".", reason="stale", expected_sha256=self.manifest.baseline_hash,
+                            actual_sha256=source_tree,
+                        )
+                        return self._receipt("conflict", [], [conflict], source_tree)
                 for relative, change_status in prepared:
                     expected = expected_preimages[relative]
                     current_path = _safe_target(source_root, relative)
@@ -1689,11 +1725,18 @@ class TaskWorkspace:
                     else:
                         destination.unlink(missing_ok=True)
                     applied.append(relative)
+                final_tree = self.tree_hash()
+                if require_verified_tree:
+                    actual_tree = _tree_hash(_scan(
+                        source_root, self.limits, excluded_paths=excluded,
+                    )[0])
+                    if actual_tree != final_tree:
+                        raise DomainError(
+                            "WORKSPACE_APPLY_UNKNOWN", "写入后项目树与验收树不同。", 409
+                        )
                 return self._receipt(
-                    "applied",
-                    applied,
-                    [],
-                    _tree_hash(_scan(self.root, self.limits)[0]),
+                    "applied", applied, [], final_tree,
+                    tree_before=self.manifest.baseline_hash if require_verified_tree else None,
                 )
         finally:
             for writer, reader in opened.values():
@@ -1709,6 +1752,8 @@ class TaskWorkspace:
         applied: list[str],
         conflicts: list[ApplyConflict],
         tree: str,
+        *,
+        tree_before: str | None = None,
     ) -> ApplyReceipt:
         payload = ApplyReceipt(
             workspace_id=self.manifest.workspace_id,
@@ -1716,7 +1761,7 @@ class TaskWorkspace:
             status=status,
             applied=sorted(applied),
             conflicts=conflicts,
-            tree_before=self.manifest.tree_hash,
+            tree_before=tree_before or self.manifest.tree_hash,
             tree_after=tree,
             receipt_hash="",
         )

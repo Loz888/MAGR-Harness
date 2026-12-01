@@ -1367,6 +1367,9 @@ dialog textarea {
 .product-details { border: 1px solid var(--line); border-radius: 9px; margin: 12px 0; background: #fff; }
 .product-details summary { color: #5f7164; cursor: pointer; padding: 9px 12px; font-size: 12px; }
 .product-details .coding-diff { margin: 0; border-radius: 0 0 8px 8px; }
+.product-bugfix-receipts { list-style: none; margin: 5px 0 14px; padding: 0; font-size: 12px; }
+.product-bugfix-receipts .product-details { margin: 4px 0; }
+.product-bugfix-receipts .github-exact-version { margin: 0; padding: 0 12px 10px; overflow-wrap: anywhere; }
 .product-activity { margin-left: 37px; }
 .product-log { max-height: 240px; overflow: auto; margin: 0; padding: 5px 18px 14px 30px; color: #778079; font-size: 12px; line-height: 1.9; }
 .product-log li.warn, .product-command-list li.bad { color: #9c663c; }

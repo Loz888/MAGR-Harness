@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import datetime
 from decimal import Decimal, localcontext
@@ -97,7 +98,11 @@ def check_content(
         receipt = ExecutionReceipt.model_validate_json(observation)
         expected = "test" if step.kind == "coding_test" else "build"
         return (
-            receipt.purpose == expected
+            (
+                step.receipt_sha256 is None
+                or hashlib.sha256(observation).hexdigest() == step.receipt_sha256
+            )
+            and receipt.purpose == expected
             and receipt.argv == step.argv
             and receipt.tree_hash == step.tree_sha256
             and receipt.environment_hash == step.environment_sha256

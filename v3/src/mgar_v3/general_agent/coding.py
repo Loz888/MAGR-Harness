@@ -25,7 +25,7 @@ _POLICY_OUTPUTS: dict[TaskKind, tuple[tuple[Deliverable, str], ...]] = {
         ),
         (
             Deliverable(id="tests", kind="test_receipt", description="Regression results"),
-            "Record failing reproduction and passing regression evidence.",
+            "Record the original project regression suite passing on the resulting tree.",
         ),
     ),
     "feature": (
