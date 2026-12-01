@@ -529,9 +529,9 @@ class CodingExecutor:
             criterion_bindings=tuple(links),
         )
         store: GeneralVerificationStore = self.engine.general_verification
-        key = store.install(plan, task.version)
+        key = store.install(plan, task.version, replay_existing_v1=True)
         for step_id, entry in observations.items():
-            store.capture(key, step_id, entry)
+            store.capture(key, step_id, entry, replay=True)
         draft = ResultDraft(
             summary=f"Verified Coding run {row['run_id']}.",
             outputs=tuple(

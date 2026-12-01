@@ -98,6 +98,49 @@ def test_ga09_inspect_hands_off_and_publishes_via_independent_ga05(engine, tmp_p
     assert engine.general_verification.publish(attestation.report_id).state == "completed"
 
 
+def test_ga09_replays_an_existing_v1_inspection_with_its_original_confirmation(engine, tmp_path):
+    from psycopg.types.json import Jsonb
+
+    from mgar_v3.domain import digest
+    from mgar_v3.general_agent.verification_contracts import VerificationPlanV1
+
+    adapter, claim, access, _ = _prepared(engine, tmp_path)
+    child = adapter.start(claim, access, CodingOptions("README.md"))
+    assert adapter.harness.join_task(child, 10)["status"] == "completed"
+    assert adapter.poll(claim, access)["node_receipt_sha256"]
+    task = engine.general_tasks.get(claim.task_id)
+    steps, _, _ = adapter._materials(task, engine.harness.get(child))
+    old = VerificationPlanV1(
+        task_id=task.task_id,
+        task_revision=task.revision,
+        plan_version=task.plan_version,
+        expected_outputs=task.spec.deliverables,
+        verification_steps=steps,
+    ).model_dump(mode="json")
+    with engine.transaction() as conn:
+        conn.execute(
+            "INSERT INTO app.general_verification_plans (verification_id,task_id,task_revision,"
+            "task_version,plan_version,plan_sha256,plan) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+            (
+                uuid4(),
+                task.task_id,
+                task.revision,
+                task.version,
+                task.plan_version,
+                digest(old),
+                Jsonb(old),
+            ),
+        )
+    report = adapter.verification(claim, access, verifier="reviewer")
+    assert report.schema_version == "general-verification-report-v1"
+    assert report.plan_sha256 == digest(old)
+    confirmed = engine.general_verification.confirm(
+        report.report_id, report.result_sha256, reviewer="human"
+    )
+    assert adapter.verification(claim, access, verifier="reviewer") == confirmed
+    assert engine.general_verification.publish(report.report_id).state == "completed"
+
+
 def test_ga09_reused_canonical_id_does_not_prove_a_different_claim(engine, tmp_path):
     from mgar_v3.general_agent.contracts import SuccessCriterion
 

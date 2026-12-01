@@ -233,7 +233,7 @@ def test_public_natural_session_continues_after_completion_and_applies_verified_
     assert listed.status_code == 200 and listed.headers["cache-control"] == "no-store"
 
 
-def test_repair_without_a_target_requests_an_example_before_model_use(api_env):
+def test_repair_requires_a_target_and_freezes_the_selected_existing_test(api_env, monkeypatch):
     env = api_env
     env.configure()
     response = env.client.post("/api/v3/agent/sessions", json={
@@ -241,6 +241,22 @@ def test_repair_without_a_target_requests_an_example_before_model_use(api_env):
     })
     assert response.status_code == 422, response.text
     assert response.json()["code"] == "PRODUCT_BUGFIX_CASE_REQUIRED"
+    assert not env.captured
+    # Hold the worker after durable submission to inspect the pre-edit plan.
+    def prepare_only(request):
+        task = env.harness._prepare(request)
+        return env.harness.get_task(task.task_id)
+
+    monkeypatch.setattr(env.harness, "submit_task", prepare_only)
+    session = env.client.get("/api/v3/agent/sessions").json()[0]
+    accepted = env.client.post(
+        f"/api/v3/agent/sessions/{session['session_id']}/messages",
+        json={"text": REPAIR_REQUEST, "client_id": "selected-test"},
+    )
+    assert accepted.status_code == 200, accepted.text
+    row = env.harness.store.get(accepted.json()["task_id"])
+    assert row["request"]["task_kind"] == "bugfix"
+    assert row["request"]["frozen_behavior_probe"]["case_ids"]
     assert not env.captured
 
 

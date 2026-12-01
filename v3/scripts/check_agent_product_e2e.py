@@ -467,10 +467,25 @@ def run(output: Path) -> None:
                 patch = page.request.get("http://127.0.0.1:18081" + patch_url)
                 assert patch.ok and hashlib.sha256(patch.body()).hexdigest() == task["patch_sha256"]
                 page.screenshot(path=str(output / "browser-green-baseline.png"), full_page=True)
+                original = next(
+                    item["body"] for item in reversed(requests)
+                    if item["path"].endswith("/sessions")
+                )
+                replay = page.request.post(
+                    "http://127.0.0.1:18081/api/v3/agent/sessions",
+                    headers={"Origin": "http://127.0.0.1:18081", "X-CSRF-Token": csrf},
+                    data=original,
+                )
+                assert replay.ok, replay.text()
+                assert replay.json()["duplicate"] and replay.json()["task_id"] == task["task_id"]
+                page.get_by_role("button", name="应用变更到项目").click()
+                expect(page.get_by_text("已应用到项目。", exact=True)).to_be_visible()
+                assert (uncovered / "calc.py").read_text().endswith("return a + b\n")
                 checks.append(
                     "the frozen assertion fails before the patch, passes after it, and "
                     "the original suite and downloaded patch match the receipts"
                 )
+                checks.append("replaying the bugfix request returns the same task before applying")
                 assert len({first["session_id"], static["session_id"], green["session_id"]}) == 3
                 grant_calls = [item for item in requests if item["path"].endswith("/authorization")]
                 task_calls = [

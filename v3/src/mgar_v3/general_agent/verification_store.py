@@ -121,7 +121,10 @@ class GeneralVerificationStore:
         if len(trees) > 1:
             raise _invalid("Coding checks must cover the same resulting file tree.")
 
-    def install(self, plan: StoredVerificationPlan, expected_version: int) -> UUID:
+    def install(
+        self, plan: StoredVerificationPlan, expected_version: int, *,
+        replay_existing_v1: bool = False,
+    ) -> UUID:
         """Install an independent, service-authored verification contract."""
         with self.engine.transaction() as conn:
             task = self._task(conn, plan.task_id, plan.task_revision, expected_version)
@@ -133,6 +136,14 @@ class GeneralVerificationStore:
                 (task.task_id, task.revision, task.version),
             ).fetchone()
             if verification is not None:
+                if replay_existing_v1 and isinstance(plan, VerificationPlan):
+                    # Older GA09 emitted these same steps with no criterion mappings.
+                    # Only an already pinned, byte-equivalent legacy plan can match.
+                    legacy = VerificationPlanV1.model_validate(
+                        plan.model_dump(exclude={"schema_version", "criterion_bindings"})
+                    )
+                    if verification["plan_sha256"] == _sha(legacy):
+                        return UUID(str(verification["verification_id"]))
                 if verification["plan_sha256"] != identity:
                     raise _invalid("Verification plan already pinned for this version.")
                 return UUID(str(verification["verification_id"]))
@@ -191,7 +202,9 @@ class GeneralVerificationStore:
             for row in rows
         }
 
-    def capture(self, key: UUID, step_id: str, observation: EvidenceObservation) -> int:
+    def capture(
+        self, key: UUID, step_id: str, observation: EvidenceObservation, *, replay: bool = False
+    ) -> int:
         """Trusted collection port. Caller supplies the collector's authenticated identity."""
         raw = self.engine.artifacts.read(observation.content_sha256)
         if observation.observed_at > datetime.now(UTC):
@@ -208,7 +221,7 @@ class GeneralVerificationStore:
                 raise _invalid("Evidence differs from the locked source version and content.")
             if not isinstance(step, SourceStep) and observation.source is not None:
                 raise _invalid("Evidence source is outside the step definition.")
-            if isinstance(plan, VerificationPlan):
+            if replay or isinstance(plan, VerificationPlan):
                 prior = conn.execute(
                     "SELECT evidence_version,observation FROM app.general_verification_evidence "
                     "WHERE verification_id=%s AND step_id=%s "
@@ -390,11 +403,13 @@ class GeneralVerificationStore:
                 raise _invalid("Evidence changed during verification.")
             if not self._graph_outputs(conn, task, outputs):
                 raise _invalid("Result outputs differ from the current graph receipts.")
-            prior = None
-            if isinstance(plan, VerificationPlan):
-                prior = self._latest_report(conn, key)
-                if prior and prior["result_sha256"] == report.result_sha256:
-                    return self._report(prior)
+            prior = self._latest_report(conn, key)
+            if (
+                prior
+                and prior["result_sha256"] == report.result_sha256
+                and prior["report"]["verifier"] == verifier
+            ):
+                return self._report(prior)
             conn.execute(
                 "INSERT INTO app.general_verification_reports "
                 "(report_id,verification_id,outcome_sha256,result_sha256,evidence_versions,"
