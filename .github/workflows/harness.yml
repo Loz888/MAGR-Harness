@@ -1,0 +1,102 @@
+name: Harness
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: v3
+    shell: bash
+
+jobs:
+  public:
+    name: Public demo and engineering checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.9'
+      - run: |
+          mkdir -p evidence/ci
+          git rev-parse HEAD > evidence/ci/commit.txt
+          make setup-evaluation
+          uv lock --check
+      - run: make lint
+      - run: make typecheck
+      - run: make demo-repo
+      - run: make verify TASK=V35-D01
+      - run: make verify TASK=GA12
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-verification
+          path: |
+            v3/evidence/ci/commit.txt
+            v3/evidence/V35-D01/
+            v3/evidence/GA12/
+
+  integration:
+    name: PostgreSQL and Docker integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.13.9'
+      - name: Start PostgreSQL 16 and Redis
+        run: |
+          mkdir -p evidence/ci
+          git rev-parse HEAD > evidence/ci/commit.txt
+          make setup setup-evaluation deps-up
+          sudo apt-get update -qq
+          sudo apt-get install -y postgresql-client-16
+          echo '/usr/lib/postgresql/16/bin' >> "$GITHUB_PATH"
+      - name: Prepare the sandbox and verify service dependencies
+        env:
+          GO_BASE: golang:1.27.1-bookworm
+          GO_DIGEST: sha256:8d48e12ec56735e9358640898b9d9b9fcca110612ed8a5567438c0a1baa24e66
+        run: |
+          docker pull "$GO_BASE@$GO_DIGEST"
+          docker tag "$GO_BASE@$GO_DIGEST" "$GO_BASE"
+          make sandbox-build migrate doctor
+          cp .local/r03/sandbox-lock.json evidence/ci/
+      - name: Verify integration cards
+        run: |
+          failed=0
+          for card in GA01 GA05 GA09 GA13 M1-PYTHON-BUGFIX; do
+            make verify TASK="$card" || failed=1
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-verification
+          path: |
+            v3/evidence/ci/
+            v3/evidence/GA01/
+            v3/evidence/GA05/
+            v3/evidence/GA09/
+            v3/evidence/GA13/
+            v3/evidence/M1-PYTHON-BUGFIX/
