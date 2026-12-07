@@ -1989,7 +1989,8 @@ class WorkbenchService:
         task = self._sync_live_audit(self.store.task(task_id))
         findings = rank_findings(self.store.findings(task_id))
         events = self.store.events(task_id)
-        memory = self.store.memory(task_id)
+        from mgar_v3.memory.workbench import visible_snapshot
+        memory = visible_snapshot(self.settings,task,self.store.memory(task_id))
         stage = self._task_stage(findings, task)
         run_links = self.store.run_links(task_id)
         pending = self._pending(task, events)

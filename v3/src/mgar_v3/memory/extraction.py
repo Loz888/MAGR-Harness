@@ -226,11 +226,13 @@ def admission(proposal: Proposal, envelope: dict[str, Any]) -> tuple[str, str | 
         proposal.triple is not None
     ) != (proposal.proposed_kind == "semantic"):
         return "quarantined", "DETAIL_MISMATCH"
-    if proposal.triple and any(
-        not any(str(value) in f.quote for f in proposal.facts)
-        for value in proposal.triple.model_dump().values()
-    ):
-        return "quarantined", "TRIPLE_UNSUPPORTED"
+    if proposal.triple:
+        # A relationship must be present as a whole assertion. Scattered terms,
+        # reversed roles and dropped negations do not establish that relationship.
+        values = [normalized(value) for value in proposal.triple.model_dump().values()]
+        phrases = {" ".join(values), "".join(values)}
+        if not all(values) or not any(phrase in quote for phrase in phrases for quote in claims):
+            return "quarantined", "TRIPLE_UNSUPPORTED"
     if proposal.method:
         return "pending_validation", "PROMOTION_REQUIRED"
     return "accepted", None

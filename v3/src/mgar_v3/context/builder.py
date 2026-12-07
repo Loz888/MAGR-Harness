@@ -75,6 +75,7 @@ class MemoryHitLike(Protocol):
 
 
 class MemoryNote(Model):
+    retrieval_event: str | None = None
     text: str = Field(default="", max_length=600)
     memory_id: str
     subject_key: str

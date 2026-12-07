@@ -820,6 +820,7 @@ class RepoAnalysisAgent:
         memories = [
             MemoryNote(
                 memory_id=str(item["memory_id"]),
+                retrieval_event=item.get("retrieval_event"),
                 text=str(item.get("text",""))[:600],
                 subject_key=str(item["subject_key"]),
                 version_status=str(item["version_status"]),

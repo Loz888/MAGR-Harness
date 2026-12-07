@@ -27,7 +27,6 @@ from mgar_v3.memory import (
     MemoryRecord,
     MemoryRetriever,
     MemoryStore,
-    MemoryWriter,
     ProceduralDetail,
     SemanticDetail,
     WorkingDetail,
@@ -62,6 +61,7 @@ class MemoryAdvisory(Model):
 
     memory_id: str
     memory_kind: str
+    retrieval_event: str | None = None
     subject_key: str
     commit: str | None = None
     version_status: str
@@ -107,14 +107,10 @@ class AnalysisMemory:
     def __init__(self, settings: Settings, *, engine: Any | None = None):
         self.settings = settings
         self.engine = engine
-        self._views: dict[
-            str, tuple[Settings, MemoryStore, MemoryRetriever, MemoryWriter]
-        ] = {}
+        self._views: dict[str, tuple[Settings, MemoryStore, MemoryRetriever]] = {}
 
     # -- scope -----------------------------------------------------------
-    def _view(
-        self, spec: AnalysisSpec
-    ) -> tuple[Settings, MemoryStore, MemoryRetriever, MemoryWriter]:
+    def _view(self, spec: AnalysisSpec) -> tuple[Settings, MemoryStore, MemoryRetriever]:
         repository = spec.repository.lower()
         cached = self._views.get(repository)
         if cached is not None:
@@ -123,13 +119,13 @@ class AnalysisMemory:
         if self.settings.repository.lower() != repository:
             scoped = self.settings.model_copy(update={"repository": repository})
         store = MemoryStore(scoped)
-        view = (scoped, store, MemoryRetriever(scoped, store), MemoryWriter(scoped, store))
+        view = (scoped, store, MemoryRetriever(scoped, store))
         self._views[repository] = view
         return view
 
     # -- task start / planning -------------------------------------------
     def recall_task(self, spec: AnalysisSpec, *, top_k: int = 6) -> TaskMemory:
-        _, store, retriever, _ = self._view(spec)
+        _, store, retriever = self._view(spec)
         query = spec.task.strip()
         try:
             result = retriever.search_memory(
@@ -143,11 +139,13 @@ class AnalysisMemory:
                 retrieval_trace={"reason": exc.code},
                 follow_up=spec.parent_run_id is not None,
             )
-        self._record_hits(spec, query, result.hits)
+        events = self._record_hits(spec, query, result.hits, result.trace)
         advisories: list[MemoryAdvisory] = []
         excluded: list[ExcludedMemory] = []
         for hit in result.hits:
-            if hit.memory_kind == "working":
+            if hit.memory_kind == "working" or (
+                self.engine is not None and hit.memory_id not in events
+            ):
                 continue
             try:
                 record = store.get(hit.memory_id)
@@ -170,7 +168,7 @@ class AnalysisMemory:
                     )
                 )
                 continue
-            advisories.append(self._advisory(hit, record))
+            advisories.append(self._advisory(hit, record, events.get(hit.memory_id)))
         advisories.sort(key=lambda item: (item.downweighted, -item.score, item.subject_key))
         advisories = advisories[:top_k]
         hints = [
@@ -204,14 +202,16 @@ class AnalysisMemory:
     def recall_failures(
         self, spec: AnalysisSpec, *, error_code: str, tool: str, top_k: int = 3
     ) -> list[MemoryAdvisory]:
-        _, store, retriever, _ = self._view(spec)
+        _, store, retriever = self._view(spec)
         query = f"{error_code} {tool} failure"
         result = retriever.search_memory(
             query, commit=spec.commit, current_only=True, top_k=min(32, top_k * 3)
         )
-        self._record_hits(spec, query, result.hits)
+        events = self._record_hits(spec, query, result.hits, result.trace)
         advisories: list[MemoryAdvisory] = []
         for hit in result.hits:
+            if self.engine is not None and hit.memory_id not in events:
+                continue
             try:
                 record = store.get(hit.memory_id)
             except DomainError:
@@ -221,16 +221,32 @@ class AnalysisMemory:
             text = self._content(record)
             haystack = f"{record.subject_key} {text}".lower()
             if error_code.lower() in haystack or "fail" in haystack:
-                advisories.append(self._advisory(hit, record))
+                advisories.append(self._advisory(hit, record, events.get(hit.memory_id)))
                 if len(advisories) >= top_k:
                     break
         return advisories
 
-    def _record_hits(self, spec: AnalysisSpec, query: str, hits: list[MemoryHit]) -> None:
+    def _record_hits(
+        self, spec: AnalysisSpec, query: str, hits: list[MemoryHit], trace: dict[str, Any]
+    ) -> dict[UUID, str]:
         if self.engine is not None and hits:
             from mgar_v3.memory.usage import retrieved
 
-            retrieved(self.settings, spec.run_id, [hit.memory_id for hit in hits], query)
+            refs = {
+                hit.memory_id: {
+                    "generation": trace["generation_id"],
+                    "version": hit.source_version,
+                    "ordinal": hit.chunk_ordinal,
+                    "chunk_hash": hit.content_hash,
+                    "source_revision": trace["source_revision"],
+                    "indexed_revision": trace["indexed_revision"],
+                    "lexical_rank": hit.lexical_rank,
+                    "dense_rank": hit.dense_rank,
+                }
+                for hit in hits
+            }
+            return retrieved(self.settings, spec.run_id, refs, query)
+        return {}
 
     # -- working memory --------------------------------------------------
     @staticmethod
@@ -277,13 +293,14 @@ class AnalysisMemory:
             return "AUTHORITY_CLAIM"
         return None
 
-    def _advisory(self, hit: MemoryHit, record: MemoryRecord) -> MemoryAdvisory:
+    def _advisory(self, hit: MemoryHit, record: MemoryRecord, event: str | None) -> MemoryAdvisory:
         downweighted = hit.requires_reverification or hit.version_status in {
             "historical",
             "stale",
         }
         return MemoryAdvisory(
             memory_id=str(record.memory_id),
+            retrieval_event=event,
             memory_kind=record.memory_kind,
             subject_key=record.subject_key,
             commit=record.commit,
@@ -295,7 +312,7 @@ class AnalysisMemory:
             evidence_ids=[str(item) for item in record.evidence_ids],
             artifact_hashes=[str(item) for item in record.artifact_hashes],
             source_uris=list(hit.source_uris),
-            text=hit.snippet or self._content(record),
+            text=(hit.snippet or self._content(record))[:600],
         )
 
     def _content(self, record: MemoryRecord) -> str:
@@ -306,9 +323,7 @@ class AnalysisMemory:
         if isinstance(detail, EpisodicDetail):
             return f"{detail.event_kind} at {detail.occurred_at.isoformat()}"
         if isinstance(detail, SemanticDetail):
-            return f"{detail.subject} {detail.predicate}: {detail.object_value}"[
-                :_SUMMARY_LIMIT
-            ]
+            return f"{detail.subject} {detail.predicate}: {detail.object_value}"[:_SUMMARY_LIMIT]
         if isinstance(detail, ProceduralDetail):
             return (
                 f"{detail.task_key} succeeded {detail.success_count} times and "

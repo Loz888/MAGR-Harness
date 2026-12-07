@@ -248,18 +248,44 @@ def _dispatch(settings, rid, episode, path):
             "settled_micros) VALUES (%s,%s,'reason:r1','known',1,1)",
             (call_id, rid),
         )
+    from mi2_index_fixtures import Encoder
+    from test_mi2_index import build
+
+    from mgar_v3.memory.hybrid import IndexService
+
+    index = IndexService(settings, Encoder())
+    if not index.status()["generation_id"]:
+        build(index)
+    trace = index.search_engineering("runtime", commit=COMMIT)
+    hit = next(h for h in trace["hits"] if h["memory_id"] == episode)
+    refs = {
+        episode: {
+            "generation": trace["generation_id"],
+            "version": 1,
+            "ordinal": hit["ordinal"],
+            "chunk_hash": hit["content_hash"],
+        }
+    }
+    receipt = usage.retrieved(settings, rid, refs, "runtime")[episode]
     body = {
         "messages": [
             {"role": "system", "content": "test"},
             {
                 "role": "user",
                 "content": json.dumps(
-                    {"relevant_memories": [{"memory_id": str(episode), "text": FACT}]}
+                    {
+                        "relevant_memories": [
+                            {
+                                "memory_id": str(episode),
+                                "retrieval_event": receipt,
+                                "text": hit["snippet"][:600],
+                            }
+                        ]
+                    }
                 ),
             },
         ]
     }
-    usage.retrieved(settings, rid, [episode], "query")
     decision = AgentDecision.model_validate(
         {
             "action": "tool",
@@ -354,6 +380,7 @@ def test_derive_independently_validated_method_and_propagate_revocation(settings
         ("foreign_quote", "UNSUPPORTED_CLAIM"),
         ("invented_claim", "UNSUPPORTED_CLAIM"),
         ("invented_triple", "TRIPLE_UNSUPPORTED"),
+        ("reversed_roles", "TRIPLE_UNSUPPORTED"),
         ("missing_triple", "DETAIL_MISMATCH"),
         ("extra_method", "DETAIL_MISMATCH"),
         ("forged_owner", "MEMORY_INVALID_RESULT"),
@@ -378,6 +405,11 @@ def test_untrusted_output_cannot_grant_new_facts_or_activation(variant, expected
         p.update(
             proposed_kind="semantic",
             triple={"subject": "runtime", "predicate": "uses", "object_value": "Python 4"},
+        )
+    elif variant == "reversed_roles":
+        p.update(
+            proposed_kind="semantic",
+            triple={"subject": "Python 3.12", "predicate": "is", "object_value": "runtime"},
         )
     elif variant == "missing_triple":
         p.update(proposed_kind="semantic")

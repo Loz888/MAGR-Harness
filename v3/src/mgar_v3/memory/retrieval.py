@@ -89,6 +89,7 @@ class MemoryHit(Model):
     lexical_rank: int | None = None
     dense_rank: int | None = None
     rrf_score: float = 0.0
+    source_version: int | None = None
     chunk_ordinal: int | None = None
     content_hash: str | None = None
     snippet: str = ""
@@ -229,6 +230,7 @@ class MemoryRetriever:
                         "dense_rank": row["dense_rank"],
                         "rrf_score": row["rrf_score"],
                         "chunk_ordinal": row["ordinal"],
+                        "source_version": row["version"],
                         "snippet": row.get("snippet", ""),
                         "content_hash": row["content_hash"],
                         "score": row["rrf_score"],

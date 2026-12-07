@@ -66,7 +66,11 @@ def run_scope(conn: Connection, run_id: UUID) -> Row:
         "USING(ticket_id) JOIN app.threads t USING(thread_id) JOIN app.mandates m "
         "USING(mandate_id) "
         "JOIN app.repo_analysis_runs a ON a.run_id=%s WHERE c.parent_run_id IS NULL "
-        "AND a.repository=t.repository AND m.project_id=t.project_id",
+        "AND a.repository=t.repository AND m.project_id=t.project_id AND EXISTS ("
+        "SELECT 1 FROM app.runs ar JOIN app.tickets ak USING(ticket_id) "
+        "JOIN app.threads at USING(thread_id) JOIN app.mandates am USING(mandate_id) "
+        "WHERE ar.run_id=a.run_id AND (at.project_id,at.repository,am.actor,am.project_id)="
+        "(t.project_id,t.repository,m.actor,t.project_id))",
         (run_id, run_id),
     ).fetchone()
     if not row:
@@ -101,7 +105,7 @@ def _event(
     action: UUID | None = None,
     request: str | None = None,
     outcome: str | None = None,
-) -> None:
+) -> str:
     call_id = call or (parent and parent["call_id"])
     req = request or (parent and parent["request_hash"])
     parent_id = parent and parent["usage_id"]
@@ -128,16 +132,77 @@ def _event(
         ),
     )
 
+    return key
 
-def retrieved(settings: Settings, run_id: UUID, ids: list[UUID], query: str) -> None:
-    if not ids:
-        return
+
+def retrieved(
+    settings: Settings, run_id: UUID, bindings: dict[UUID, Row], query: str
+) -> dict[UUID, str]:
+    events: dict[UUID, str] = {}
+    if not bindings:
+        return events
+    operation = str(uuid4())
     with connect(settings) as conn:
         run = run_scope(conn, run_id)
-        for mid in ids:
+        for mid, ref in bindings.items():
             mem = _readable(conn, run, mid)
-            if mem:
-                _event(conn, run_id, run, mem, "retrieved", binding={"query_hash": digest(query)})
+            if not mem:
+                continue
+            chunk = conn.execute(
+                "SELECT left(c.body,600) AS excerpt FROM knowledge.memory_search_chunks c "
+                "JOIN knowledge.memory_search_documents d USING(generation_id,memory_id) "
+                "JOIN knowledge.memory_index_generations g USING(generation_id) "
+                "WHERE c.generation_id=%s AND c.memory_id=%s AND c.ordinal=%s AND "
+                "c.content_hash=%s AND d.version=%s AND g.state='active' AND "
+                "g.namespace=jsonb_build_array('engineering',%s::text,%s::text,%s::text)",
+                (
+                    ref["generation"],
+                    mid,
+                    ref["ordinal"],
+                    ref["chunk_hash"],
+                    ref["version"],
+                    run["project_id"],
+                    run["repository"],
+                    run["actor"],
+                ),
+            ).fetchone()
+            if chunk:
+                events[mid] = _event(
+                    conn,
+                    run_id,
+                    run,
+                    mem,
+                    "retrieved",
+                    binding={
+                        **ref,
+                        "retrieval_id": operation,
+                        "query_hash": digest(query),
+                        "excerpt_hash": digest(chunk["excerpt"]),
+                    },
+                )
+    return events
+
+
+def readable_hit(conn: Connection, run: Row, run_id: UUID, note: Row) -> tuple[Row, Row] | None:
+    mid = UUID(note["memory_id"])
+    mem = _readable(conn, run, mid)
+    if mem is None or not note.get("retrieval_event"):
+        return None
+    prior = conn.execute(
+        "SELECT u.*,left(c.body,600) AS excerpt FROM knowledge.memory_usage_events u "
+        "JOIN knowledge.memory_index_generations g ON "
+        "g.generation_id::text=u.binding->>'generation' AND g.state='active' "
+        "JOIN knowledge.memory_search_chunks c ON c.generation_id=g.generation_id "
+        "AND c.memory_id=u.memory_id AND c.ordinal=(u.binding->>'ordinal')::int "
+        "AND c.content_hash=u.binding->>'chunk_hash' JOIN knowledge.memory_search_documents d "
+        "ON d.memory_id=c.memory_id AND d.generation_id=c.generation_id "
+        "AND d.version=(u.binding->>'version')::bigint WHERE u.run_id=%s AND u.memory_id=%s "
+        "AND u.stage='retrieved' AND u.event_key=%s AND u.content_hash=%s",
+        (run_id, mid, note["retrieval_event"], mem["summary_hash"]),
+    ).fetchone()
+    if prior is None or note.get("text", "") != prior["excerpt"]:
+        return None
+    return mem, prior
 
 
 def sent_memories(
@@ -154,18 +219,34 @@ def sent_memories(
         run = run_scope(conn, run_id)
         for note in notes:
             mid = UUID(note["memory_id"])
-            mem = _readable(conn, run, mid)
-            if not mem or run["actor"] not in settings.allowed_actors:
-                raise DomainError("MEMORY_SOURCE_REVOKED", "Model context authorization changed")
             if not call:
+                if (
+                    not readable_hit(conn, run, run_id, note)
+                    or run["actor"] not in settings.allowed_actors
+                    or run["project_id"] != settings.project_id
+                ):
+                    raise DomainError(
+                        "MEMORY_SOURCE_REVOKED", "Model context authorization changed"
+                    )
                 continue
+            # This callback is invoked once the provider received the bytes. Its
+            # historical receipt survives a subsequent revocation or generation drain.
             prior = conn.execute(
-                "SELECT * FROM knowledge.memory_usage_events WHERE run_id=%s "
-                "AND memory_id=%s AND stage='retrieved' ORDER BY usage_id DESC LIMIT 1",
-                (run_id, mid),
+                "SELECT * FROM knowledge.memory_usage_events WHERE run_id=%s AND memory_id=%s "
+                "AND stage='retrieved' AND event_key=%s AND binding->>'excerpt_hash'=%s",
+                (run_id, mid, note.get("retrieval_event"), digest(note["text"])),
             ).fetchone()
             if not prior:
-                continue
+                raise DomainError(
+                    "MEMORY_REQUEST_UNBOUND", "Request has no matching retrieval receipt"
+                )
+            mem = _readable(conn, run, mid) or {
+                "memory_id": mid,
+                "summary_hash": prior["content_hash"],
+                "lineage_id": None,
+                "locator": None,
+                "expected": None,
+            }
             _event(
                 conn,
                 run_id,
@@ -183,9 +264,8 @@ def sent_memories(
                 tool = decision.tool_calls[use.tool_index]
                 parent = conn.execute(
                     "SELECT * FROM knowledge.memory_usage_events WHERE "
-                    "call_id=%s AND memory_id=%s AND stage='context_injected' "
-                    "ORDER BY usage_id DESC LIMIT 1",
-                    (call, mid),
+                    "call_id=%s AND memory_id=%s AND stage='context_injected' AND parent_id=%s",
+                    (call, mid, prior["usage_id"]),
                 ).fetchone()
                 assert parent
                 args_hash = hashlib.sha256(
@@ -318,7 +398,9 @@ def _support(conn: Connection, lineage: str) -> tuple[list[Row], list[Row]]:
         "SELECT u.*,s.source_event_id FROM knowledge.memory_usage_events u JOIN "
         "knowledge.memory_strategy_origins o USING(memory_id) JOIN knowledge.memory_records m "
         "USING(memory_id) JOIN knowledge.memory_source_events s ON s.run_id=u.run_id "
-        "AND s.envelope->>'verdict_id'=u.binding->>'verdict' WHERE o.lineage_id=%s AND "
+        "AND ((s.source_type='verdict' AND s.envelope->>'verdict_id'=u.binding->>'verdict') "
+        "OR (s.source_type='coding' AND s.source_event_id::text=u.binding->>'source_event')) "
+        "WHERE o.lineage_id=%s AND "
         "m.status='active' AND stage='outcome_recorded' AND NOT EXISTS(SELECT 1 FROM "
         "knowledge.memory_source_revocations x WHERE x.source_event_id=s.source_event_id) "
         "ORDER BY u.usage_id",

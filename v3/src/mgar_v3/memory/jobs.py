@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import psycopg
 from psycopg.rows import dict_row
@@ -41,12 +41,15 @@ def job_status(settings: Settings) -> list[Row]:
         ).fetchall()
 
 
-def claim(settings: Settings, job_type: str | None = None) -> Row | None:
+def claim(
+    settings: Settings, job_type: str | None = None, *, job_id: UUID | None = None
+) -> Row | None:
     with connect(settings) as conn:
         return conn.execute(
             "WITH target AS (SELECT j.job_id FROM knowledge.memory_jobs j JOIN "
             "knowledge.memory_source_events s USING(source_event_id) WHERE "
             "(project_id,actor)=(%s,%s) AND (%s::text IS NULL OR job_type=%s) AND "
+            "(%s::uuid IS NULL OR j.job_id=%s) AND "
             "((j.status IN ('queued','blocked') AND j.next_retry_at<=now()) OR "
             "(j.status='claimed' AND j.lease_deadline<=now())) "
             "ORDER BY j.next_retry_at,j.created_at,j.job_id LIMIT 1 FOR UPDATE OF j SKIP LOCKED) "
@@ -54,7 +57,15 @@ def claim(settings: Settings, job_type: str | None = None) -> Row | None:
             "lease_deadline=now()+interval '120 "
             "seconds',lease_epoch=lease_epoch+1,attempt=attempt+1 "
             "FROM target WHERE j.job_id=target.job_id RETURNING j.*",
-            (settings.project_id, settings.local_actor, job_type, job_type, uuid4()),
+            (
+                settings.project_id,
+                settings.local_actor,
+                job_type,
+                job_type,
+                job_id,
+                job_id,
+                uuid4(),
+            ),
         ).fetchone()
 
 
@@ -97,6 +108,14 @@ def source(conn: Connection, job: Row, settings: Settings) -> Row:
         ).fetchone()
         if not proof:
             raise DomainError("MEMORY_SOURCE_CHANGED", "Verdict no longer matches")
+    elif row["source_type"] == "coding":
+        from mgar_v3.memory.coding import verify_source
+
+        verify_source(conn, row)
+    elif row["source_type"] in {"repair_receipt", "publication_receipt"}:
+        from mgar_v3.memory.workbench import check_source
+
+        check_source(conn, row)
     elif row["source_type"] == "workbench":
         proof = conn.execute(
             "SELECT 1 FROM app.workbench_transitions t JOIN app.workbench_tasks w USING(task_id) "
@@ -132,7 +151,15 @@ def source(conn: Connection, job: Row, settings: Settings) -> Row:
 
 def envelope(row: Row, settings: Settings) -> Row:
     store = ArtifactStore(settings.artifact_root)
-    if row["source_type"] == "workbench":
+    if row["source_type"] == "coding":
+        from mgar_v3.memory.coding import source_fields
+
+        fields = source_fields(row, store)
+    elif row["source_type"] in {"repair_receipt", "publication_receipt"}:
+        from mgar_v3.memory.workbench import receipt_fields
+
+        fields = receipt_fields(row, store)
+    elif row["source_type"] == "workbench":
         fields = {"transition": f"{row['envelope']['from_phase']} -> {row['envelope']['to_phase']}"}
     elif row["source_type"] == "general":
         outcome = row["envelope"]["outcome"]
@@ -380,9 +407,13 @@ def admit(
 
 
 def process_one(
-    settings: Settings, *, send: extraction.Send = extraction.dispatch, job_type: str | None = None
+    settings: Settings,
+    *,
+    send: extraction.Send = extraction.dispatch,
+    job_type: str | None = None,
+    job_id: UUID | None = None,
 ) -> bool:
-    job = claim(settings, job_type)
+    job = claim(settings, job_type, job_id=job_id)
     if job is None:
         return False
     try:
@@ -403,6 +434,14 @@ def process_one(
             with connect(settings) as conn:
                 owned(conn, job)
                 assess_actions(conn, row["run_id"], ArtifactStore(settings.artifact_root))
+                schedule_promotions(conn, settings, row["run_id"])
+        if job["job_type"] == "extract" and row["source_type"] == "coding":
+            from mgar_v3.memory.coding import assess_source
+            from mgar_v3.memory.usage import schedule_promotions
+
+            with connect(settings) as conn:
+                owned(conn, job)
+                assess_source(conn, row, ArtifactStore(settings.artifact_root))
                 schedule_promotions(conn, settings, row["run_id"])
         if job["job_type"] == "promote":
             from mgar_v3.memory.usage import promotion_input
