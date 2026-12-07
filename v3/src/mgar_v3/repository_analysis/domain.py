@@ -393,7 +393,13 @@ class RepoAnalysisReport(Model):
     next_steps: Annotated[list[str], Field(max_length=10)] = Field(default_factory=list)
 
 
+class MemoryAdoption(Model):
+    memory_id: UUID
+    tool_index: int = Field(ge=0, le=3, strict=True)
+
+
 class AgentDecision(Model):
+    memory_adoptions: list[MemoryAdoption] = Field(default_factory=list,max_length=4)
     action: Literal["tool", "final", "insufficient", "ask"]
     thought: Annotated[str, Field(min_length=1, max_length=2000)]
     tool_calls: Annotated[list[ToolCall], Field(max_length=4)] = Field(default_factory=list)

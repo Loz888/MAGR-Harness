@@ -379,6 +379,8 @@ class ContextStore:
                 ),
             ).fetchone()
             assert row is not None
+            from mgar_v3.memory.store import MemoryStore
+            MemoryStore(self.engine.settings).import_legacy_in_transaction(conn,row["memory_id"],actor)
             self.add_edge("memory", row["memory_id"], "ticket", ticket_id, "derived_from", actor)
             self.add_edge("ticket", ticket_id, "memory", row["memory_id"], "related_to", actor)
             for evidence in preview["evidence_ids"]:
@@ -411,4 +413,9 @@ class ContextStore:
         with self.engine.transaction() as conn:
             conn.execute(
                 "UPDATE knowledge.memories SET revoked_at=now() WHERE memory_id=%s", (memory_id,)
+            )
+            conn.execute(
+                "UPDATE knowledge.memory_records SET status='revoked',revoked_at=now(),"
+                "revoked_reason='legacy confirmation revoked' WHERE legacy_memory_id=%s "
+                "AND status IN ('active','stale')", (memory_id,),
             )

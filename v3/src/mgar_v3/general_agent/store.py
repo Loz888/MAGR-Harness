@@ -286,6 +286,19 @@ class GeneralTaskStore:
                 "version=version+1,updated_at=now() WHERE task_id=%s AND revision=%s",
                 (Jsonb(outcome.model_dump(mode="json")), task_id, revision),
             )
+            # Personal and member-scoped tasks retain their private namespace.
+            conn.execute(
+                "INSERT INTO knowledge.memory_source_events(source_key,source_type,project_id,"
+                "repository,actor,task_family_id,outcome,envelope) "
+                "SELECT 'general:'||t.task_id||':'||r.revision,'general',t.project_id,%s,%s,"
+                "t.task_id::text,'success',jsonb_build_object('task_id',t.task_id,"
+                "'revision',r.revision,'outcome',r.outcome) FROM app.general_tasks t "
+                "JOIN app.general_task_revisions r USING(task_id) WHERE t.task_id=%s "
+                "AND r.revision=%s AND t.owner_user_id IS NULL AND t.membership_id IS NULL "
+                "AND t.project_id=%s ON CONFLICT(source_key) DO NOTHING",
+                (self.engine.settings.repository.lower(), self.engine.settings.local_actor,
+                 task_id, revision, self.engine.settings.project_id),
+            )
             return self.get(task_id)
 
     def _check_outcome(self, current: TaskSnapshot, outcome: OutcomeContract) -> dict[str, int]:

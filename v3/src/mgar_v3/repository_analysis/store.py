@@ -1274,6 +1274,10 @@ class RepositoryAnalysisStore:
                     ),
                 )
 
+    def inspect_memory_request(self, run_id: UUID, body: dict[str, Any], **kwargs: Any) -> None:
+        from mgar_v3.memory.usage import sent_memories
+        sent_memories(self.engine.settings, run_id, body, **kwargs)
+
     def record_model_input(
         self, run_id: UUID, epoch: int, step_key: str, body: dict[str, Any]
     ) -> None:

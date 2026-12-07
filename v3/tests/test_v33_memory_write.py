@@ -193,7 +193,7 @@ def test_successful_investigation_is_auto_confirmed(
     assert validation.issues == []
     record = writer.write(candidate)
     assert record.status == "active"
-    assert record.verification_status == "verified"
+    assert record.verification_status == "supported"
     assert record.verification_status != "unverified"
     assert isinstance(record.detail, EpisodicDetail)
     assert record.detail.event_kind == "investigation_completed:success"
@@ -239,7 +239,7 @@ def test_success_and_failure_experiences_stay_distinct(
     )
     assert success.memory_id != failure.memory_id
     assert success.status == failure.status == "active"
-    assert success.verification_status == "verified"
+    assert success.verification_status == "supported"
     assert failure.verification_status == "supported"
     assert isinstance(success.detail, EpisodicDetail)
     assert isinstance(failure.detail, EpisodicDetail)
@@ -309,26 +309,23 @@ def test_a03_finding_becomes_a_scoped_candidate(
     assert failed.outcome == "failure"
 
 
-def test_semantic_knowledge_requires_explicit_confirmation(
+def test_semantic_knowledge_accepts_validated_sources(
     settings: Settings, artifacts: dict[str, str], writer: MemoryWriter
 ):
     candidate = _semantic_candidate(settings, artifacts)
     validation = writer.validate(candidate)
     assert validation.accepted is True
-    assert validation.requires_confirmation is True
-    assert validation.auto_confirmable is False
-    with pytest.raises(DomainError) as exc:
-        writer.write(candidate)
-    assert exc.value.code == "MEMORY_CONFIRMATION_REQUIRED"
-    assert _count(settings) == 0
-    record = writer.write(candidate, confirmation=_confirmation(candidate))
+    assert validation.requires_confirmation is False
+    assert validation.auto_confirmable
+    record = writer.write(candidate)
+    assert _count(settings) == 1
     assert record.status == "active"
     assert record.memory_kind == "semantic"
     assert isinstance(record.detail, SemanticDetail)
     assert record.detail.object_value == "event_id"
 
 
-def test_procedural_recipe_requires_explicit_confirmation(
+def test_procedural_recipe_cannot_activate_through_legacy_writer(
     settings: Settings, artifacts: dict[str, str], writer: MemoryWriter
 ):
     candidate = MemoryCandidate(
@@ -352,16 +349,17 @@ def test_procedural_recipe_requires_explicit_confirmation(
             success_count=1,
         ),
     )
-    assert writer.validate(candidate).requires_confirmation is True
-    with pytest.raises(DomainError) as exc:
-        writer.write(candidate)
-    assert exc.value.code == "MEMORY_CONFIRMATION_REQUIRED"
-    record = writer.write(candidate, confirmation=_confirmation(candidate))
-    assert isinstance(record.detail, ProceduralDetail)
-    assert record.detail.recipe_hash == artifacts["recipe"]
+    validation = writer.validate(candidate)
+    assert validation.requires_confirmation is False
+    assert {issue.code for issue in validation.issues} == {"PROMOTION_REQUIRED"}
+    for approval in (None, _confirmation(candidate)):
+        with pytest.raises(DomainError) as exc:
+            writer.write(candidate, confirmation=approval)
+        assert exc.value.code == "MEMORY_CANDIDATE_REJECTED"
+    assert _count(settings) == 0
 
 
-def test_high_risk_experience_requires_explicit_confirmation(
+def test_high_risk_tag_does_not_impose_confirmation(
     settings: Settings, artifacts: dict[str, str], writer: MemoryWriter
 ):
     ticket_id, run_id = _scope(settings)
@@ -383,11 +381,9 @@ def test_high_risk_experience_requires_explicit_confirmation(
         provenance="human",
         high_risk=True,
     )
-    assert writer.validate(candidate).requires_confirmation is True
-    with pytest.raises(DomainError) as exc:
-        writer.write(candidate)
-    assert exc.value.code == "MEMORY_CONFIRMATION_REQUIRED"
-    record = writer.write(candidate, confirmation=_confirmation(candidate))
+    assert writer.validate(candidate).requires_confirmation is False
+    record = writer.write(candidate)
+    assert _count(settings) == 1
     assert record.status == "active"
 
 

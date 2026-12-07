@@ -12,10 +12,8 @@ the agent's capabilities.
 
 from __future__ import annotations
 
-import hashlib
 import re
 from collections.abc import Sequence
-from datetime import UTC, datetime
 from typing import Any, Literal, cast
 from uuid import UUID
 
@@ -33,7 +31,6 @@ from mgar_v3.memory import (
     ProceduralDetail,
     SemanticDetail,
     WorkingDetail,
-    execution_candidate,
 )
 from mgar_v3.repository_analysis.domain import AnalysisSpec
 from mgar_v3.settings import Settings
@@ -89,6 +86,7 @@ class TaskMemory(Model):
     query: str
     commit: str
     retrieval_mode: str
+    retrieval_trace: dict[str, Any] = Field(default_factory=dict)
     follow_up: bool = False
     advisories: list[MemoryAdvisory] = Field(default_factory=list)
     plan_hints: list[str] = Field(default_factory=list)
@@ -97,15 +95,10 @@ class TaskMemory(Model):
 
 
 class MemoryWriteResult(Model):
-    status: Literal["confirmed", "requires_confirmation", "rejected", "skipped"]
+    status: Literal["queued", "confirmed", "requires_confirmation", "rejected", "skipped"]
     candidate_id: str | None = None
     memory_id: str | None = None
     issues: list[str] = Field(default_factory=list)
-
-
-def _subject_key(spec: AnalysisSpec) -> str:
-    slug = re.sub(r"[^A-Za-z0-9]+", "-", spec.task.lower()).strip("-")[:48] or "task"
-    return f"investigation:{slug}:{spec.commit[:12]}"
 
 
 class AnalysisMemory:
@@ -138,29 +131,22 @@ class AnalysisMemory:
     def recall_task(self, spec: AnalysisSpec, *, top_k: int = 6) -> TaskMemory:
         _, store, retriever, _ = self._view(spec)
         query = spec.task.strip()
-        results = []
         try:
-            results.append(
-                retriever.search_memory(query, commit=spec.commit, top_k=top_k * 2)
+            result = retriever.search_memory(
+                query, commit=spec.commit, current_only=True, top_k=min(32, top_k * 2)
             )
-        except DomainError:
-            pass
-        try:
-            results.append(retriever.get_repository_knowledge(spec.commit, top_k=16))
-        except DomainError:
-            pass
-        merged: dict[str, MemoryHit] = {}
-        modes: list[str] = []
-        for result in results:
-            modes.append(result.retrieval_mode)
-            for hit in result.hits:
-                key = str(hit.memory_id)
-                previous = merged.get(key)
-                if previous is None or hit.score >= previous.score:
-                    merged[key] = hit
+        except DomainError as exc:
+            return TaskMemory(
+                query=query,
+                commit=spec.commit,
+                retrieval_mode="unavailable",
+                retrieval_trace={"reason": exc.code},
+                follow_up=spec.parent_run_id is not None,
+            )
+        self._record_hits(spec, query, result.hits)
         advisories: list[MemoryAdvisory] = []
         excluded: list[ExcludedMemory] = []
-        for hit in merged.values():
+        for hit in result.hits:
             if hit.memory_kind == "working":
                 continue
             try:
@@ -206,7 +192,8 @@ class AnalysisMemory:
         return TaskMemory(
             query=query,
             commit=spec.commit,
-            retrieval_mode="+".join(dict.fromkeys(modes)) or "none",
+            retrieval_mode=result.retrieval_mode,
+            retrieval_trace=result.trace,
             follow_up=spec.parent_run_id is not None,
             advisories=advisories,
             plan_hints=hints,
@@ -218,40 +205,32 @@ class AnalysisMemory:
         self, spec: AnalysisSpec, *, error_code: str, tool: str, top_k: int = 3
     ) -> list[MemoryAdvisory]:
         _, store, retriever, _ = self._view(spec)
-        results = []
-        try:
-            results.append(
-                retriever.search_memory(
-                    f"{error_code} {tool} failure", commit=spec.commit, top_k=top_k * 3
-                )
-            )
-        except DomainError:
-            pass
-        try:
-            results.append(retriever.get_repository_knowledge(spec.commit, top_k=32))
-        except DomainError:
-            pass
+        query = f"{error_code} {tool} failure"
+        result = retriever.search_memory(
+            query, commit=spec.commit, current_only=True, top_k=min(32, top_k * 3)
+        )
+        self._record_hits(spec, query, result.hits)
         advisories: list[MemoryAdvisory] = []
-        seen: set[str] = set()
-        for result in results:
-            for hit in result.hits:
-                if hit.memory_kind == "working" or str(hit.memory_id) in seen:
-                    continue
-                try:
-                    record = store.get(hit.memory_id)
-                except DomainError:
-                    continue
-                if self._exclusion(hit, record) is not None:
-                    continue
-                text = self._content(record)
-                haystack = f"{record.subject_key} {text}".lower()
-                if error_code.lower() not in haystack and "fail" not in haystack:
-                    continue
-                seen.add(str(hit.memory_id))
+        for hit in result.hits:
+            try:
+                record = store.get(hit.memory_id)
+            except DomainError:
+                continue
+            if self._exclusion(hit, record) is not None:
+                continue
+            text = self._content(record)
+            haystack = f"{record.subject_key} {text}".lower()
+            if error_code.lower() in haystack or "fail" in haystack:
                 advisories.append(self._advisory(hit, record))
                 if len(advisories) >= top_k:
-                    return advisories
+                    break
         return advisories
+
+    def _record_hits(self, spec: AnalysisSpec, query: str, hits: list[MemoryHit]) -> None:
+        if self.engine is not None and hits:
+            from mgar_v3.memory.usage import retrieved
+
+            retrieved(self.settings, spec.run_id, [hit.memory_id for hit in hits], query)
 
     # -- working memory --------------------------------------------------
     @staticmethod
@@ -272,61 +251,18 @@ class AnalysisMemory:
         conclusion: str,
         artifact_hashes: Sequence[str] = (),
     ) -> MemoryWriteResult:
-        scoped, _, _, writer = self._view(spec)
-        if report_hash is None:
-            return MemoryWriteResult(status="skipped", issues=["REPORT_HASH_MISSING"])
-        compact = " ".join(conclusion.split())[:800]
-        summary = (
-            f"task={spec.task[:600]} | outcome={'success' if passed else 'failure'} "
-            f"| commit={spec.commit} | conclusion={compact}"
-        )[:2000]
-        summary_hash = self._artifact(summary)
-        evidence = list(dict.fromkeys(evidence_ids))[:32]
-        artifacts = list(dict.fromkeys([report_hash, *artifact_hashes]))[:8]
-        candidate = execution_candidate(
-            trigger="investigation_completed",
-            outcome="success" if passed else "failure",
-            project_id=scoped.project_id,
-            repository=spec.repository,
-            actor=scoped.local_actor,
-            subject_key=_subject_key(spec),
-            summary=summary,
-            summary_hash=summary_hash,
-            ticket_id=spec.ticket_id,
-            run_id=spec.run_id,
-            occurred_at=datetime.now(UTC),
-            evidence_ids=evidence,
-            artifact_hashes=artifacts,
-            confidence=0.9 if passed and evidence else 0.6,
-            verification_status="verified" if evidence else "supported",
-            provenance="mechanical" if evidence else "agent_reported",
-            commit=spec.commit,
-            scope="commit",
-        )
-        validation = writer.validate(candidate, actor=scoped.local_actor)
-        if not validation.accepted:
-            return MemoryWriteResult(
-                status="rejected",
-                candidate_id=validation.candidate_id,
-                issues=sorted({issue.code for issue in validation.issues}),
-            )
-        if validation.requires_confirmation:
-            return MemoryWriteResult(
-                status="requires_confirmation", candidate_id=validation.candidate_id
-            )
-        try:
-            record = writer.write(candidate, actor=scoped.local_actor)
-        except DomainError as exc:
-            return MemoryWriteResult(
-                status="rejected",
-                candidate_id=validation.candidate_id,
-                issues=[exc.code],
-            )
-        return MemoryWriteResult(
-            status="confirmed",
-            candidate_id=validation.candidate_id,
-            memory_id=str(record.memory_id),
-        )
+        if self.engine is None or report_hash is None:
+            return MemoryWriteResult(status="skipped", issues=["NO_VERDICT_RECEIPT"])
+        with self.engine.transaction() as conn:
+            job = conn.execute(
+                "SELECT job_id FROM knowledge.memory_jobs JOIN knowledge.memory_source_events "
+                "USING(source_event_id) WHERE run_id=%s AND report_hash=%s AND "
+                "source_type='verdict'",
+                (spec.run_id, report_hash),
+            ).fetchone()
+        if job is None:
+            return MemoryWriteResult(status="skipped", issues=["NO_VERDICT_RECEIPT"])
+        return MemoryWriteResult(status="queued", candidate_id=str(job["job_id"]))
 
     # -- filtering and rendering -----------------------------------------
     def _exclusion(self, hit: MemoryHit, record: MemoryRecord) -> str | None:
@@ -334,7 +270,7 @@ class AnalysisMemory:
             return "DISPUTED_EVIDENCE"
         if hit.verification_status == "unverified":
             return "UNVERIFIED"
-        text = self._content(record)
+        text = self._content(record) + "\n" + hit.snippet
         if _INJECTION.search(text) or _INJECTION.search(record.subject_key):
             return "PROMPT_INJECTION"
         if _AUTHORITY.search(text) or _AUTHORITY.search(record.subject_key):
@@ -359,7 +295,7 @@ class AnalysisMemory:
             evidence_ids=[str(item) for item in record.evidence_ids],
             artifact_hashes=[str(item) for item in record.artifact_hashes],
             source_uris=list(hit.source_uris),
-            text=self._content(record),
+            text=hit.snippet or self._content(record),
         )
 
     def _content(self, record: MemoryRecord) -> str:
@@ -390,19 +326,6 @@ class AnalysisMemory:
         except (DomainError, OSError):
             return None
         return cast(bytes, data).decode("utf-8", "replace").strip()
-
-    def _artifact(self, text: str) -> str:
-        data = text.encode()
-        if self.engine is None:
-            return hashlib.sha256(data).hexdigest()
-        content_hash = cast(str, self.engine.artifacts.put(data))
-        with self.engine.transaction() as conn:
-            conn.execute(
-                "INSERT INTO app.artifacts(content_hash,byte_count) VALUES (%s,%s) "
-                "ON CONFLICT DO NOTHING",
-                (content_hash, len(data)),
-            )
-        return content_hash
 
 
 __all__ = [

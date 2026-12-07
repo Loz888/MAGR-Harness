@@ -813,10 +813,14 @@ class RepoAnalysisAgent:
             if item.evidence_id is not None
         ]
         recall = self._recall(spec) or {}
-        advisories = list(recall.get("advisories") or [])
+        failures = {item["memory_id"]: item for item in state.get("known_failures", [])}
+        # The context budget includes every memory body, including prior error matches.
+        by_id = {**failures, **{item["memory_id"]: item for item in recall.get("advisories", [])}}
+        advisories = list(by_id.values())
         memories = [
             MemoryNote(
                 memory_id=str(item["memory_id"]),
+                text=str(item.get("text",""))[:600],
                 subject_key=str(item["subject_key"]),
                 version_status=str(item["version_status"]),
                 requires_reverification=bool(item["requires_reverification"]),
@@ -876,6 +880,7 @@ class RepoAnalysisAgent:
         history = [item.model_dump(mode="json") for item in bundle.recent_observations]
         payload = bundle.to_payload()
         payload.pop("recent_observations")
+        selected = {item.memory_id for item in bundle.relevant_memories}
         metrics = bundle.metrics
         payload.update(
             {
@@ -896,9 +901,14 @@ class RepoAnalysisAgent:
                     "a genuinely new source or range for a specific missing fact."
                     if state.get("no_progress_rounds") else ""
                 ),
-                "prior_experience": list(recall.get("plan_hints") or []),
-                "confirmed_facts": list(recall.get("confirmed_facts") or []),
-                "known_failures": list(state.get("known_failures") or []),
+                "prior_experience": [f"{item.subject_key}: {item.text[:240]}"
+                                     for item in bundle.relevant_memories
+                                     if not item.requires_reverification and item.text][:3],
+                "confirmed_facts": [f"{item.subject_key}: {item.text[:240]}"
+                                    for item in bundle.relevant_memories
+                                    if spec.parent_run_id and item.version_status == "current"
+                                    and item.evidence_ids and item.text][:3],
+                "known_failures": [item for mid, item in failures.items() if mid in selected],
                 "expert_advice": expert_advice
                 or {
                     "mode": "single_agent",

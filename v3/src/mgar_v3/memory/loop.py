@@ -44,7 +44,9 @@ if TYPE_CHECKING:
 TRACE_SCHEMA = "v35-memory-trace-v1"
 _TOKEN = re.compile(r"[^A-Za-z0-9]+")
 
-WriteStatus = Literal["written", "duplicate", "rejected", "requires_confirmation", "failed"]
+WriteStatus = Literal[
+    "queued", "written", "duplicate", "rejected", "requires_confirmation", "failed"
+]
 AuditStatus = Literal["written", "duplicate", "rejected", "failed"]
 
 
@@ -273,18 +275,26 @@ class PersistentMemoryLoop:
                 candidate_id=validation.candidate_id,
                 issues=issues,
             )
-        if validation.requires_confirmation:
-            self._audit(
-                candidate,
-                status="rejected",
-                code="MEMORY_CONFIRMATION_REQUIRED",
-                message="candidate needs explicit human confirmation",
-            )
-            return MemoryWriteOutcome(
-                status="requires_confirmation",
-                candidate_id=validation.candidate_id,
-                issues=["MEMORY_CONFIRMATION_REQUIRED"],
-            )
+        if self._writer is None:
+            # The authoritative transition/verdict enqueues its job in the business
+            # transaction. A loop callback can report its receipt but cannot invent one.
+            from mgar_v3.memory.jobs import connect
+            from mgar_v3.memory.model import EpisodicDetail
+            if not isinstance(candidate.detail, EpisodicDetail):
+                return MemoryWriteOutcome(status="rejected",candidate_id=candidate.candidate_id,
+                                          issues=["SOURCE_JOB_REQUIRED"])
+            with connect(scoped) as conn:
+                job = conn.execute(
+                    "SELECT j.job_id FROM knowledge.memory_source_events s JOIN "
+                    "knowledge.memory_jobs j USING(source_event_id) WHERE s.run_id=%s "
+                    "AND (s.project_id,s.repository,s.actor)=(%s,%s,%s) "
+                    "AND j.job_type='extract' ORDER BY j.created_at DESC LIMIT 1",
+                    (candidate.detail.run_id,candidate.project_id,candidate.repository,candidate.actor),
+                ).fetchone()
+            if job is None:
+                return MemoryWriteOutcome(status="rejected",candidate_id=candidate.candidate_id,
+                                          issues=["SOURCE_RECEIPT_MISSING"])
+            return MemoryWriteOutcome(status="queued",candidate_id=str(job["job_id"]))
         try:
             record = writer.write(candidate, actor=scoped.local_actor)
         except DomainError as exc:

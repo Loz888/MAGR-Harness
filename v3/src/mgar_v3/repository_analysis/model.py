@@ -321,6 +321,9 @@ class DeepSeekAnalysisModel:
                     emit("answer_delta", step_key=step, field=field, text=text, offset=offset)
 
                 relay = PreviewRelay(send_preview)
+                inspect_memory = getattr(ledger, "inspect_memory_request", None)
+                if callable(inspect_memory):
+                    inspect_memory(run_id, body)
                 requested = True
                 with client.stream(
                     "POST", "https://api.deepseek.com/v1/chat/completions", json=body,
@@ -328,6 +331,8 @@ class DeepSeekAnalysisModel:
                 ) as response:
                     response_opened = True
                     status = response.status_code
+                    if callable(inspect_memory):
+                        inspect_memory(run_id, body, call=call_id)
                     if not response.is_success:
                         if status in {400, 401, 403, 404, 422, 429}:
                             cost = 0  # Definitive rejection before model generation.
@@ -439,6 +444,8 @@ class DeepSeekAnalysisModel:
                             "MODEL_OUTPUT_TRUNCATED", "Provider reached the output token limit"
                         )
                     raise DomainError("MODEL_INVALID_RESPONSE", "Output failed schema validation")
+                if callable(inspect_memory):
+                    inspect_memory(run_id, body, call=call_id, decision=result)
                 accepted_result = result
                 return result
             except (httpx.ConnectError, httpx.ConnectTimeout):

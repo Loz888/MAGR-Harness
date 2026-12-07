@@ -292,44 +292,50 @@ class MemoryStore:
 
         actor = self._actor(actor)
         with self._connection() as conn:
-            existing = conn.execute(
-                "SELECT * FROM knowledge.memory_records WHERE legacy_memory_id=%s AND "
-                "project_id=%s AND repository=%s AND actor=%s",
-                (memory_id, self.settings.project_id, self._repository, actor),
-            ).fetchone()
-            if existing is not None:
-                return self._record(conn, existing)
-            legacy = conn.execute(
-                "SELECT * FROM knowledge.memories WHERE memory_id=%s AND project_id=%s "
-                "AND repository=%s AND actor=%s AND revoked_at IS NULL",
-                (memory_id, self.settings.project_id, self._repository, actor),
-            ).fetchone()
-            if legacy is None:
-                raise DomainError("MEMORY_LEGACY_NOT_FOUND", "Legacy memory was not found", 404)
-            evidence_ids = _uuid_list(legacy["evidence_ids"])
-            draft = MemoryDraft(
-                project_id=str(legacy["project_id"]),
-                repository=str(legacy["repository"]),
-                actor=str(legacy["actor"]),
-                memory_kind="episodic",
-                scope="repository",
-                subject_key=f"legacy:{memory_id}",
-                summary_hash=str(legacy["summary_hash"]),
-                evidence_ids=evidence_ids,
-                artifact_hashes=[str(legacy["report_hash"])],
-                confidence=1.0,
-                verification_status="verified" if evidence_ids else "supported",
-                detail=EpisodicDetail(
-                    ticket_id=UUID(str(legacy["ticket_id"])),
-                    run_id=UUID(str(legacy["run_id"])),
-                    event_kind="legacy_confirmation",
-                    occurred_at=legacy["confirmed_at"],
-                ),
-            )
-            self._check_references(conn, draft)
-            new_id = uuid4()
-            self._insert(conn, new_id, draft, legacy_memory_id=memory_id)
-            return self._record(conn, self._fetch(conn, new_id))
+            return self.import_legacy_in_transaction(conn,memory_id,actor)
+
+    def import_legacy_in_transaction(
+        self, conn: Connection, memory_id: UUID, actor: str
+    ) -> MemoryRecord:
+        actor = self._actor(actor)
+        legacy = conn.execute(
+            "SELECT * FROM knowledge.memories WHERE memory_id=%s AND project_id=%s "
+            "AND repository=%s AND actor=%s AND revoked_at IS NULL FOR UPDATE",
+            (memory_id, self.settings.project_id, self._repository, actor),
+        ).fetchone()
+        if legacy is None:
+            raise DomainError("MEMORY_LEGACY_NOT_FOUND", "Legacy memory was not found", 404)
+        existing = conn.execute(
+            "SELECT * FROM knowledge.memory_records WHERE legacy_memory_id=%s AND "
+            "project_id=%s AND repository=%s AND actor=%s",
+            (memory_id, self.settings.project_id, self._repository, actor),
+        ).fetchone()
+        if existing is not None:
+            return self._record(conn, existing)
+        evidence_ids = _uuid_list(legacy["evidence_ids"])
+        draft = MemoryDraft(
+            project_id=str(legacy["project_id"]),
+            repository=str(legacy["repository"]),
+            actor=str(legacy["actor"]),
+            memory_kind="episodic",
+            scope="repository",
+            subject_key=f"legacy:{memory_id}",
+            summary_hash=str(legacy["summary_hash"]),
+            evidence_ids=evidence_ids,
+            artifact_hashes=[str(legacy["report_hash"])],
+            confidence=1.0,
+            verification_status="supported",
+            detail=EpisodicDetail(
+                ticket_id=UUID(str(legacy["ticket_id"])),
+                run_id=UUID(str(legacy["run_id"])),
+                event_kind="legacy_confirmation",
+                occurred_at=legacy["confirmed_at"],
+            ),
+        )
+        self._check_references(conn, draft)
+        new_id = uuid4()
+        self._insert(conn, new_id, draft, legacy_memory_id=memory_id)
+        return self._record(conn, self._fetch(conn, new_id))
 
     @property
     def _repository(self) -> str:
@@ -410,6 +416,19 @@ class MemoryStore:
         if isinstance(detail, WorkingDetail):
             self._require_run(conn, detail.run_id, draft)
         elif isinstance(detail, EpisodicDetail):
+            if detail.general_task_id:
+                if not conn.execute(
+                    "SELECT 1 FROM app.general_tasks t JOIN app.general_task_revisions r "
+                    "USING(task_id) "
+                    "WHERE task_id=%s AND revision=%s AND t.project_id=%s AND state='completed' "
+                    "AND membership_id IS NULL AND owner_user_id IS NULL",
+                    (detail.general_task_id, detail.general_revision, draft.project_id),
+                ).fetchone():
+                    raise DomainError(
+                        "MEMORY_SCOPE_DENIED", "General task evidence unavailable", 403
+                    )
+                return
+            assert detail.ticket_id and detail.run_id
             self._require_ticket(conn, detail.ticket_id, draft)
             self._require_run(conn, detail.run_id, draft)
             run = conn.execute(
@@ -528,13 +547,16 @@ class MemoryStore:
         elif isinstance(detail, EpisodicDetail):
             conn.execute(
                 "INSERT INTO knowledge.memory_episodic(memory_id,ticket_id,run_id,"
-                "event_kind,occurred_at) VALUES (%s,%s,%s,%s,%s)",
+                "event_kind,occurred_at,general_task_id,general_revision) VALUES "
+                "(%s,%s,%s,%s,%s,%s,%s)",
                 (
                     memory_id,
                     detail.ticket_id,
                     detail.run_id,
                     detail.event_kind,
                     detail.occurred_at,
+                    detail.general_task_id,
+                    detail.general_revision,
                 ),
             )
         elif isinstance(detail, SemanticDetail):
@@ -601,15 +623,16 @@ class MemoryStore:
             )
         if kind == "episodic":
             row = conn.execute(
-                "SELECT ticket_id,run_id,event_kind,occurred_at FROM "
+                "SELECT "
+                "ticket_id,run_id,event_kind,occurred_at,general_task_id,general_revision FROM "
                 "knowledge.memory_episodic WHERE memory_id=%s",
                 (memory_id,),
             ).fetchone()
             if row is None:
                 raise _corrupt(memory_id)
             return EpisodicDetail(
-                ticket_id=UUID(str(row["ticket_id"])),
-                run_id=UUID(str(row["run_id"])),
+                ticket_id=row["ticket_id"], run_id=row["run_id"],
+                general_task_id=row["general_task_id"], general_revision=row["general_revision"],
                 event_kind=str(row["event_kind"]),
                 occurred_at=row["occurred_at"],
             )
