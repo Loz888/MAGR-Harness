@@ -1,23 +1,29 @@
-# 实施进度
+# 实施与验收进度
 
-本分支从 6a6b196 建立。下表记录隔离验证，真实生成模型和真实数据实例分别独立验收。原始目录均相对 v3/evidence/.local。
+任务的公开基线是 6a6b196，开发在独立 worktree 完成。代码候选是 ef6cf3e。真实生成模型费用和实际数据实例各自有独立门禁。原始目录均相对 v3/evidence/.local。最终验收目录是 mi2-acceptance-20261207T155444Z-4f4c7e7d。
 
-|卡|状态|代码与证据|
+|卡|当前状态|实施与证据|
 |---|---|---|
-|MI2-00|PASS|BASELINE.md，工作树、原始清单、原库备份与恢复比对。|
-|MI2-01|已实现，集成复核中|0064–0074 定义来源、独立作业、费用、采用、索引、准入与 KB 契约。|
-|MI2-02|PASS|官方固定 revision，CPU/fp32 常驻 worker，真实 tokenizer，3 类输入，wheel smoke。mi2-bge-20261207T150730Z。|
-|MI2-03|PASS|0066，去除 AnalysisMemory 的双写旁路。working.xml 与 working-retirement.json。|
-|MI2-04|工程通过，G3 BLOCKED|自动校验、证据原文、预算、隔离与撤销。mi2-20261207T150752Z/admission-06.xml。|
-|MI2-05、06|定向通过|完整正文及加入/修订/撤销，全量 build，连续水位、原子切换及读者排空。mi2-index。0070 到期事件、撤销、重新准入已测；完整包身份再校验见 source-bound-verify.xml。|
-|MI2-07|定向通过|同一 PG 快照内 BM25、BGE、RRF。256 条完整索引、120 条四臂评测见 RETRIEVAL_ACCEPTANCE.md。|
-|MI2-08、09|定向通过|0064/0068、usage.py，实际请求至结果五阶段，三组正向家族，额外负例，受限指令隔离验证。归纳使用 fixture；真实调用单列。|
-|MI2-10|集成中|服务正常启动及重启，HTTP 终态自动写入并增量检索，Coding 实际输入验证；app-lease-01.xml、analysis-03.log、t55-03.xml。正常 HTTP 提交三家族、重启后自动验证晋升成功。|
-|MI2-11|运行中|10K 真实编码性能和最终合并回归。真实 LLM 缺本任务费用授权。|
-|MI2-12|隔离通过，G5 BLOCKED|mi2-migration-20261207T152458Z-e13749。基线库恢复后，转入新代、等待旧读者、清理受保护的 300/384 维。无指定实际库。|
-|MI2-13|进行中|汇集分门结果、可重放命令、最终候选提交。|
+|MI2-00|PASS|BASELINE.md、DECISIONS.md；原库 inventory、备份及恢复。|
+|MI2-01|PASS|0064–0074 来源、作业、预算、资格、撤销与索引约束。独立 lease 续约与接管见 app-lease-01.xml。|
+|MI2-02|PASS|固定官方 revision、tokenizer、图和运行环境。真实 1024 维 BGE、跨进程复用、完整 wheel 安装见 runtime-wheel-final-02/report.json。|
+|MI2-03|PASS|0066 与 AnalysisMemory。历史 Working 逻辑退役，Run、收据、哈希与 checkpoint 保留；working.xml、working-retirement.json。|
+|MI2-04|工程 PASS；G3 BLOCKED|权威来源与独立费用，确定性接纳，冲突/反证/部分报告有独立处理。admission-08.xml、冻结 writer 包。|
+|MI2-05|PASS|完整 CAS 正文与结构字段。验证器重新核对授权源和独立哈希，拒绝调换的数据包，见 mi2-index/source-bound-verify.xml。|
+|MI2-06|PASS|连续水位、增量、重建、撤销、原子切换与读者排空；mi2-index 与 mi2-index-kill/20261207T155239Z-61decbf。|
+|MI2-07|检索子门通过|PG BM25、BGE Dense、RRF。同作用域 120 题四臂、过滤 ANN 和旧记录正文尾部，见 RETRIEVAL_ACCEPTANCE.md。|
+|MI2-08|工程 PASS|Repository Analysis 与 Coding 请求、动作、步骤级结果分列入账。100 次命中和请求实际注入后成功复用为 0。见 t33-t43-probe/attempt-W4bFPlI3/t33.json。|
+|MI2-09|工程 PASS；真实归纳 BLOCKED|3/2、三个正向方法族、独立隔离验证、来源撤销与反证。双消费者争抢只派发一次，见 t33-t43-probe/attempt-W4bFPlI3/t43.json。|
+|MI2-10|工程 PASS|服务正常启动、HTTP 三家族、重启接续、自动验证晋升和索引。见 t55-03.xml。Workbench、General、Coding、个人 API 及 KB 分别实测。|
+|MI2-11|G1/G2 PASS；G3/G4 BLOCKED|201 项回归通过且零跳过；10K 实际水位与 120 题检索通过；真实生成质量缺本任务的有效费用授权。|
+|MI2-12|隔离通过；实库 BLOCKED|mi2-migration-20261207T160605Z-f61f23。PG dump/restore、旧 300/384 保护资产、读者排空、重放与 CAS 核对。无指定业务库。|
+|MI2-13|PASS（本地交付）|OPERATIONS.md、MIGRATION.md、模型与检索报告、逐门 ACCEPTANCE.md。|
 
-阶段提交 558e796、583b2ed、b44cc33、362c637、6c8e3f1、48b1e13、db8784d、1b7ea28。早期失败日志保留在各次 attempt 目录。
+## 经诊断后的复测
 
-
-T10 操作系统实测位于 mi2-index-kill。SIGKILL 中断已写入但未提交的第二条输入后，PG 保留第一条；重启同一代完成全部输入。最终验收在 evidence/.local/mi2-acceptance-*/ 独立编号。早期 154811Z 总验收在正文包调换负例出现后主动中断，原 JUnit、退出码和原因保留。
+- BGE socket 在并发 10 时出现 EAGAIN，排队改为有界等待，完整重跑四臂。保留第一次 80/120 的不完整输出，重测明确标记。
+- 初期回归含旧人工确认/Working 预期、缺 R03/R5 沙箱锁、权限重查和索引可见性问题。真实服务的原失败与修复后证据均在 mi2-20261207T150752Z/。
+- Coding 的空会话 ID 影响来源重查；文件正文在专有工具回执的正文范围内。修复后整 Run 成功、采用的步骤失败在账本中得到不同结果。
+- PostgreSQL 读快照竞争的 40001 改为仅重试快照读取；查询向量复用。不合格的历史 active Procedural 逻辑退役，直接插入活跃方法受延迟约束。
+- 真实 tokenizer 揭示 Unicode 规范化膨胀与空白边界，最终分块配置独立签名。10K 逐文复核前后配置的实际块哈希、位置与 token 数全部一致。
+- 故障测试调换了两条完整派生数据包。首次重现见 mi2-index/packet-swap-reproduction.xml。激活前现按权威源逐条重算投影，失败会撤销已有验收签章。首轮综合作业 154811Z 在此负例出现后中止，留原 JUnit 并从新候选重跑。
