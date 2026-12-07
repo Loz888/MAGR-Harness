@@ -518,3 +518,42 @@ def test_locked_bge_normalization_and_whitespace_preserve_all_chunks(settings):
     before = index._prepare([ordinary], [], config_hash=INITIAL_BGE_CONFIG_HASH)
     after = index._prepare([ordinary], [], config_hash=CONFIG_HASH)
     assert before == after
+
+
+def test_self_consistent_packets_swapped_between_sources_fail_verification(settings):
+    from psycopg import sql
+
+    index = IndexService(settings, Encoder())
+    alice, bob = seed(index, ["red source bytes", "blue source bytes"])
+    generation = index.create()
+    while index.step(generation):
+        pass
+    index.verify(generation)
+    # Simulate a builder associating complete content, hashes, lexical and dense
+    # packets with the opposite identities. All local packet checks still agree.
+    tables = ["memory_search_documents", "memory_search_chunks", "memory_term_postings"]
+    with index.connect() as conn:
+        for table in tables:
+            copy = sql.Identifier("saved_" + table)
+            original = sql.Identifier("knowledge", table)
+            conn.execute(
+                sql.SQL("CREATE TEMP TABLE {} ON COMMIT DROP AS SELECT * FROM {} "
+                        "WHERE generation_id=%s").format(copy, original), (generation,),
+            )
+            conn.execute(
+                sql.SQL("UPDATE {} SET memory_id=CASE WHEN memory_id=%s "
+                        "THEN %s::uuid ELSE %s::uuid END").format(copy), (alice, bob, alice),
+            )
+        conn.execute(
+            "DELETE FROM knowledge.memory_search_documents WHERE generation_id=%s", (generation,)
+        )
+        for table in tables:
+            conn.execute(sql.SQL("INSERT INTO {} SELECT * FROM {}").format(
+                sql.Identifier("knowledge", table), sql.Identifier("saved_" + table)
+            ))
+    with pytest.raises(DomainError) as rejected:
+        index.verify(generation)
+    assert rejected.value.code == "MEMORY_SOURCE_PROJECTION_MISMATCH"
+    with pytest.raises(DomainError) as not_published:
+        index.activate(generation, None)
+    assert not_published.value.code == "MEMORY_ACTIVATION_CONFLICT"

@@ -242,12 +242,15 @@ class IndexService:
         fields.extend(e["source_uri"] for e in evidence)
         return fields, [row[k] for k in ("summary_hash", "recipe_hash") if row.get(k)]
 
-    def _prepare(self, fields: list[str], hashes: list[str], *, config_hash: str) -> Row:
-        for h in hashes:
-            fields.append(self.cas.read(h).decode("utf-8"))
-        projection = "\n".join(fields)
+    def _projection(self, fields: list[str], hashes: list[str]) -> tuple[str, str]:
+        bodies = [self.cas.read(h).decode("utf-8") for h in hashes]
+        projection = "\n".join([*fields, *bodies])
         if not projection.strip() or contains_memory_secret(projection):
             raise _error("MEMORY_PROJECTION_REJECTED")
+        return digest(hashes or fields), projection
+
+    def _prepare(self, fields: list[str], hashes: list[str], *, config_hash: str) -> Row:
+        raw_hash, projection = self._projection(fields, hashes)
         recover_slices = config_hash == CONFIG_HASH
         slices = _chunks(projection, recover_slices)
         chunks = []
@@ -261,7 +264,7 @@ class IndexService:
                     (offset, body, _hash(body), sum(freq.values()), count, _vector(vec), freq)
                 )
         return {
-            "raw_hash": digest(hashes or fields),
+            "raw_hash": raw_hash,
             "projection_hash": _hash(projection),
             "chunks": chunks,
         }
@@ -416,8 +419,15 @@ class IndexService:
         )
 
     def verify(self, generation: UUID) -> Row:
-        # Verify recoverable parents independently from the copies stored in the
-        # search tables. Disk reads and checksums do not hold namespace locks.
+        # A failed recheck must invalidate earlier permission to switch a building
+        # generation. Do this before reading any CAS bytes, in a short transaction.
+        with self.connect() as c:
+            self._generation(c, generation)
+            c.execute(
+                "UPDATE knowledge.memory_index_generations SET verified_revision=NULL,"
+                "manifest_hash=NULL WHERE generation_id=%s AND state='building' "
+                "AND verified_revision IS NOT NULL", (generation,),
+            )
         with self.connect() as c:
             c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             snapshot = self._generation(c, generation)
@@ -427,15 +437,16 @@ class IndexService:
             ).fetchone():
                 raise _error("MEMORY_INDEX_NOT_READY")
             parents = c.execute(
-                "SELECT DISTINCT unnest(ARRAY[m.summary_hash,p.recipe_hash]) AS hash "
-                "FROM knowledge.memory_search_documents d JOIN knowledge.memory_records m "
-                "USING(memory_id) LEFT JOIN knowledge.memory_procedural p USING(memory_id) "
-                "WHERE d.generation_id=%s AND %s='engineering'",
-                (generation, snapshot["namespace"][0]),
+                "SELECT * FROM knowledge.memory_index_sources WHERE namespace=%s",
+                (Jsonb(snapshot["namespace"]),),
             ).fetchall()
-        for parent in parents:
-            if parent["hash"]:
-                self.cas.read(parent["hash"])
+            source_parts = {p["memory_id"]: self._fields(c, p) for p in parents}
+        # Reconstruct each expected text from authoritative fields and verified CAS,
+        # independently of the indexed packet, outside the transaction and row locks.
+        expected_hashes = {}
+        for key, parts in source_parts.items():
+            raw_hash, projection = self._projection(*parts)
+            expected_hashes[key] = (raw_hash, _hash(projection))
         with self.connect() as c:
             gen = self._generation(c, generation, lock=True)
             if gen["indexed_revision"] != snapshot["indexed_revision"]:
@@ -479,6 +490,11 @@ class IndexService:
                 "ORDER BY d.memory_id",
                 (generation, generation),
             ).fetchall()
+            if any(
+                expected_hashes.get(r["memory_id"]) != (r["raw_hash"], r["projection_hash"])
+                for r in docs
+            ):
+                raise _error("MEMORY_SOURCE_PROJECTION_MISMATCH")
             if any(
                 r["actual"] != r["chunk_hashes"]
                 or r["reconstructed"] != r["projection_hash"]
