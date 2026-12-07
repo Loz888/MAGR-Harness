@@ -157,6 +157,8 @@ def quality(out, results):
         "ann": len(judged) == len(answers) and statistics.mean(x["ann20"] for x in judged) >= 0.95,
     }
     dump(results / "retrieval-summary.json", summary)
+    if not all(summary["gates"].values()):
+        raise SystemExit("Frozen retrieval gate failed. See retrieval-summary.json")
 
 
 class ProfileIndex(IndexService):
@@ -198,14 +200,18 @@ def performance(out, results):
     gen = UUID(json.loads((out / "generation.json").read_text())["generation"])
     queries = json.loads((out / "queries.json").read_text())
     service, store = ProfileIndex(s), MemoryStore(s)
+    active = service.status().get("generation_id") == gen
+    requested = None if active else gen
 
     def run(q):
         row = {}
         service.trace.row = row
         begin = time.perf_counter()
         res = service.search_engineering(
-            q["query"], top_k=8, evaluation_generation=gen, **q["scope"]
+            q["query"], top_k=8, evaluation_generation=requested, **q["scope"]
         )
+        if res["generation_id"] != str(gen):
+            raise ValueError("Active generation changed during measurement")
         if res["mode"] != "hybrid":
             raise ValueError(res["degraded_reason"])
         start = time.perf_counter()
@@ -220,6 +226,8 @@ def performance(out, results):
         "sample_unit": "request",
         "context_limit": 8,
         "temperature": "warm worker",
+        "generation": str(gen),
+        "pointer": "active" if active else "evaluation_only",
         "platform": os.uname().machine,
         "cpu_count": os.cpu_count(),
         "concurrency": {},

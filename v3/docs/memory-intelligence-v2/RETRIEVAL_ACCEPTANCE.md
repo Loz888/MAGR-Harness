@@ -57,3 +57,17 @@ py=.local/evaluation-venv/bin/python
 索引构建中断后，对同一目录、条数运行 build.py 并附加 `--resume`。每次评分使用新结果目录。完整评测使用真实 PostgreSQL、pgvector 和 BGE。256 条的构建耗时 73.70 秒，平均 3.47 条/秒和 298 tokens/秒。30 次单并发端到端请求的 P50/P95/P99 为 270/499/1008 ms，30 次并发十请求分别为 710/1028/1211 ms，包含查询编码、PG 候选、RRF、父记录和 CAS 读取。测量期间同机还有索引工作。小样本的 P99 为本批最大值。
 
 本次检索原始结果位于 `v3/evidence/.local/mi2-g4-20261207T151639Z/`。模型锁、原始加载记录、知识快照迁移、wheel 和回归证据位于 `v3/evidence/.local/mi2-bge-20261207T150730Z/`。自动写入评测另冻结 30 个合成来源包、55 项期望断言。授权检查返回 MEMORY_MODEL_AUTHORIZATION_REQUIRED，真实生成调用为 0。断言支撑率、缺失事实、误归因和模型分类准确率保持未测。
+
+### 已授权写入评测的执行入口
+
+在专用于该任务且承载原授权累计费用账本的数据库中执行下列命令。通过部署既有安全配置提供 memory 模型 profile、审批文件和凭据，数据库名称须匹配当前连接。保持同一数据库、CAS 和模型 profile 以便恢复与对账。不要将授权复制到新空账本。脚本只接收已冻结且逐项匹配仓库标签的 30 个合成来源。每个输入通过真正的 verdict 触发器和指定 job ID 进入生产整理器。完整 Run、部分报告与待验证候选均保留各自状态。
+
+```bash
+PYTHONPATH=src .local/evaluation-venv/bin/python eval/memory-v2/writer_live.py \
+  --execute --expected-database "$MI2_WRITER_DATABASE_NAME" --max-jobs 30 \
+  --freeze "$g4_dir/writer-freeze" --out "$g4_dir/writer-live-1"
+```
+
+省略 `--execute` 时仅生成执行未请求报告。授权不足时在建库连接、暂存来源及发出模型请求之前生成 BLOCKED。操作员的 job 上限与原授权的总费用、次数均有效。服务拒绝、未知费用或未到可接管时间会中止剩余作业。新结果目录可重读同一批 job 的已知回执。运行器不自动重发未结算请求。输出包括逐包候选、引用、未支持断言、遗漏事实，以及独立的 provider 请求 ID、来源摘要、usage、费用和各项分母。类型判断使用冻结的允许列表，事实判断要求模型抽取完整的已标注原句。开放式转述的质量需要另行评价。
+
+本机实际命令返回 `MEMORY_MODEL_AUTHORIZATION_REQUIRED` 和退出码 2。在 `writer-live-1/` 内留下 30 行 NOT_RUN、0 个调用和未测指标。隔离 PG 测试另行覆盖重复来源的稳定 job 身份、不同 actor 的拒绝、注入在计费前被拦截、部分报告不确定语义、引用和误归因计分。完整 verdict 仍按布尔证书记录，既有部分报告的改正会先撤销误分类旧来源。主动撤销的历史不再进入队列。

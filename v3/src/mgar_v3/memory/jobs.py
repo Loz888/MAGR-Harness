@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import threading
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -34,6 +36,7 @@ def job_status(settings: Settings) -> list[Row]:
     with connect(settings) as conn:
         return conn.execute(
             "SELECT j.job_type,j.status,j.reason,count(*) AS count,min(j.created_at) AS oldest "
+            ",EXTRACT(EPOCH FROM now()-min(j.created_at))::bigint AS oldest_age_seconds "
             "FROM knowledge.memory_jobs j JOIN knowledge.memory_source_events s "
             "USING(source_event_id) "
             "WHERE (project_id,repository,actor)=(%s,%s,%s) GROUP BY 1,2,3",
@@ -96,13 +99,14 @@ def source(conn: Connection, job: Row, settings: Settings) -> Row:
             "SELECT 1 FROM app.verdicts v JOIN app.runs r USING(run_id) JOIN app.tickets k "
             "USING(ticket_id) JOIN app.threads t USING(thread_id) JOIN app.mandates m "
             "USING(mandate_id) "
-            "WHERE v.verdict_id=%s AND v.run_id=%s AND v.report_hash=%s AND v.passed=%s "
+            "WHERE v.verdict_id=%s AND v.run_id=%s AND v.report_hash=%s "
+            "AND knowledge.memory_verdict_outcome(v.passed,v.details)=%s "
             "AND (t.project_id,t.repository,m.actor)=(%s,%s,%s)",
             (
                 row["envelope"]["verdict_id"],
                 row["run_id"],
                 row["report_hash"],
-                row["outcome"] == "success",
+                row["outcome"],
                 *scope(settings),
             ),
         ).fetchone()
@@ -416,6 +420,44 @@ def process_one(
     job = claim(settings, job_type, job_id=job_id)
     if job is None:
         return False
+    stop = threading.Event()
+    heartbeat = threading.Thread(
+        target=_renew_lease, args=(settings, job, stop), name="memory-job-lease", daemon=True
+    )
+    heartbeat.start()
+    try:
+        return _process_claimed(settings, job, send)
+    finally:
+        stop.set()
+        heartbeat.join(timeout=10)
+
+
+def _renew_lease(
+    settings: Settings, job: Row, stop: threading.Event, interval: float = 30.0
+) -> None:
+    while not stop.wait(interval):
+        try:
+            with psycopg.connect(
+                settings.database_url.get_secret_value(),
+                connect_timeout=3,
+                options="-c statement_timeout=3000",
+            ) as conn:
+                renewed = conn.execute(
+                    "UPDATE knowledge.memory_jobs SET lease_deadline=clock_timestamp()+"
+                    "interval '120 seconds' WHERE job_id=%s AND status='claimed' AND "
+                    "lease_owner=%s AND lease_epoch=%s AND input_hash=%s "
+                    "AND lease_deadline>clock_timestamp() RETURNING 1",
+                    (job["job_id"], job["lease_owner"], job["lease_epoch"], job["input_hash"]),
+                ).fetchone()
+            if renewed is None:
+                return
+        except psycopg.Error as exc:
+            logging.getLogger(__name__).warning(
+                "Memory lease renewal failed: %s", type(exc).__name__
+            )
+
+
+def _process_claimed(settings: Settings, job: Row, send: extraction.Send) -> bool:
     try:
         with connect(settings) as conn:
             namespace = conn.execute(

@@ -2,10 +2,12 @@
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import resource
 import subprocess
+import tarfile
 import time
 from pathlib import Path
 from uuid import uuid4
@@ -43,11 +45,11 @@ def environment(out):
 def setup(out, count):
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
     source = out / "audit"
-    subprocess.run(
-        ["git", "clone", "--quiet", "--no-checkout", "--local", str(ROOT.parent), str(source)],
-        check=True,
+    archive = subprocess.check_output(
+        ["git", "-C", str(ROOT.parent), "archive", BASE, "v3/src", "v3/config"]
     )
-    subprocess.run(["git", "-C", str(source), "checkout", "--quiet", "--detach", BASE], check=True)
+    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:") as contents:
+        contents.extractall(source, filter="data")
     docs, queries = freeze(source / "v3", count)
     # Relevance, corpus chronology and split are on disk before the first embed or search.
     dump(out / "corpus.json", docs)
