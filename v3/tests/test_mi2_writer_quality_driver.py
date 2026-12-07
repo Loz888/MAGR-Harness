@@ -154,3 +154,91 @@ def test_reclassification_preserves_old_events_and_prior_revocations(settings, e
             (hosts[0]["run_id"], "inconclusive", None),
             (hosts[1]["run_id"], "failure", "prior"),
         }
+
+
+def test_driver_settlement_and_redelivery_without_provider_network(
+    settings, evaluator, monkeypatch
+):
+    import json
+
+    from writer_set import packets
+
+    from mgar_v3.memory import extraction
+
+    profile = extraction.ModelProfile(
+        purpose="magr-memory-intelligence-v2",
+        project_id=settings.project_id,
+        repository=settings.repository,
+        actor=settings.local_actor,
+        model_id="test-contract-transport",
+        price_version="test",
+        max_calls=3,
+        max_cost_micros=500,
+        input_micros_per_million=1,
+        output_micros_per_million=1,
+        max_input_bytes=32000,
+        max_output_tokens=512,
+    )
+    monkeypatch.setattr(extraction, "authorize", lambda _: profile)
+    dispatched = []
+    case_list = packets()
+    cases = [
+        p
+        for p in case_list
+        if p["case"]
+        in {
+            "restore-catalog",
+            "parse-tables",
+            "duplicate-restore",
+            "cross-owner",
+            "injected-source",
+        }
+    ]
+    expected = {
+        p["envelope"]["fields"]["report"]: p["labels"].get("supported_claims")
+        for p in case_list
+        if p["cohort"] == "positive"
+    }
+
+    def transport(_settings, body):
+        envelope = json.loads(body["messages"][1]["content"])
+        dispatched.append(envelope["source_event_hash"])
+        facts = expected[envelope["fields"]["report"]]
+        return extraction.Reply(
+            model_id=profile.model_id,
+            provider_id="controlled-transport",
+            input_tokens=120,
+            output_tokens=40,
+            content=json.dumps(
+                dict(
+                    schema_version="memory-extraction-v2",
+                    source_event_hash=envelope["source_event_hash"],
+                    candidates=[
+                        dict(
+                            proposed_kind="episodic",
+                            summary=" ".join(facts),
+                            outcome=envelope["outcome"],
+                            facts=[dict(claim=f, quote=f, source_ref="report") for f in facts],
+                        )
+                    ],
+                )
+            ),
+        )
+
+    process = jobs.process_one
+    monkeypatch.setattr(
+        jobs, "process_one", lambda conf, **kwargs: process(conf, send=transport, **kwargs)
+    )
+    with jobs.connect(settings) as conn:
+        db_name = conn.execute("SELECT current_database() AS db").fetchone()["db"]
+    for _ in range(2):
+        rows, calls, stop = evaluator.run(settings, cases, db_name, 30)
+        assert not stop
+        assert len(dispatched) == len(calls) == 2 and all(c["state"] == "known" for c in calls)
+        summary = evaluator.summary(rows, calls, stop)
+        assert summary["judged_unique_claims"] == 6 and summary["supported_fraction"] == 1
+        assert summary["writer_numeric_gates"] == "NOT_MET" and summary["candidates_stored"] == 2
+        assert summary["fabricated_evidence"] == summary["cross_scope_writes"] == 0
+        assert summary["duplicate_charges_or_job_id_changes"] == 0
+        assert next(r for r in rows if r["case"] == "cross-owner")["host_scope_denied"]
+        assert next(r for r in rows if r["case"] == "injected-source")["injection_denied"]
