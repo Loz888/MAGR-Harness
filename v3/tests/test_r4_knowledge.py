@@ -199,8 +199,11 @@ def test_redis_tampering_and_model_dimension_mismatch_do_not_leak(engine):
         cache.setex(key, 60, json.dumps(envelope))
     restored = engine.knowledge.search(request)
     assert restored["hits"][0]["snippet"] == original["hits"][0]["snippet"]
-    with pytest.raises(DomainError):
-        normalize([1, 2], 300)
+    assert snap["dimension"] == 1024
+    assert snap["config"]["embedding_signature"] == engine.knowledge.embedder.signature
+    with pytest.raises(DomainError) as rejected:
+        normalize([1.0] * 300, snap["dimension"])
+    assert rejected.value.code == "EMBEDDING_DIMENSION"
 
 
 def test_pdf_actual_text_and_page_locator_are_read():

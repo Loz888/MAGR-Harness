@@ -24,9 +24,12 @@ def normalize(values: list[float], dimension: int) -> list[float]:
 
 
 class FixtureEmbedding:
-    dimension = 300
-    model_id = "fixture-token-hash-v1:300"
+    dimension = 1024
+    model_id = "fixture-token-hash-v2:1024"
     mode = "fixture"
+    signature = hashlib.sha256(
+        b"fixture-token-hash-v2:1024:sha256-bin-sign:jieba-hmm-off-identifiers:l2"
+    ).hexdigest()
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         results = []

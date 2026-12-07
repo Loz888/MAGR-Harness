@@ -15,6 +15,7 @@ from mgar_v3.knowledge.legacy import cleanup_legacy, inventory_legacy, rebuild_l
 from mgar_v3.knowledge.store import Knowledge
 from mgar_v3.rag.bge import BGEClient
 from mgar_v3.rag.domain import Search
+from mgar_v3.rag.embedding import FixtureEmbedding
 
 
 def test_offline_real_dense_and_single_process(settings):
@@ -68,9 +69,28 @@ def test_limits_and_unavailable(settings, tmp_path):
     assert error.value.code == "BGE_FILE_CORRUPT"
 
 
-def test_ready_legacy_bge_rebuild_and_retirement(engine, trigger):
+@pytest.mark.parametrize("legacy_dimension", [300, 384])
+def test_ready_legacy_bge_rebuild_and_retirement(engine, trigger, legacy_dimension):
+    class ArchivedEmbedding:
+        # Recreate historical rows only while seeding this isolated migration test.
+        dimension = legacy_dimension
+        mode = "fixture"
+        model_id = f"fixture-token-hash-v1:{legacy_dimension}"
+        embed = FixtureEmbedding.embed
+
+    engine.knowledge.embedder = ArchivedEmbedding()
     old = upload(engine)
     assert engine.knowledge.search(Search(query="legacy_cache"))["hits"]
+    engine.knowledge = Knowledge(engine)
+    config = engine.knowledge.config()
+    assert (
+        config["dimension"] == 1024 and config["embedding_signature"] == FixtureEmbedding.signature
+    )
+    assert config["embedding_signature"] != BGEClient(engine.settings).signature
+    with pytest.raises(DomainError) as fixture_mismatch:
+        engine.knowledge.search(Search(query="订单", snapshot_id=old))
+    assert fixture_mismatch.value.code == "RETRIEVAL_MODEL_MISMATCH"
+    assert [t["dimensions"] for t in inventory_legacy(engine)["targets"]] == [[legacy_dimension]]
     engine.settings.rag_mode = "local"
     engine.knowledge = Knowledge(engine)
     with pytest.raises(DomainError) as error:
@@ -84,9 +104,9 @@ def test_ready_legacy_bge_rebuild_and_retirement(engine, trigger):
     assert hit["snapshot_id"] == str(new)
     assert hit["hits"] and hit["embedding_mode"] == "bge_m3" and hit["reranker_mode"] == "disabled"
     manifest = inventory_legacy(engine)
-    assert [t["dimensions"] for t in manifest["targets"]] == [[300]]
+    assert [t["dimensions"] for t in manifest["targets"]] == [[legacy_dimension]]
     assert manifest["legacy_vector_rows"] == 1
-    assert {g["dimension"] for g in manifest["vector_inventory"]} == {300, 1024}
+    assert {g["dimension"] for g in manifest["vector_inventory"]} == {legacy_dimension, 1024}
     with pytest.raises(DomainError) as error:
         cleanup_legacy(engine, manifest, execute=True)
     assert error.value.code == "SNAPSHOT_PINNED"

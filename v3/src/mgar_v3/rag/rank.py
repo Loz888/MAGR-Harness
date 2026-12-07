@@ -59,7 +59,7 @@ class PairwiseRanker:
         self.weights, self.model_id, self.mode = weights, model_id, mode
 
     @classmethod
-    def fixture(cls, dimension: int = 300) -> "PairwiseRanker":
+    def fixture(cls, dimension: int = 1024) -> "PairwiseRanker":
         return cls([1, 1, 0.2, 0] + [0] * dimension, "fixture-ranker-v1", "fixture")
 
     @classmethod

@@ -56,7 +56,7 @@ class Knowledge:
         return {
             **(
                 {"embedding_signature": embedder.signature}
-                if isinstance(embedder, BGEClient)
+                if isinstance(embedder, (BGEClient, FixtureEmbedding))
                 else {}
             ),
             "embedding_model": embedder.model_id,

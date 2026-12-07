@@ -91,7 +91,7 @@ def test_multiple_native_sources_keep_independent_ranking_and_citable_locations(
     assert len(result.hits) == 2
     labels = {s.source_id: (s.embedding, s.reranker, s.status) for s in result.sources}
     assert labels == {
-        "technical-docs": ("fixture-token-hash-v1:300", "fixture-ranker-v1", "ready"),
+        "technical-docs": ("fixture-token-hash-v2:1024", "fixture-ranker-v1", "ready"),
         "project-memory": (encoder.signature, "none", "ready"),
     }
     assert encoder.query_texts == ["retention"]

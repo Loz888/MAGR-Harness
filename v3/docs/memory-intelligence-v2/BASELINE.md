@@ -27,4 +27,4 @@
 
 测试按进程创建随机 PostgreSQL 数据库。基线恢复演练从 0063 向前迁移到 0074。256 与 10K 生成语料使用专用 mi2_eval 库及 CAS，不含真实用户资料。Redis 缓存以任务专属 Compose 服务隔离。原始日志、恢复备份、模型调用账本和机器清单在 evidence/.local/，机器上的权重和运行环境在 .local/。Git 中只跟踪源码、锁、冻结样本生成器和脱敏汇总。
 
-独立推理依赖锁在 config/bge-runtime/uv.lock，权重、tokenizer、图和推理配置在同目录的 model-lock.json。服务默认本地知识检索使用 BGE。旧 300 维 fixture 仅供显式选择 fixture 的测试和旧数据演练，已移除 spaCy 的可执行嵌入器。离线 R4 排序器训练也已实际用 BGE 跑过 16 个样本对。工程索引和个人索引可由权威表及 CAS 重建。
+独立推理依赖锁在 config/bge-runtime/uv.lock，权重、tokenizer、图和推理配置在同目录的 model-lock.json。服务默认本地知识检索使用 BGE。显式 fixture 使用独立签名的 1024 维测试模型。历史 300/384 维样本仅在隔离迁移验收中构造，已移除 spaCy 的可执行嵌入器。离线 R4 排序器训练也已实际用 BGE 跑过 16 个样本对。工程索引和个人索引可由权威表及 CAS 重建。
