@@ -82,8 +82,19 @@ class BGEClient:
         sock = socket.socket(socket.AF_UNIX)
         try:
             sock.settimeout(120)
-            sock.connect(str(self.directory / "worker.sock"))
-            return sock
+            deadline = time.monotonic() + 5
+            while True:
+                try:
+                    sock.connect(str(self.directory / "worker.sock"))
+                    return sock
+                except BlockingIOError as exc:
+                    # A Unix listen backlog reports EAGAIN instead of waiting for a slot.
+                    # No request has been sent. Bound time waiting for queue admission.
+                    if time.monotonic() >= deadline:
+                        raise DomainError(
+                            "BGE_QUEUE_FULL", "BGE worker queue is full", 503
+                        ) from exc
+                    time.sleep(0.025)
         except Exception:
             sock.close()
             raise

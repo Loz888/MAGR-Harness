@@ -64,7 +64,7 @@ def test_limits_and_unavailable(settings, tmp_path):
     assert error.value.code == "BGE_FILE_CORRUPT"
 
 
-def test_ready_legacy_bge_rebuild_and_retirement(engine):
+def test_ready_legacy_bge_rebuild_and_retirement(engine, trigger):
     old = upload(engine)
     assert engine.knowledge.search(Search(query="legacy_cache"))["hits"]
     engine.settings.rag_mode = "local"
@@ -72,6 +72,8 @@ def test_ready_legacy_bge_rebuild_and_retirement(engine):
     with pytest.raises(DomainError) as error:
         engine.knowledge.search(Search(query="订单", snapshot_id=old))
     assert error.value.code == "RETRIEVAL_MODEL_MISMATCH"
+    pinned = engine.ingest(trigger).run_id
+    engine.tools.requested_snapshots(pinned, [old])
     new = rebuild_legacy(engine, old)
     assert rebuild_legacy(engine, old) == new
     hit = engine.knowledge.search(Search(query="订单"))
@@ -79,6 +81,10 @@ def test_ready_legacy_bge_rebuild_and_retirement(engine):
     assert hit["hits"] and hit["embedding_mode"] == "bge_m3" and hit["reranker_mode"] == "disabled"
     manifest = inventory_legacy(engine)
     assert [t["dimensions"] for t in manifest["targets"]] == [[300]]
+    with pytest.raises(DomainError) as error:
+        cleanup_legacy(engine, manifest, execute=True)
+    assert error.value.code == "SNAPSHOT_PINNED"
+    engine.cancel(pinned)
     assert cleanup_legacy(engine, manifest, execute=False)["targets"][0]["state"] == "eligible"
     with psycopg.connect(
         engine.settings.database_url.get_secret_value(), autocommit=True

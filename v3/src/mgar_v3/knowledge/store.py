@@ -421,7 +421,7 @@ class Knowledge:
         with self.engine.transaction() as conn:
             snapshot = conn.execute(
                 "SELECT * FROM knowledge.snapshots WHERE snapshot_id=%s AND project_id=%s "
-                "AND repository=%s AND actor=%s",
+                "AND repository=%s AND actor=%s FOR SHARE",
                 (snapshot_id, s.project_id, s.repository.lower(), actor),
             ).fetchone()
             if not snapshot:

@@ -121,7 +121,11 @@ def serve(directory: Path, model: Path, lock_path: Path) -> None:
 
     sock = directory / "worker.sock"
     os.umask(0o077)
-    with socketserver.UnixStreamServer(str(sock), Handler) as server:
+
+    class BoundedServer(socketserver.UnixStreamServer):
+        request_queue_size = 16
+
+    with BoundedServer(str(sock), Handler) as server:
         server.timeout = 5
         try:
             while time.monotonic() - last_request < 300:

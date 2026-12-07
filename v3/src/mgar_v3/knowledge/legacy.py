@@ -194,6 +194,16 @@ def cleanup_legacy(engine: Engine, manifest: dict[str, Any], *, execute: bool) -
                     raise DomainError("KNOWLEDGE_MANIFEST_CHANGED", "Retirement receipt changed")
                 result.append({"snapshot_id": str(old), "state": "already_retired"})
                 continue
+            pending = conn.execute(
+                "SELECT 1 FROM app.runs r WHERE r.status NOT IN ('succeeded','failed','cancelled') "
+                "AND (r.r4_requested_snapshots ? %s OR EXISTS (SELECT 1 FROM app.r4_context rc "
+                "WHERE rc.run_id=r.run_id AND rc.knowledge_snapshot_ids ? %s)) LIMIT 1",
+                (str(old), str(old)),
+            ).fetchone()
+            if pending:
+                raise DomainError(
+                    "SNAPSHOT_PINNED", "An unfinished run pins this knowledge snapshot"
+                )
             members = _membership(conn, old)
             if digest(members) != target["members_sha256"] or row["config_hash"] == digest(config):
                 raise DomainError("KNOWLEDGE_MANIFEST_CHANGED", "Legacy membership changed")
