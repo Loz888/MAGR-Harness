@@ -159,7 +159,7 @@ def test_ann_execution_plan_with_scope_filter(settings, tmp_path):
     from psycopg.types.json import Jsonb
 
     index = IndexService(settings, Encoder())
-    seed(index, [f"indexed entry {i}" for i in range(104)])
+    seed(index, [f"indexed entry {i}" for i in range(192)])
     gen, _ = build(index)
     with index.connect() as c:
         c.execute("ANALYZE knowledge.memory_search_chunks")
@@ -169,7 +169,7 @@ def test_ann_execution_plan_with_scope_filter(settings, tmp_path):
             "WHERE d.generation_id=%s AND s.namespace=%s"
         )
         args = [gen, Jsonb(index.namespace)]
-        vec = "[" + ",".join(["1"] + ["0"] * 1023) + "]"
+        vec = "[" + ",".join(map(str, index.encoder.encode_queries(["entry"]).vectors[0])) + "]"
         sql, params = index._ann_query(c, eligible, args, gen, vec)
         plan = c.execute(
             "EXPLAIN (ANALYZE, COSTS, BUFFERS, FORMAT JSON) " + sql, params
@@ -404,3 +404,117 @@ def test_query_bind_after_encoding_sees_whole_new_generation(settings):
     assert result["generation_id"] == str(new)
     assert len(result["hits"]) == 1 and "receipt" in result["hits"][0]["snippet"]
     assert encoder.query_count == 1
+
+
+def test_reader_restarts_snapshot_after_generation_update_without_reencoding(settings):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    encoder = Encoder()
+    index = IndexService(settings, encoder)
+    ids = seed(index, ["visible"])
+    generation, _ = build(index)
+    with ThreadPoolExecutor(max_workers=1) as pool, index.connect() as writer:
+        writer.execute(
+            "UPDATE knowledge.memory_index_generations SET next_attempt=NULL "
+            "WHERE generation_id=%s", (generation,)
+        )
+        ticket = pool.submit(index.search_engineering, "visible")
+        with index.connect() as observer:
+            observer.autocommit = True
+            owner = writer.info.backend_pid
+            until = time.monotonic() + 8
+            waiting = False
+            while time.monotonic() < until and not waiting:
+                waiting = bool(observer.execute(
+                    "SELECT 1 FROM pg_stat_activity WHERE %s=ANY(pg_blocking_pids(pid))", (owner,)
+                ).fetchone())
+                if not waiting:
+                    time.sleep(0.02)
+        writer.commit()
+        assert waiting, "The reader must actually contend for the generation row"
+        result = ticket.result(timeout=8)
+    assert result["generation_id"] == str(generation)
+    assert [hit["memory_id"] for hit in result["hits"]] == ids
+    assert encoder.query_count == result["query_embedding_count"] == 1
+
+
+@pytest.mark.parametrize("defect", ["dimensions", "zero", "nan", "missing"])
+def test_invalid_document_vectors_cannot_publish_or_switch(settings, defect):
+    index = IndexService(settings, Encoder())
+    seed(index, ["trusted"])
+    active, _ = build(index)
+    damaged = seed(index, ["pending"])[0]
+    candidate = index.create()
+
+    class Broken(Encoder):
+        def encode_documents(self, texts):
+            batch = super().encode_documents(texts)
+            if defect == "dimensions":
+                batch.vectors[0] = [1.0] * 384
+            elif defect == "zero":
+                batch.vectors[0] = [0.0] * 1024
+            elif defect == "nan":
+                batch.vectors[0][0] = math.nan
+            else:
+                batch.vectors.pop()
+            return batch
+
+    index.encoder = Broken()
+    for gen in (active, candidate):
+        with pytest.raises(DomainError) as err:
+            index.step(gen)
+        assert err.value.code == (
+            "MEMORY_ENCODER_MISMATCH" if defect == "missing" else "MEMORY_VECTOR_INVALID"
+        )
+    with pytest.raises(DomainError) as incomplete:
+        index.verify(candidate)
+    assert incomplete.value.code == "MEMORY_INDEX_NOT_READY"
+    with pytest.raises(DomainError) as unswitched:
+        index.activate(candidate, active)
+    assert unswitched.value.code == "MEMORY_ACTIVATION_CONFLICT"
+    assert index.status()["generation_id"] == active
+    assert index.status()["indexed_revision"] == 1
+    assert index.status()["source_revision"] == 2
+    with index.connect() as c:
+        assert not c.execute(
+            "SELECT 1 FROM knowledge.memory_search_documents WHERE memory_id=%s", (damaged,)
+        ).fetchone()
+        assert c.execute(
+            "SELECT count(*) n FROM knowledge.memory_index_inputs WHERE generation_id=%s",
+            (candidate,),
+        ).fetchone()["n"] == 2
+
+
+def test_locked_bge_normalization_and_whitespace_preserve_all_chunks(settings):
+    from mgar_v3.memory.hybrid import CONFIG_HASH, INITIAL_BGE_CONFIG_HASH
+
+    index = IndexService(settings)
+    text = "prefix" + " " * 1600 + "\n" + "\ufdfa" * 400 + "\nTAIL"
+    assert index.encoder.token_counts(["\ufdfa" * 400])[0] > 1024
+    key = seed(index, [text])[0]
+    gen, result = build(index)
+    with index.connect() as c:
+        chunks = c.execute(
+            "SELECT body,start_char,token_count,vector_dims(embedding) dimension "
+            "FROM knowledge.memory_search_chunks WHERE generation_id=%s AND memory_id=%s "
+            "ORDER BY ordinal", (gen, key),
+        ).fetchall()
+    reconstructed = "".join(p["body"] for p in chunks)
+    assert reconstructed.endswith(text)
+    assert hashlib.sha256(reconstructed.encode()).hexdigest() == (
+        result["documents"][0]["projection_hash"]
+    )
+    assert all(p["body"].strip() and 0 < p["token_count"] <= 1024 for p in chunks)
+    assert {p["dimension"] for p in chunks} == {1024}
+    assert [p["start_char"] for p in chunks] == [
+        sum(len(c["body"]) for c in chunks[:i]) for i in range(len(chunks))
+    ]
+    assert result["config_hash"] == CONFIG_HASH != INITIAL_BGE_CONFIG_HASH
+    with pytest.raises(DomainError) as old:
+        index._prepare([text], [], config_hash=INITIAL_BGE_CONFIG_HASH)
+    assert old.value.code in {"PASSAGE_TOO_LONG", "EMBEDDING_EMPTY"}
+    ordinary = "punctuation and words " * 32
+    before = index._prepare([ordinary], [], config_hash=INITIAL_BGE_CONFIG_HASH)
+    after = index._prepare([ordinary], [], config_hash=CONFIG_HASH)
+    assert before == after

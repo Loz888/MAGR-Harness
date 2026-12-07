@@ -59,6 +59,10 @@ mgar_memory cleanup-legacy --manifest "$mi2_evidence/kb-cleanup.json" --execute 
 mgar_memory legacy-inventory --output "$mi2_evidence/kb-after.json"
 ```
 
+## 分块配置
+
+新建 generation 使用单独的配置哈希。首版 400 字符段落规则在旧 BGE generation 的读取和增量写入中保持冻结；相同模型签名与显式支持的配置哈希同时匹配才能读取。当前版本为新 generation 将纯空白段并入相邻正文，实际锁定 tokenizer 报 PASSAGE_TOO_LONG 时再无损二分。两类过去未能编码的输入可按上述顺序新建、核验并切换 generation。搜索追踪中的 `index_config_hash` 和清单中的 `config_hash` 标明存量数据采用的规则。
+
 ## 中断与恢复
 
 - 索引构建以 generation 和未完成的输入行持久化进度。CAS 校验失败时，按原始哈希从对应备份恢复字节，再使用同一输入清单执行 `index-build`。正常服务消费者也会继续处理已建 generation 的积压。连续水位停在首个未完成变更之前，错误码与构建积压可从 `index-status` 读取。

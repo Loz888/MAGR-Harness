@@ -7,7 +7,7 @@ import json
 import math
 import time
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -23,7 +23,7 @@ from mgar_v3.settings import Settings
 
 Row = dict[str, Any]
 Conn = psycopg.Connection[Row]
-CONFIG = {
+INITIAL_BGE_CONFIG = {
     "projection": "full-cas-fields-v1",
     "chunks": "paragraph-400-codepoints-v1",
     "terms": "jieba-hmm-off-plus-identifiers-v1",
@@ -32,6 +32,13 @@ CONFIG = {
     "rrf": 60,
     "candidate_k": 100,
     "aggregate": "max",
+}
+# The first BGE generation accepted only already-bounded nonblank slices. Keep
+# that exact strategy for those immutable generations and their incremental jobs.
+INITIAL_BGE_CONFIG_HASH = digest(INITIAL_BGE_CONFIG)
+CONFIG = {
+    **INITIAL_BGE_CONFIG,
+    "chunks": "paragraph-400-codepoints-preserve-whitespace-token-halves-v2",
 }
 CONFIG_HASH = digest(CONFIG)
 
@@ -49,24 +56,33 @@ def _object(value: Any) -> str:
 
 
 def _vector(values: Sequence[float]) -> str:
-    if len(values) != 1024 or not all(math.isfinite(v) for v in values) or not any(values):
+    if (
+        not isinstance(values, Sequence)
+        or len(values) != 1024
+        or not all(type(v) in (int, float) and math.isfinite(v) for v in values)
+        or not any(values)
+    ):
         raise _error("MEMORY_VECTOR_INVALID")
     return "[" + ",".join(map(str, values)) + "]"
 
 
-def _chunks(text: str) -> list[tuple[int, str]]:
+def _chunks(text: str, recover_slices: bool) -> list[tuple[int, str]]:
     # Every character occurs in exactly one slice, including whitespace at a split.
-    chunks = []
+    starts = [0]
     pos = 0
+    has_content = False
     while pos < len(text):
         end = min(len(text), pos + 400)
         if end < len(text):
             boundary = text.rfind("\n", pos + 180, end)
             if boundary != -1:
                 end = boundary + 1
-        chunks.append((pos, text[pos:end]))
+        if not recover_slices or text[pos:end].strip():
+            if has_content:
+                starts.append(pos)
+            has_content = True
         pos = end
-    return chunks
+    return [(i, text[i:j]) for i, j in zip(starts, [*starts[1:], len(text)], strict=True)]
 
 
 class IndexService:
@@ -147,7 +163,10 @@ class IndexService:
             return gen
 
     def _signature(self, gen: Row) -> None:
-        if (gen["signature"], gen["config_hash"]) != (self.encoder.signature, CONFIG_HASH):
+        if gen["signature"] != self.encoder.signature or gen["config_hash"] not in {
+            CONFIG_HASH,
+            INITIAL_BGE_CONFIG_HASH,
+        }:
             raise _error("MEMORY_INDEX_SIGNATURE_MISMATCH")
 
     def _generation(
@@ -223,21 +242,18 @@ class IndexService:
         fields.extend(e["source_uri"] for e in evidence)
         return fields, [row[k] for k in ("summary_hash", "recipe_hash") if row.get(k)]
 
-    def _prepare(self, fields: list[str], hashes: list[str]) -> Row:
+    def _prepare(self, fields: list[str], hashes: list[str], *, config_hash: str) -> Row:
         for h in hashes:
             fields.append(self.cas.read(h).decode("utf-8"))
         projection = "\n".join(fields)
         if not projection.strip() or contains_memory_secret(projection):
             raise _error("MEMORY_PROJECTION_REJECTED")
-        slices = _chunks(projection)
+        recover_slices = config_hash == CONFIG_HASH
+        slices = _chunks(projection, recover_slices)
         chunks = []
         for start in range(0, len(slices), 4):
             part = slices[start : start + 4]
-            batch = self.encoder.encode_documents([s for _, s in part])
-            self._batch(batch, len(part))
-            for (offset, body), vec, count in zip(
-                part, batch.vectors, batch.token_counts, strict=True
-            ):
+            for (offset, body), vec, count in self._encode_passages(part, recover_slices):
                 if count > 1024:
                     raise _error("MEMORY_DOCUMENT_TOO_LONG")
                 freq = Counter(terms(body))
@@ -250,13 +266,40 @@ class IndexService:
             "chunks": chunks,
         }
 
+    def _encode_passages(
+        self, part: list[tuple[int, str]], recover_slices: bool
+    ) -> Iterator[tuple[tuple[int, str], list[float], int]]:
+        try:
+            batch = self.encoder.encode_documents([body for _, body in part])
+        except DomainError as exc:
+            if exc.code != "PASSAGE_TOO_LONG" or not recover_slices:
+                raise
+            # Unicode normalization can expand one codepoint into many model tokens.
+            # Keep full source slices; only the locked tokenizer decides whether they fit.
+            if len(part) > 1:
+                middle = len(part) // 2
+                yield from self._encode_passages(part[:middle], recover_slices)
+                yield from self._encode_passages(part[middle:], recover_slices)
+                return
+            offset, body = part[0]
+            first = len(body) - len(body.lstrip())
+            end = len(body.rstrip())
+            if end - first < 2:
+                raise
+            middle = (first + end) // 2
+            yield from self._encode_passages([(offset, body[:middle])], recover_slices)
+            yield from self._encode_passages([(offset + middle, body[middle:])], recover_slices)
+            return
+        self._batch(batch, len(part))
+        yield from zip(part, batch.vectors, batch.token_counts, strict=True)
+
     def _batch(self, batch: Any, n: int) -> None:
         if (
             batch.signature != self.encoder.signature
             or batch.truncated
             or len(batch.vectors) != n
             or len(batch.token_counts) != n
-            or any(t <= 0 for t in batch.token_counts)
+            or any(type(t) is not int or t <= 0 for t in batch.token_counts)
         ):
             raise _error("MEMORY_ENCODER_MISMATCH")
 
@@ -304,7 +347,7 @@ class IndexService:
             # The import emits changes both for the old identity and the mapped revision.
             # Re-evaluate this input against the authoritative mapping before publishing.
             return True
-        prepared = self._prepare(*parts) if parts else None
+        prepared = self._prepare(*parts, config_hash=gen["config_hash"]) if parts else None
         with self.connect() as c:
             current = self._generation(c, generation, lock=True)
             if current["state"] not in ("active", "building"):
@@ -446,7 +489,7 @@ class IndexService:
             manifest = {
                 "namespace": ns,
                 "signature": gen["signature"],
-                "config_hash": CONFIG_HASH,
+                "config_hash": gen["config_hash"],
                 "generation_id": str(generation),
                 "revision": counter["revision"],
                 "dimension": 1024,
@@ -720,6 +763,31 @@ class IndexService:
                 ):
                     raise
                 degraded = exc.code
+        # A generation update between the snapshot and FOR SHARE raises 40001.
+        # Only the database read is retried; the query vector belongs to this request.
+        for attempt in range(3):
+            try:
+                return self._rank_snapshot(
+                    ns, query, top_k, conditions, args, requested, mode, dense_path, vec, degraded
+                )
+            except (psycopg.errors.SerializationFailure, psycopg.errors.DeadlockDetected) as exc:
+                if attempt == 2:
+                    raise _error("MEMORY_INDEX_BUSY", 503) from exc
+        raise AssertionError("unreachable")
+
+    def _rank_snapshot(
+        self,
+        ns: list[str],
+        query: str,
+        top_k: int,
+        conditions: list[str],
+        args: list[Any],
+        requested: UUID | None,
+        mode: str,
+        dense_path: str,
+        vec: str | None,
+        degraded: str | None,
+    ) -> Row:
         with self.connect() as c:
             c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             # Bind after query encoding. A concurrent switch can only select the new whole
@@ -801,6 +869,7 @@ class IndexService:
             return {
                 "generation_id": str(generation),
                 "embedding_signature": gen["signature"],
+                "index_config_hash": gen["config_hash"],
                 "source_revision": gen["source_revision"],
                 "indexed_revision": gen["indexed_revision"],
                 "pending_changes": gen["source_revision"] - gen["indexed_revision"],
