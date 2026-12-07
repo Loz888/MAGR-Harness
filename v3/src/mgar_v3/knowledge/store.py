@@ -216,6 +216,8 @@ class Knowledge:
         embedder: Embedder | BGEClient,
         chunks: list["Row"],
     ) -> list[list[float]]:
+        if not chunks:
+            return []
         texts = []
         for chunk in chunks:
             content = self.engine.artifacts.read(chunk["content_hash"])

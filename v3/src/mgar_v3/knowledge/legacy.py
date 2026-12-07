@@ -56,8 +56,24 @@ def inventory_legacy(engine: Engine) -> dict[str, Any]:
                     "dimensions": sorted({m["dimension"] for m in members}),
                 }
             )
+        # Inspect the untyped vector column itself, including incomplete snapshots.
+        # A stranded non-ready generation remains operator-visible outside the ready
+        # retirement list and cannot disappear from an inventory denominator.
+        vector_inventory = conn.execute(
+            "SELECT s.status,s.config_hash,vector_dims(c.embedding) AS dimension,"
+            "count(*) AS vectors FROM knowledge.snapshots s JOIN knowledge.snapshot_chunks c "
+            "USING(snapshot_id) WHERE (s.project_id,s.repository,s.actor)=(%s,%s,%s) "
+            "GROUP BY s.status,s.config_hash,vector_dims(c.embedding) ORDER BY 1,2,3",
+            scope,
+        ).fetchall()
         return {
             "schema": "knowledge-snapshot-retirement-v1",
+            "vector_inventory": vector_inventory,
+            "legacy_vector_rows": sum(
+                group["vectors"]
+                for group in vector_inventory
+                if group["dimension"] != 1024 or group["config_hash"] != config_hash
+            ),
             "scope": list(scope),
             "replacement_id": str(active) if active else None,
             "targets": targets,

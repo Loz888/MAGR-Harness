@@ -43,6 +43,10 @@ def test_offline_real_dense_and_single_process(settings):
 
 def test_limits_and_unavailable(settings, tmp_path):
     client = BGEClient(settings)
+    for function in (client.encode_queries, client.encode_documents):
+        with pytest.raises(DomainError) as error:
+            function([])
+        assert error.value.code == "EMBEDDING_EMPTY"
     for text, function, reason in [
         (" ", client.encode_queries, "EMBEDDING_EMPTY"),
         (" x" * 2000, client.encode_queries, "QUERY_TOO_LONG"),
@@ -81,6 +85,8 @@ def test_ready_legacy_bge_rebuild_and_retirement(engine, trigger):
     assert hit["hits"] and hit["embedding_mode"] == "bge_m3" and hit["reranker_mode"] == "disabled"
     manifest = inventory_legacy(engine)
     assert [t["dimensions"] for t in manifest["targets"]] == [[300]]
+    assert manifest["legacy_vector_rows"] == 1
+    assert {g["dimension"] for g in manifest["vector_inventory"]} == {300, 1024}
     with pytest.raises(DomainError) as error:
         cleanup_legacy(engine, manifest, execute=True)
     assert error.value.code == "SNAPSHOT_PINNED"
@@ -114,4 +120,5 @@ def test_ready_legacy_bge_rebuild_and_retirement(engine, trigger):
         ).fetchone()["membership"]
         assert len(receipt) == 1
         assert engine.artifacts.read(receipt[0]["hash"]).decode().endswith("去重。")
-    assert not inventory_legacy(engine)["targets"]
+    inventory = inventory_legacy(engine)
+    assert not inventory["targets"] and inventory["legacy_vector_rows"] == 0

@@ -149,6 +149,8 @@ class BGEClient:
         raise DomainError("BGE_UNAVAILABLE", "Frozen BGE worker did not start", 503)
 
     def _batch(self, kind: str, texts: list[str]) -> EmbeddingBatch:
+        if not texts:
+            raise DomainError("EMBEDDING_EMPTY", "An embedding batch must contain text", 422)
         vectors: list[list[float]] = []
         counts: list[int] = []
         for start in range(0, len(texts), 4):
