@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from mi2_index_fixtures import drain_personal
 from pydantic import SecretStr
 from test_general_agent_ga01 import outcome_for, spec
 from test_harness_h16 import ADMIN, ORIGIN, PASSWORD, expect, member
@@ -63,7 +64,7 @@ def fact(project, subject, content, *, shared=False):
     )
 
 
-def test_quality_recall_matches_subject_or_text_without_sibling_leaks(engine):
+def test_quality_recall_matches_subject_or_text_without_sibling_leaks(engine, monkeypatch):
     alice, bob, _ = seed(engine)
     store = engine.personal_memory
     personal = store.create(alice, preference())
@@ -77,6 +78,7 @@ def test_quality_recall_matches_subject_or_text_without_sibling_leaks(engine):
 
     assert store.recall(alice) == [personal]
     assert store.recall(alice, project="north") == [local]
+    drain_personal(engine, monkeypatch)
     result = store.recall(alice, project="north", source_project="south", query="POSTGRESQL")
     assert {row.memory_id for row in result} == {local.memory_id, share.memory_id}
     assert all(row.trust == "user_confirmed" and row.legacy_kind == "semantic" for row in result)
@@ -190,7 +192,9 @@ def test_verified_experience_pins_the_owned_current_completed_outcome(engine):
     assert changed.trust == "user_confirmed" and changed.source.outcome_sha256 is None
 
 
-def test_browser_memory_requires_account_and_csrf_and_hides_other_users(settings, engine):
+def test_browser_memory_requires_account_and_csrf_and_hides_other_users(
+    settings, engine, monkeypatch
+):
     settings.local_token = SecretStr(ADMIN["X-MGAR-Token"])
     app = create_app(settings, engine, run_background=False)
     with TestClient(app, base_url=ORIGIN) as operator:
@@ -221,6 +225,7 @@ def test_browser_memory_requires_account_and_csrf_and_hides_other_users(settings
             path = MEMORY + "/" + record["memory_id"]
             assert bob.get(path, headers=bob_headers).status_code == 404
             assert expect(bob.get(MEMORY, headers=bob_headers)) == []
+            drain_personal(engine, monkeypatch)
             assert expect(alice.get(MEMORY, headers=headers, params={"q": "markdown"})) == [record]
             expect(alice.delete(path, headers=headers, params={"expected_version": 1}), 204)
             assert alice.get(path, headers=headers).status_code == 404

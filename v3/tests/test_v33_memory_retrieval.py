@@ -1,14 +1,15 @@
 """V3.3 M03: permission-first hybrid memory retrieval."""
 
-import hashlib
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import psycopg
 import pytest
+from mi2_index_fixtures import Encoder, OfflineQueryEncoder
 from psycopg.types.json import Jsonb
 
 from mgar_v3.domain import DomainError
+from mgar_v3.evidence.artifacts import ArtifactStore
 from mgar_v3.memory import (
     EpisodicDetail,
     MemoryDraft,
@@ -18,6 +19,7 @@ from mgar_v3.memory import (
     recency_weight,
     source_validity,
 )
+from mgar_v3.memory.hybrid import IndexService
 from mgar_v3.rag.embedding import FixtureEmbedding
 from mgar_v3.settings import Settings
 
@@ -41,17 +43,32 @@ class _ReverseReranker:
         return [float(index) for index in range(len(documents))]
 
 
+def _indexed(settings, *, encoder=None):
+    # Build from real CAS bytes and publish before exercising an online assertion.
+    index = IndexService(settings, encoder or OfflineQueryEncoder())
+    gen = index.status()["generation_id"] or index.create()
+    while index.step(gen):
+        pass
+    if not index.status()["generation_id"]:
+        index.verify(gen)
+        index.activate(gen, None)
+    retriever = MemoryRetriever(settings)
+    retriever.index = index
+    return retriever
+
+
 def _conn(settings: Settings) -> psycopg.Connection:
     return psycopg.connect(settings.database_url.get_secret_value())
 
 
 def _artifact(settings: Settings, name: str) -> str:
-    content_hash = hashlib.sha256(f"memory-retrieval-fixture:{name}".encode()).hexdigest()
+    data = f"memory-retrieval-fixture:{name}".encode()
+    content_hash = ArtifactStore(settings.artifact_root).put(data)
     with _conn(settings) as conn:
         conn.execute(
             "INSERT INTO app.artifacts(content_hash,byte_count) VALUES (%s,%s) "
             "ON CONFLICT DO NOTHING",
-            (content_hash, len(name)),
+            (content_hash, len(data)),
         )
     return content_hash
 
@@ -172,7 +189,7 @@ def test_relevant_memory_returns_evidence_confidence_and_version(settings: Setti
         artifact_hashes=[artifact],
     )
 
-    result = MemoryRetriever(settings).search_memory("duplicate count", top_k=5)
+    result = _indexed(settings).search_memory("duplicate count", top_k=5)
 
     assert result.retrieval_mode == "lexical_fallback"
     assert [hit.memory_id for hit in result.hits] == [record.memory_id]
@@ -188,9 +205,7 @@ def test_relevant_memory_returns_evidence_confidence_and_version(settings: Setti
 
 
 def test_unrelated_project_and_denied_actor_never_leak(settings: Settings) -> None:
-    other = settings.model_copy(
-        update={"project_id": "other-demo", "repository": "example/other"}
-    )
+    other = settings.model_copy(update={"project_id": "other-demo", "repository": "example/other"})
     other_ticket, other_run = _scope(other)
     other_artifact = _artifact(other, "other-summary")
     other_evidence = _evidence(other, other_run, other_artifact, "repo://src/app.py")
@@ -203,11 +218,11 @@ def test_unrelated_project_and_denied_actor_never_leak(settings: Settings) -> No
         verification="verified",
     )
 
-    assert MemoryRetriever(settings).search_memory("duplicate count").hits == []
-    visible = MemoryRetriever(other).search_memory("duplicate count")
+    assert _indexed(settings).search_memory("duplicate count").hits == []
+    visible = _indexed(other).search_memory("duplicate count")
     assert [hit.memory_id for hit in visible.hits] == [other_record.memory_id]
     with pytest.raises(DomainError) as excinfo:
-        MemoryRetriever(settings).search_memory("duplicate count", actor="outsider")
+        _indexed(settings).search_memory("duplicate count", actor="outsider")
     assert excinfo.value.code == "MEMORY_ACTOR_DENIED"
 
 
@@ -221,7 +236,7 @@ def test_revoked_memory_is_hidden_but_readable_as_inactive(settings: Settings) -
     )
     MemoryStore(settings).revoke(record.memory_id, "operator withdrew access")
 
-    retriever = MemoryRetriever(settings)
+    retriever = _indexed(settings)
     assert retriever.search_memory("cache invalidation").hits == []
     with pytest.raises(DomainError) as excinfo:
         retriever.read_memory(record.memory_id)
@@ -256,13 +271,13 @@ def test_superseded_version_is_replaced_by_its_successor(settings: Settings) -> 
     )
     new = MemoryStore(settings).supersede(old.memory_id, replacement)
 
-    result = MemoryRetriever(settings).search_memory("retry policy")
+    result = _indexed(settings).search_memory("retry policy")
     assert [hit.memory_id for hit in result.hits] == [new.memory_id]
-    retired = MemoryRetriever(settings).read_memory(old.memory_id, include_inactive=True)
+    retired = _indexed(settings).read_memory(old.memory_id, include_inactive=True)
     assert retired.status == "superseded" and retired.superseded_by == new.memory_id
 
 
-def test_historical_commit_memory_is_not_current_and_ranks_below_current(
+def test_historical_commit_memory_keeps_version_and_stable_rrf_order(
     settings: Settings,
 ) -> None:
     ticket_id, run_id = _scope(settings)
@@ -282,21 +297,28 @@ def test_historical_commit_memory_is_not_current_and_ranks_below_current(
         scope="commit",
         commit=COMMIT_B,
     )
-    retriever = MemoryRetriever(settings)
+    retriever = _indexed(settings)
 
     current = retriever.search_memory("retry policy", commit=COMMIT_B)
-    assert [hit.memory_id for hit in current.hits] == [new.memory_id, old.memory_id]
-    assert [hit.version_status for hit in current.hits] == ["current", "historical"]
-    assert current.hits[0].requires_reverification is False
-    assert current.hits[1].requires_reverification is True
-    assert current.hits[1].commit == COMMIT_A
+    by_id = {hit.memory_id: hit for hit in current.hits}
+    assert set(by_id) == {new.memory_id, old.memory_id}
+    assert by_id[new.memory_id].version_status == "current"
+    assert by_id[old.memory_id].version_status == "historical"
+    assert not by_id[new.memory_id].requires_reverification
+    assert by_id[old.memory_id].requires_reverification
+    assert by_id[old.memory_id].commit == COMMIT_A
+    assert [h.rrf_score for h in current.hits] == sorted(
+        [h.rrf_score for h in current.hits], reverse=True
+    )
 
     unknown = retriever.search_memory("retry policy")
     assert [hit.version_status for hit in unknown.hits] == ["historical", "historical"]
     assert all(hit.requires_reverification for hit in unknown.hits)
 
 
-def test_stale_memory_is_returned_only_with_reverification(settings: Settings) -> None:
+def test_stale_memory_excluded_from_active_index_and_preserved_for_reverification(
+    settings: Settings,
+) -> None:
     ticket_id, run_id = _scope(settings)
     record = _create(
         settings,
@@ -308,14 +330,11 @@ def test_stale_memory_is_returned_only_with_reverification(settings: Settings) -
     )
     MemoryStore(settings).mark_stale(record.memory_id, "commit moved")
 
-    result = MemoryRetriever(settings).search_memory("schema drift", commit=COMMIT_A)
+    result = _indexed(settings).search_memory("schema drift", commit=COMMIT_A)
 
-    assert [hit.memory_id for hit in result.hits] == [record.memory_id]
-    hit = result.hits[0]
-    assert hit.status == "stale"
-    assert hit.version_status == "stale"
-    assert hit.requires_reverification is True
-    assert hit.version_status != "current"
+    assert result.hits == []
+    retained = MemoryStore(settings).get(record.memory_id, include_inactive=True)
+    assert retained.status == "stale" and retained.stale_reason == "commit moved"
 
 
 def test_repository_knowledge_reports_scope_status(settings: Settings) -> None:
@@ -349,7 +368,7 @@ def test_repository_knowledge_reports_scope_status(settings: Settings) -> None:
         scope="commit",
         commit=COMMIT_B,
     )
-    retriever = MemoryRetriever(settings)
+    retriever = _indexed(settings)
 
     knowledge = retriever.get_repository_knowledge(COMMIT_A)
 
@@ -378,46 +397,39 @@ def test_lexical_fallback_and_hybrid_with_dense_scores(settings: Settings) -> No
         verification="verified",
     )
 
-    plain = MemoryRetriever(settings).search_memory("duplicate count")
+    plain = _indexed(settings).search_memory("duplicate count")
     assert plain.retrieval_mode == "lexical_fallback"
     assert plain.dense_model is None
-    assert plain.degraded_reason is None
+    assert plain.degraded_reason == "BGE_UNAVAILABLE"
 
-    hybrid = MemoryRetriever(settings, embedder=FixtureEmbedding()).search_memory(
-        "duplicate count"
-    )
+    hybrid = _indexed(settings, encoder=Encoder()).search_memory("duplicate count")
     assert hybrid.retrieval_mode == "hybrid"
-    assert hybrid.dense_model == FixtureEmbedding.model_id
+    assert hybrid.dense_model == Encoder.signature
     assert hybrid.hits[0].dense_score is not None
+    assert hybrid.hits[0].memory_id == record.memory_id
 
-    degraded = MemoryRetriever(settings, embedder=_MissingEmbedding()).search_memory(
-        "duplicate count"
-    )
-    assert degraded.retrieval_mode == "lexical_fallback"
-    assert degraded.degraded_reason == "RAG_MODEL_NOT_INSTALLED"
-    assert [hit.memory_id for hit in degraded.hits] == [record.memory_id]
+    for legacy in (FixtureEmbedding(), _MissingEmbedding()):
+        with pytest.raises(DomainError) as rejected:
+            MemoryRetriever(settings, embedder=legacy)
+        assert rejected.value.code == "MEMORY_PROVIDER_MISMATCH"
 
 
-def test_rerank_reorders_fused_candidates(settings: Settings) -> None:
+def test_unlocked_reranker_cannot_reorder_fused_candidates(settings: Settings) -> None:
     ticket_id, run_id = _scope(settings)
     for subject in ("duplicate-count:src/app.py", "duplicate-count:src/report.py"):
         _create(settings, subject=subject, ticket_id=ticket_id, run_id=run_id)
 
-    plain = MemoryRetriever(settings).search_memory("duplicate count", top_k=5)
+    plain = _indexed(settings).search_memory("duplicate count", top_k=5)
     assert len(plain.hits) == 2
 
-    reranked = MemoryRetriever(settings, reranker=_ReverseReranker()).search_memory(
-        "duplicate count", top_k=5
-    )
-    assert reranked.retrieval_mode == "lexical_reranked"
-    assert reranked.reranker_model == "test-reverse-v1"
-    assert [hit.memory_id for hit in reranked.hits] == [
-        plain.hits[1].memory_id,
-        plain.hits[0].memory_id,
-    ]
+    with pytest.raises(DomainError) as rejected:
+        MemoryRetriever(settings, reranker=_ReverseReranker())
+    assert rejected.value.code == "MEMORY_PROVIDER_MISMATCH"
+    assert plain.reranker_model is None
+    assert [h.lexical_rank for h in plain.hits] == [1, 2]
 
 
-def test_source_validity_breaks_relevance_ties(settings: Settings) -> None:
+def test_unverified_sources_excluded_from_active_rankings(settings: Settings) -> None:
     ticket_id, run_id = _scope(settings)
     artifact = _artifact(settings, "validity-summary")
     evidence_id = _evidence(settings, run_id, artifact, "repo://src/client.py")
@@ -440,12 +452,11 @@ def test_source_validity_breaks_relevance_ties(settings: Settings) -> None:
         verification="unverified",
     )
 
-    hits = MemoryRetriever(settings).search_memory("retry policy").hits
+    hits = _indexed(settings).search_memory("retry policy").hits
 
-    assert [hit.memory_id for hit in hits] == [verified.memory_id, unverified.memory_id]
-    assert hits[0].source_validity > hits[1].source_validity
-    assert hits[0].lexical_score == pytest.approx(hits[1].lexical_score)
-
+    assert [hit.memory_id for hit in hits] == [verified.memory_id]
+    assert MemoryStore(settings).get(unverified.memory_id).verification_status == "unverified"
+    assert hits[0].source_validity == 1.0
     now = datetime.now(UTC)
     assert source_validity("verified", evidence_count=1, artifact_count=1) > source_validity(
         "supported", evidence_count=0, artifact_count=0
@@ -472,7 +483,7 @@ def test_prior_findings_match_evidence_path_and_symbol(settings: Settings) -> No
         run_id=run_id,
         evidence_ids=[cache_evidence],
     )
-    retriever = MemoryRetriever(settings)
+    retriever = _indexed(settings)
 
     by_path = retriever.get_prior_findings("src/payments.py")
     assert [hit.memory_id for hit in by_path.hits] == [payments.memory_id]
@@ -483,7 +494,7 @@ def test_prior_findings_match_evidence_path_and_symbol(settings: Settings) -> No
 
 
 def test_bounds_and_scope_validation(settings: Settings) -> None:
-    retriever = MemoryRetriever(settings)
+    retriever = _indexed(settings)
     for top_k in (0, 33):
         with pytest.raises(DomainError) as excinfo:
             retriever.search_memory("cache", top_k=top_k)
