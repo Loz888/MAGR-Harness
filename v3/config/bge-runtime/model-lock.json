@@ -1,0 +1,35 @@
+{
+  "backend": "onnxruntime",
+  "device": "CPUExecutionProvider",
+  "dimension": 1024,
+  "distance": "cosine",
+  "files": {
+    "Constant_7_attr__value": "cdf16f72c5d07b36484056e601ed9687f78477e5d85cee85a34f2406b7fb5906",
+    "model.onnx": "f84251230831afb359ab26d9fd37d5936d4d9bb5d1d5410e66442f630f24435b",
+    "model.onnx_data": "1eebfb28493f67bba03ce0ef64bfdc7fc5a3bd9d7493f818bb1d78cd798416b4",
+    "tokenizer.json": "6710678b12670bc442b99edc952c4d996ae309a7020c1fa0096dd245c2faf790"
+  },
+  "graph_optimization": "ORT_DISABLE_ALL",
+  "max_batch_size": 4,
+  "model_id": "BAAI/bge-m3",
+  "normalize": "l2",
+  "output": "sentence_embedding",
+  "passage_max_tokens": 1024,
+  "passage_prefix": "",
+  "pooling": "cls",
+  "precision": "float32",
+  "python_minor": "3.12",
+  "query_max_tokens": 512,
+  "query_prefix": "",
+  "return_colbert": false,
+  "return_sparse": false,
+  "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+  "runtime_lock_sha256": "4641adef5713f5b38c87a5491767466036d52de63eec7a1c4d04faf12a637784",
+  "threads": 2,
+  "tokenization": "locked-tokenizer-json-special-tokens-no-truncation-right-batch-padding-1",
+  "versions": {
+    "numpy": "2.5.5",
+    "onnxruntime": "1.32.0",
+    "tokenizers": "0.23.3"
+  }
+}

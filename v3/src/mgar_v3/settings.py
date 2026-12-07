@@ -52,6 +52,10 @@ class Settings(BaseSettings):
     graph_version: Literal["r1-quotes-v1", "r2-mailbox-v1", "r4-experts-v1", "r5-repair-v1"] = (
         "r4-experts-v1"
     )
+    memory_model_profile_path: Path | None = None
+    memory_model_authorization_path: Path | None = None
+    min_independent_successes: int = Field(default=3, ge=3)
+    min_verified_reuse_successes: int = Field(default=2, ge=2)
     repair_profile_path: Path | None = None
     repair_authorization_path: Path | None = None
     repair_snapshot_path: Path | None = None
@@ -76,7 +80,9 @@ class Settings(BaseSettings):
     router_profile_path: Path | None = None
     router_authorization_path: Path | None = None
     max_concurrent_runs: int = Field(default=2, ge=1, le=4)
-    rag_mode: Literal["fixture", "local"] = "fixture"
+    rag_mode: Literal["fixture", "local"] = "local"
+    bge_model_path: Path = ROOT / ".local/models/bge-m3"
+    bge_python: Path = ROOT / ".local/bge-runtime/bin/python"
     knowledge_gateway_projects: tuple[
         Annotated[str, StringConstraints(pattern=r"^[a-zA-Z0-9_.:-]{1,100}$")], ...
     ] = Field(default=(), max_length=63)
