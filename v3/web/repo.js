@@ -160,3 +160,26 @@ $("cancel").addEventListener("click", () => control("cancel"));
 $("token").value = sessionStorage.getItem("mgar-token") || "";
 loadProfile();
 loadRuns();
+
+$("memory-status").addEventListener("click", async () => {
+  const repo = $("memory-repository").value.trim();
+  const query = repo ? "?" + new URLSearchParams({ repository: repo }) : "";
+  const result = await call("GET", "/api/v3/memory/status" + query);
+  if (!result.ok) return show($("memory-result"), result.payload);
+  const {repository, index, jobs, recent_candidates} = result.payload;
+  const rows = recent_candidates.map(c => {
+    let state = c.lifecycle === "revoked" ? "已撤销" : c.lifecycle === "stale" ? "已失效" :
+      c.reason === "CONFLICTING_SOURCE" ? "事实冲突" :
+      c.status === "pending_validation" ? "方法待验证" :
+      c.status === "quarantined" ? "已隔离" : c.status === "rejected" ? "已拒绝" :
+      c.kind === "procedural" && c.lifecycle === "active" ? "方法已激活" :
+      c.index_state === "indexed" ? "可检索" : "已保存，等待索引";
+    return [c.memory_id || c.candidate_id, state, c.reason || ""].join("  ");
+  });
+  show($("memory-result"), [
+    repository,
+    "索引水位 " + (index.indexed_revision ?? "未激活") + " / " + index.source_revision,
+    ...jobs.map(j => [j.job_type, j.status, j.count, j.reason || ""].join("  ")),
+    ...rows
+  ].join("\n"));
+});

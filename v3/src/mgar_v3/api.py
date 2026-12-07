@@ -329,6 +329,10 @@ def create_app(
                 except TimeoutError:
                     pass
 
+        from mgar_v3.memory.consumer import MemoryConsumer
+
+        consumer = app.state.memory_consumer = MemoryConsumer(configuration)
+        memory_task = asyncio.create_task(consumer.run(stopped)) if run_background else None
         task = asyncio.create_task(supervise()) if run_background else None
         app.state.supervisor = task
         try:
@@ -338,6 +342,8 @@ def create_app(
                 yield
         finally:
             stopped.set()
+            if memory_task is not None:
+                await memory_task
             if task is not None:
                 await task
             await asyncio.to_thread(managed_scheduler.close)
@@ -617,6 +623,10 @@ def create_app(
                 "X-Content-Type-Options": "nosniff",
             },
         )
+
+    from mgar_v3.memory.api import register as register_memory_routes
+
+    register_memory_routes(app, configuration, authenticated)
 
     @app.get("/api/v3/readyz", dependencies=[Depends(authenticated)])
     def readyz(request: Request, service: Annotated[Engine, Depends(authority)]) -> dict[str, str]:

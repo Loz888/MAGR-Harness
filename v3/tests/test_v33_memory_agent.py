@@ -11,7 +11,11 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
+import pytest
+from mi2_service_fixtures import install_model_fixtures
+
 from mgar_v3.memory import MemoryStore
+from mgar_v3.memory.hybrid import IndexService
 from mgar_v3.memory.model import EpisodicDetail, MemoryDraft
 from mgar_v3.repository_analysis.agent import (
     RepoAnalysisAgent,
@@ -34,6 +38,19 @@ from mgar_v3.repository_analysis.service import (
 )
 from mgar_v3.repository_analysis.tools import TOOL_NAMES
 from mgar_v3.settings import Settings
+
+
+@pytest.fixture(autouse=True)
+def fixture_extraction_and_index(settings, monkeypatch):
+    return install_model_fixtures(monkeypatch, settings)
+
+
+def _drain(settings):
+    index = IndexService(settings)
+    for _ in range(100):
+        if not index.run_once():
+            return
+    raise AssertionError("Fixture index did not drain")
 
 
 def _input(task: str, request_id: str) -> CreateAnalysisInput:
@@ -183,6 +200,7 @@ def _invoke(
         prior_report=service.prior_report_text(spec),
         memory=service.memory,
     )
+    _drain(service.settings)
     agent = RepoAnalysisAgent(runtime)
     graph = agent.build()
     graph.invoke(initial_state(spec), {"configurable": {"thread_id": str(spec.run_id)}})
@@ -211,14 +229,18 @@ def _first_run(
     first = service.create(_input("trace the startup path", request_id))
     service.execute(first.run_id)
     assert service.store.spec(first.run_id).run_status == "succeeded"
+    from mgar_v3.memory.consumer import process_one
+
+    assert process_one(settings)
+    _drain(settings)
     return service, first, _first_memory(settings, first)
 
 
 def test_second_task_recalls_and_uses_first_verified_experience(engine, settings):
     service, first, source = _first_run(engine, settings, "m05-a1")
-    assert "trace-the-startup-path" in source.subject_key
+    assert source.detail.run_id == first.run_id
     assert source.evidence_ids, "candidate must reference verified evidence"
-    assert source.verification_status == "verified"
+    assert source.verification_status == "supported"
 
     second = service.create(
         _input("trace the startup path and startup route", "m05-a2")
@@ -356,19 +378,16 @@ def test_unverified_and_stale_memories_are_filtered_or_downweighted(engine, sett
 
     advisories = {item["subject_key"]: item for item in payload["relevant_memories"]}
     assert advisories["startup-path:confirmed"]["requires_reverification"] is False
-    assert advisories["startup-path:obsolete"]["requires_reverification"] is True
-    assert advisories["startup-path:obsolete"]["downweighted"] is True
+    assert "startup-path:obsolete" not in advisories
+    assert _store(settings, first.repository).get(obsolete.memory_id).status == "stale"
     assert not any(
         "startup-path:obsolete" in hint for hint in payload["prior_experience"]
     )
     assert any(
         "startup-path:confirmed" in hint for hint in payload["prior_experience"]
     )
-    excluded = {
-        item["subject_key"]: item["reason"]
-        for item in payload["memory_recall"]["excluded"]
-    }
-    assert excluded["startup-path:unverified"] == "UNVERIFIED"
+    assert "startup-path:unverified" not in advisories
+    assert not any("unreliable run" in hint for hint in payload["prior_experience"])
     assert confirmed.subject_key in advisories
 
 

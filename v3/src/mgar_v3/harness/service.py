@@ -3763,6 +3763,10 @@ class HarnessCodingService:
             if kind == "run_app"
             else None
         )
+        from functools import partial
+
+        from mgar_v3.memory.coding import references
+
         loop = CodingLoop(
             model=model_adapter,
             tools=tools,
@@ -3799,6 +3803,8 @@ class HarnessCodingService:
             continuation=continuation,
             application=application,
             project_context=request.product_context,
+            memory_references=(partial(references, self.store) if self.store and not profile
+                               else None),
             project_guidance=guidance,
             baseline_cwd=request.product_plan.get("root", ".")
             if request.product_session_id

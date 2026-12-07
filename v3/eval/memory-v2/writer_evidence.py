@@ -21,7 +21,7 @@ QUERIES = {
     ),
     "reuse-events": (
         "SELECT usage_id,parent_id,memory_id,content_hash,family_id,run_id,request_hash,"
-        "call_id,action_id,stage,outcome,binding FROM knowledge.memory_usage_events ORDER BY usage_id"
+        "call_id,action_id,harness_action_id,stage,outcome,binding FROM knowledge.memory_usage_events ORDER BY usage_id"
     ),
     "promotion-results": (
         "SELECT p.lineage_id,p.source_episode_id,p.support_hash,p.candidate_hash,p.status,p.child_id,"
@@ -48,7 +48,7 @@ class Recorder:
     @pytest.hookimpl(hookwrapper=True)
     def pytest_runtest_makereport(self, item, call):
         report = (yield).get_result()
-        if call.when != "call" or item.path.name != "test_mi2_admission.py":
+        if call.when != "call" or item.path.name not in {"test_mi2_admission.py", "test_mi2_service.py"}:
             return
         settings = item.funcargs.get("settings")
         if settings is None:
