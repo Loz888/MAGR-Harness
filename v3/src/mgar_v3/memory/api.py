@@ -41,6 +41,12 @@ def register(app: FastAPI, settings: Settings, authenticated: Callable[[Request]
 
     scope_dependency = Depends(scoped)
 
+    @router.get("/model-readiness")
+    def readiness(cfg: Settings = scope_dependency) -> dict[str, Any]:
+        from mgar_v3.rag.bge import BGEClient
+
+        return BGEClient(cfg).doctor()
+
     @router.get("/status")
     def status(request: Request, cfg: Settings = scope_dependency) -> dict[str, Any]:
         with jobs.connect(cfg) as conn:

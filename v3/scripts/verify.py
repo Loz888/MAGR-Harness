@@ -27,6 +27,7 @@ def source_fingerprint(root: Path) -> str:
         "web",
         "eval/final-v1",
         "eval/final-v3",
+        "eval/memory-v2",
         "deploy",
     ]:
         for path in sorted((root / subtree).rglob("*")):
@@ -130,7 +131,8 @@ def main() -> int:
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     registry = json.loads((root / "config/verification.json").read_text())
-    result = execute(root, args.task, registry)
+    evidence_root = root / "evidence/.local" if args.task.startswith("MI2-") else None
+    result = execute(root, args.task, registry, evidence_root)
     print(json.dumps(result, indent=2))
     return result["exit_code"]
 

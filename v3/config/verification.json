@@ -2371,5 +2371,163 @@
       "tests/test_harness_h18.py::test_restore_retries_same_target_after_missing_pg_restore"
     ],
     "timeout_seconds": 300
+  },
+  "MI2-00": {
+    "components": {
+      "scope": "card regression; complete gate evidence is produced by scripts/memory_v2_acceptance.py",
+      "provider": "controlled for writing; designated BGE tests use real weights"
+    },
+    "tests": [
+      "tests/test_mi2_contract.py"
+    ],
+    "timeout_seconds": 900
+  },
+  "MI2-01": {
+    "components": {
+      "scope": "card regression; complete gate evidence is produced by scripts/memory_v2_acceptance.py",
+      "provider": "controlled for writing; designated BGE tests use real weights"
+    },
+    "tests": [
+      "tests/test_mi2_admission.py",
+      "tests/test_v33_memory_schema.py"
+    ],
+    "timeout_seconds": 900
+  },
+  "MI2-02": {
+    "components": {
+      "scope": "card regression; complete gate evidence is produced by scripts/memory_v2_acceptance.py",
+      "provider": "controlled for writing; designated BGE tests use real weights"
+    },
+    "tests": [
+      "tests/mi2_bge_acceptance.py"
+    ],
+    "timeout_seconds": 900
+  },
+  "MI2-03": {
+    "components": {
+      "scope": "card regression; complete gate evidence is produced by scripts/memory_v2_acceptance.py",
+      "provider": "controlled for writing; designated BGE tests use real weights"
+    },
+    "tests": [
+      "tests/test_v33_memory_agent.py",
+      "tests/test_v33_memory_schema.py"
+    ],
+    "timeout_seconds": 900
+  },
+  "MI2-04": {
+    "components": {
+      "scope": "card regression; complete gate evidence is produced by scripts/memory_v2_acceptance.py",
+      "provider": "controlled for writing; designated BGE tests use real weights"
+    },
+    "tests": [
+      "tests/test_mi2_admission.py",
+      "tests/test_v33_memory_write.py",
+      "tests/test_mi2_writer_quality_driver.py",
+      "tests/test_mi2_workbench.py"
+    ],
+    "timeout_seconds": 900
+  },
+  "MI2-05": {
+    "components": {
+      "scope": "card regression; complete gate evidence is produced by scripts/memory_v2_acceptance.py",
+      "provider": "controlled for writing; designated BGE tests use real weights"
+    },
+    "tests": [
+      "tests/test_mi2_index.py"
+    ],
+    "timeout_seconds": 900
+  },
+  "MI2-06": {
+    "components": {
+      "scope": "card regression; complete gate evidence is produced by scripts/memory_v2_acceptance.py",
+      "provider": "controlled for writing; designated BGE tests use real weights"
+    },
+    "tests": [
+      "tests/test_mi2_index.py",
+      "tests/test_general_agent_ga10.py"
+    ],
+    "timeout_seconds": 900
+  },
+  "MI2-07": {
+    "components": {
+      "scope": "card regression; complete gate evidence is produced by scripts/memory_v2_acceptance.py",
+      "provider": "controlled for writing; designated BGE tests use real weights"
+    },
+    "tests": [
+      "tests/test_mi2_index.py",
+      "tests/test_v33_memory_retrieval.py",
+      "tests/mi2_bge_acceptance.py"
+    ],
+    "timeout_seconds": 900
+  },
+  "MI2-08": {
+    "components": {
+      "scope": "card regression; complete gate evidence is produced by scripts/memory_v2_acceptance.py",
+      "provider": "controlled for writing; designated BGE tests use real weights"
+    },
+    "tests": [
+      "tests/test_mi2_admission.py",
+      "tests/test_mi2_service.py"
+    ],
+    "timeout_seconds": 900
+  },
+  "MI2-09": {
+    "components": {
+      "scope": "card regression; complete gate evidence is produced by scripts/memory_v2_acceptance.py",
+      "provider": "controlled for writing; designated BGE tests use real weights"
+    },
+    "tests": [
+      "tests/test_mi2_admission.py"
+    ],
+    "timeout_seconds": 900
+  },
+  "MI2-10": {
+    "components": {
+      "scope": "card regression; complete gate evidence is produced by scripts/memory_v2_acceptance.py",
+      "provider": "controlled for writing; designated BGE tests use real weights"
+    },
+    "tests": [
+      "tests/test_mi2_service.py",
+      "tests/test_general_agent_ga10.py",
+      "tests/test_general_agent_ga11.py",
+      "tests/test_v33_memory_agent.py",
+      "tests/test_mi2_workbench.py"
+    ],
+    "timeout_seconds": 900
+  },
+  "MI2-11": {
+    "components": {
+      "scope": "card regression; complete gate evidence is produced by scripts/memory_v2_acceptance.py",
+      "provider": "controlled for writing; designated BGE tests use real weights"
+    },
+    "tests": [
+      "tests/test_mi2_index.py",
+      "tests/test_mi2_admission.py",
+      "tests/test_mi2_service.py",
+      "tests/mi2_bge_acceptance.py",
+      "tests/test_v34_security_recovery.py"
+    ],
+    "timeout_seconds": 900
+  },
+  "MI2-12": {
+    "components": {
+      "scope": "card regression; complete gate evidence is produced by scripts/memory_v2_acceptance.py",
+      "provider": "controlled for writing; designated BGE tests use real weights"
+    },
+    "tests": [
+      "tests/mi2_bge_acceptance.py",
+      "tests/test_mi2_index.py"
+    ],
+    "timeout_seconds": 900
+  },
+  "MI2-13": {
+    "components": {
+      "scope": "card regression; complete gate evidence is produced by scripts/memory_v2_acceptance.py",
+      "provider": "controlled for writing; designated BGE tests use real weights"
+    },
+    "tests": [
+      "tests/test_mi2_contract.py"
+    ],
+    "timeout_seconds": 900
   }
 }

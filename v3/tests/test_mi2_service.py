@@ -55,6 +55,24 @@ def test_api_consumes_verdict_indexes_and_recovers_after_restart(settings, engin
         mid = wait_for(indexed)
         first = web.get("/api/v3/memory/records/" + mid, params={"repository": "octo/example"})
         assert first.json()["source"]["source_type"] == "verdict"
+        index = web.get(path).json()["index"]
+        for op, body in (("verify", None), ("activate", {"expected_active": None})):
+            other = web.post(
+                f"/api/v3/memory/generations/{index['generation_id']}/{op}",
+                params={"repository": "other/example"},
+                json=body,
+            )
+            assert other.status_code == 404
+        future = web.get(
+            "/api/v3/memory/search",
+            params={
+                "repository": "octo/example",
+                "q": "startup",
+                "wait_through_revision": index["source_revision"] + 1,
+                "timeout_seconds": 0,
+            },
+        )
+        assert future.status_code == 503
 
     # A second HTTP submission while the worker is stopped leaves a durable queued run.
     with TestClient(
