@@ -411,14 +411,19 @@ def test_known_failure_recalls_historical_failure_attempt(engine, settings):
 
 
 def test_tool_calls_update_working_memory(engine, settings):
-    service, first, _ = _first_run(engine, settings, "m05-f1")
-    store = _store(settings, first.repository)
-    working = store.current(
-        memory_kind="working",
-        scope="commit",
-        subject_key=f"run:{first.run_id}",
-        commit=first.commit,
-    )
-    assert working is not None, "tool observations must update working memory"
-    assert working.evidence_ids, "working memory must cite the run evidence"
-    assert working.detail.run_id == first.run_id
+    service = RepositoryAnalysisService(engine, settings)
+    first = service.create(_input("trace the startup path", "m05-f1"))
+    service.execute(first.run_id)
+    assert service.store.spec(first.run_id).run_status == "succeeded"
+    with engine.transaction() as conn:
+        assert conn.execute(
+            "SELECT count(*) AS n FROM knowledge.memory_records WHERE memory_kind='working'"
+        ).fetchone()["n"] == 0
+        details = conn.execute("SELECT count(*) AS n FROM knowledge.memory_working").fetchone()
+        assert details["n"] == 0
+        receipts = conn.execute(
+            "SELECT evidence_id FROM app.repo_tool_calls WHERE run_id=%s "
+            "AND evidence_id IS NOT NULL",
+            (first.run_id,),
+        ).fetchall()
+        assert receipts

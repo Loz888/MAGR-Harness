@@ -358,6 +358,9 @@ class MemoryStore:
                 "MEMORY_SCOPE_DENIED", "Memory repository is outside this scope", 403
             )
 
+        if draft.memory_kind == "working":
+            raise DomainError("MEMORY_WORKING_EPHEMERAL", "Working memory is run-local", 422)
+
     def _authorize_record(self, record: MemoryRecord, actor: str) -> None:
         if (
             record.project_id != self.settings.project_id

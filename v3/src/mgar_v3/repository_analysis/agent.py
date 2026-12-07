@@ -20,7 +20,7 @@ from mgar_v3.context.builder import (
     MemoryNote,
     RemainingBudget,
 )
-from mgar_v3.context.compactor import Observation, PermissionSnapshot, estimate_tokens
+from mgar_v3.context.compactor import PermissionSnapshot, estimate_tokens
 from mgar_v3.context.policy import ContextPolicy, analysis_input_bound
 from mgar_v3.domain import DomainError
 from mgar_v3.repository_analysis.domain import (
@@ -31,6 +31,7 @@ from mgar_v3.repository_analysis.domain import (
     ToolCall,
     ToolObservation,
 )
+from mgar_v3.repository_analysis.memory_loop import AnalysisMemory
 from mgar_v3.repository_analysis.report import (
     ReportVerification,
     insufficient_report,
@@ -77,7 +78,6 @@ class AnalysisState(TypedDict, total=False):
     stop_reason: str | None
     finished: bool
     known_failures: list[dict[str, Any]]
-    working_memory_id: str | None
     memory_write: dict[str, Any] | None
     seen_tools: dict[str, dict[str, Any]]
     seen_results: list[str]
@@ -800,7 +800,7 @@ class RepoAnalysisAgent:
         max_tokens: int | None = None,
         recent_window: int = 6,
     ) -> dict[str, Any]:
-        observations = [Observation.from_mapping(item) for item in state.get("history", [])]
+        observations = AnalysisMemory.record_working(spec, state.get("history", []))
         evidence = [
             EvidenceRef(
                 evidence_id=item.evidence_id,
@@ -984,7 +984,6 @@ class RepoAnalysisAgent:
         history = list(state.get("history", []))
         evidence = list(state.get("evidence", []))
         known_failures = list(state.get("known_failures") or [])
-        observed: list[dict[str, Any]] = []
         seen_tools = dict(state.get("seen_tools") or {})
         seen_results = list(state.get("seen_results") or [])
         source_coverage = {
@@ -1056,7 +1055,6 @@ class RepoAnalysisAgent:
                     progress = progress or changed
                     if changed:
                         history.append(cached)
-                        observed.append(cached)
                     elif not any(
                         item.get("evidence_id") == cached["evidence_id"] for item in history
                     ):
@@ -1214,7 +1212,6 @@ class RepoAnalysisAgent:
             elif result_key not in seen_results:
                 progress = True
                 seen_results.append(result_key)
-            observed.append(item)
             if evidence_id is not None:
                 evidence.append(item)
         stalled = 0 if progress else int(state.get("no_progress_rounds", 0)) + 1
@@ -1230,22 +1227,12 @@ class RepoAnalysisAgent:
                     "no_progress_rounds": stalled,
                 },
             )
-        working_memory_id: str | None = None
-        memory = self._memory()
-        if memory is not None and observed:
-            try:
-                record = memory.record_working(spec, observed)
-            except DomainError:
-                record = None
-            if record is not None:
-                working_memory_id = str(record.memory_id)
         return {
             **state,
             "history": history,
             "evidence": evidence,
             "pending_calls": [],
             "known_failures": known_failures,
-            "working_memory_id": working_memory_id,
             "seen_tools": seen_tools,
             "seen_results": seen_results[-1024:],
             "source_coverage": source_coverage,

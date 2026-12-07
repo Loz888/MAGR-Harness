@@ -315,10 +315,13 @@ def test_working_memory_never_becomes_a_cross_task_fact(
     spec_a = _spec(
         settings, run_id=run_a, ticket_id=ticket_a, thread_id=thread_a, commit=COMMIT_A
     )
-    analysis.record_working(
+    before = {p for p in settings.artifact_root.rglob("*") if p.is_file()}
+    view = analysis.record_working(
         spec_a,
         [{"tool": "shell", "reference": "pytest", "error_code": "NoneType"}],
     )
+    assert [(note.reference, note.error_code) for note in view] == [("pytest", "NoneType")]
+    assert {p for p in settings.artifact_root.rglob("*") if p.is_file()} == before
     spec_b = _spec(
         settings, run_id=run_b, ticket_id=ticket_b, thread_id=thread_b, commit=COMMIT_B
     )

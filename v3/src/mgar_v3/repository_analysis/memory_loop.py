@@ -13,15 +13,15 @@ the agent's capabilities.
 from __future__ import annotations
 
 import hashlib
-import json
 import re
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any, Literal, cast
 from uuid import UUID
 
 from pydantic import Field
 
+from mgar_v3.context.compactor import Observation
 from mgar_v3.domain import DomainError, Model
 from mgar_v3.memory import (
     EpisodicDetail,
@@ -35,11 +35,9 @@ from mgar_v3.memory import (
     WorkingDetail,
     execution_candidate,
 )
-from mgar_v3.memory.model import MemoryDraft
 from mgar_v3.repository_analysis.domain import AnalysisSpec
 from mgar_v3.settings import Settings
 
-_WORKING_TTL = timedelta(hours=2)
 _SUMMARY_LIMIT = 600
 _PLAN_HINT_LIMIT = 3
 _INJECTION = re.compile(
@@ -256,61 +254,12 @@ class AnalysisMemory:
         return advisories
 
     # -- working memory --------------------------------------------------
+    @staticmethod
     def record_working(
-        self, spec: AnalysisSpec, observations: Sequence[dict[str, Any]]
-    ) -> MemoryRecord | None:
-        if not observations:
-            return None
-        scoped, store, _, _ = self._view(spec)
-        payload = {
-            "run_id": str(spec.run_id),
-            "commit": spec.commit,
-            "observations": [
-                {
-                    "tool": str(item.get("tool") or ""),
-                    "reference": str(item.get("reference") or ""),
-                    "evidence_id": item.get("evidence_id"),
-                    "error_code": item.get("error_code"),
-                }
-                for item in observations[-20:]
-            ],
-        }
-        text = json.dumps(payload, ensure_ascii=False, sort_keys=True)[:4000]
-        summary_hash = self._artifact(text)
-        evidence_ids = [
-            UUID(str(item["evidence_id"]))
-            for item in observations
-            if item.get("evidence_id")
-        ]
-        draft = MemoryDraft(
-            project_id=scoped.project_id,
-            repository=spec.repository,
-            commit=spec.commit,
-            actor=scoped.local_actor,
-            memory_kind="working",
-            scope="commit",
-            subject_key=f"run:{spec.run_id}",
-            summary_hash=summary_hash,
-            evidence_ids=list(dict.fromkeys(evidence_ids))[:64],
-            confidence=0.5,
-            verification_status="supported",
-            detail=WorkingDetail(
-                run_id=spec.run_id,
-                expires_at=datetime.now(UTC) + _WORKING_TTL,
-            ),
-        )
-        try:
-            current = store.current(
-                memory_kind="working",
-                scope="commit",
-                subject_key=draft.subject_key,
-                commit=spec.commit,
-            )
-            if current is not None:
-                return store.supersede(current.memory_id, draft)
-            return store.create(draft)
-        except DomainError:
-            return None
+        spec: AnalysisSpec, observations: Sequence[dict[str, Any]]
+    ) -> list[Observation]:
+        """Build the request-local view from this run's checkpointed observations."""
+        return [Observation.from_mapping(item) for item in observations]
 
     # -- verification ----------------------------------------------------
     def after_verification(

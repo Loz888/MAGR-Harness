@@ -212,13 +212,12 @@ def test_migration_is_additive_and_keeps_the_legacy_table(settings: Settings):
         assert {"memory_id", "summary_hash", "evidence_ids", "revoked_at"} <= legacy_columns
 
 
-def test_four_kinds_share_one_identity_model(
+def test_long_term_kinds_share_one_identity_model(
     settings: Settings, artifacts: dict[str, str], store: MemoryStore
 ):
     ticket_id, run_id = _scope(settings)
     now = datetime.now(UTC)
     details = [
-        WorkingDetail(run_id=run_id, expires_at=now + timedelta(hours=1)),
         EpisodicDetail(
             ticket_id=ticket_id,
             run_id=run_id,
@@ -241,11 +240,10 @@ def test_four_kinds_share_one_identity_model(
             )
         )
         for kind, detail in zip(
-            ("working", "episodic", "semantic", "procedural"), details, strict=True
+            ("episodic", "semantic", "procedural"), details, strict=True
         )
     ]
     assert [record.memory_kind for record in records] == [
-        "working",
         "episodic",
         "semantic",
         "procedural",
@@ -253,10 +251,9 @@ def test_four_kinds_share_one_identity_model(
     assert {record.subject_key for record in records} == {"duplicate-count"}
     assert all(record.repository == settings.repository.lower() for record in records)
     assert all(record.scope == "repository" for record in records)
-    assert isinstance(records[0].detail, WorkingDetail)
-    assert isinstance(records[1].detail, EpisodicDetail)
-    assert isinstance(records[2].detail, SemanticDetail)
-    assert isinstance(records[3].detail, ProceduralDetail)
+    assert isinstance(records[0].detail, EpisodicDetail)
+    assert isinstance(records[1].detail, SemanticDetail)
+    assert isinstance(records[2].detail, ProceduralDetail)
     assert {record.memory_id for record in store.recall()} == {
         record.memory_id for record in records
     }
@@ -510,32 +507,19 @@ def test_working_memory_expiry_is_excluded_from_recall(
 ):
     _, run_id = _scope(settings)
     now = datetime.now(UTC)
-    expired = store.create(
-        _draft(
+    for name, ttl in (("expired-focus", -1), ("live-focus", 5)):
+        draft = _draft(
             settings,
             artifacts,
             kind="working",
-            subject="expired-focus",
-            detail=WorkingDetail(run_id=run_id, expires_at=now - timedelta(minutes=1)),
+            subject=name,
+            detail=WorkingDetail(run_id=run_id, expires_at=now + timedelta(minutes=ttl)),
         )
-    )
-    live = store.create(
-        _draft(
-            settings,
-            artifacts,
-            kind="working",
-            subject="live-focus",
-            detail=WorkingDetail(run_id=run_id, expires_at=now + timedelta(minutes=5)),
-        )
-    )
-    assert [record.memory_id for record in store.recall(memory_kinds=["working"])] == [
-        live.memory_id
-    ]
-    assert store.get(expired.memory_id).status == "active"
-    assert (
-        store.current(memory_kind="working", scope="repository", subject_key="expired-focus")
-        is None
-    )
+        with pytest.raises(DomainError) as exc:
+            store.create(draft)
+        assert exc.value.code == "MEMORY_WORKING_EPHEMERAL"
+        assert store.current(memory_kind="working", scope="repository", subject_key=name) is None
+    assert store.recall(memory_kinds=["working"]) == []
 
 
 def test_references_evidence_and_verification_are_checked(
