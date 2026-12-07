@@ -263,6 +263,7 @@ def rehearsal() -> Path:
         assert dry["dry_run"] and inv["namespaces"][0]["eligible"] == 1
         built, _ = cli("index-build", "--manifest", manifest)
         gen = built["generation_id"]
+        assert built["generations"][0]["previous_generation"] is None
         verified, _ = cli("index-verify", "--generation", gen)
         assert verified["eligible"] == 1
         wrong, _ = cli("search", "--query", "cobalt", expected=1)
@@ -274,6 +275,7 @@ def rehearsal() -> Path:
         assert hits["generation_id"] == gen and hits["hits"] == preview["hits"]
         built2, _ = cli("index-build", "--manifest", manifest)
         gen2 = built2["generation_id"]
+        assert built2["generations"][0]["previous_generation"] == gen
         cli("index-verify", "--generation", gen2)
         cli("index-activate", "--generation", gen2, "--expected-active", gen)
         cli("cleanup-index", "--generation", gen)
@@ -307,6 +309,10 @@ def rehearsal() -> Path:
             assert c.execute(
                 "SELECT count(*) FROM knowledge.memory_index_sources WHERE kind='procedural'"
             ).fetchone() == (0,)
+            assert c.execute(
+                "SELECT status,stale_reason FROM knowledge.memory_records "
+                "WHERE memory_kind='procedural'"
+            ).fetchall() == [("stale", "PENDING_V2_VALIDATION")]
             history = c.execute(
                 "SELECT status,count(*) FROM knowledge.snapshots GROUP BY 1 ORDER BY 1"
             ).fetchall()

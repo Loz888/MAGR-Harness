@@ -127,7 +127,8 @@ def run(args: argparse.Namespace, settings: Settings) -> dict[str, Any]:
     if name in ("index-build", "backfill"):
         manifest = json.loads(args.manifest.read_text())
         expected = manifest.pop("inventory_hash")
-        authorized = {tuple(i["namespace"]) for i in inventory(index)["namespaces"]}
+        current_inventory = inventory(index)
+        authorized = {tuple(i["namespace"]) for i in current_inventory["namespaces"]}
         selected = {tuple(i["namespace"]) for i in manifest["namespaces"]}
         if not selected.issubset(authorized):
             raise DomainError(
@@ -136,6 +137,12 @@ def run(args: argparse.Namespace, settings: Settings) -> dict[str, Any]:
         if expected != digest(manifest) or manifest["project"] != settings.project_id:
             raise DomainError("MEMORY_INVENTORY_INVALID", "Inventory or project changed.", 409)
         if name == "backfill" and args.dry_run:
+            if any(key != "valid" for key in current_inventory["eligible_source_cas"]):
+                raise DomainError(
+                    "MEMORY_SOURCE_CAS_UNREADABLE",
+                    "Inspect eligible_source_cas in the current inventory.",
+                    409,
+                )
             return {
                 "dry_run": True,
                 "namespaces": manifest["namespaces"],
@@ -144,10 +151,19 @@ def run(args: argparse.Namespace, settings: Settings) -> dict[str, Any]:
         built = []
         for scope in manifest["namespaces"] or [{"namespace": index.namespace}]:
             ns = scope["namespace"]
+            pointer = index.status(ns)
             gen = index.create(ns)
             while index.step(gen):
                 pass
-            built.append({"namespace": ns, "generation_id": str(gen)})
+            built.append(
+                {
+                    "namespace": ns,
+                    "generation_id": str(gen),
+                    "previous_generation": str(pointer["generation_id"])
+                    if pointer["generation_id"]
+                    else None,
+                }
+            )
         return {
             "generations": built,
             "generation_id": built[0]["generation_id"] if len(built) == 1 else None,
