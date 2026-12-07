@@ -14,8 +14,8 @@ from mgar_v3.agents.data import provision
 from mgar_v3.coordination.engine import Engine
 from mgar_v3.domain import digest
 from mgar_v3.evidence.artifacts import ArtifactStore
+from mgar_v3.rag.bge import BGEClient
 from mgar_v3.rag.domain import Search, Upload
-from mgar_v3.rag.embedding import SpacyEmbedding
 from mgar_v3.rag.rank import train
 from mgar_v3.settings import ROOT, Settings
 from mgar_v3.store.migrate import migrate
@@ -129,7 +129,7 @@ def main() -> None:
     args = parser.parse_args()
     if args.action == "train":
         pairs = json.loads((ROOT / "config/r4-rank-training.json").read_text())
-        value = train(pairs, SpacyEmbedding(), ROOT / ".local/models/reranker-linear.json")
+        value = train(pairs, BGEClient(Settings()), ROOT / ".local/models/reranker-bge-linear.json")
         print(json.dumps({k: v for k, v in value.items() if k != "weights"}))
         return
     settings = Settings()

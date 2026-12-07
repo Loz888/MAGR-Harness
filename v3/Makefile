@@ -51,7 +51,7 @@ rag-models:
 	UV_PROJECT_ENVIRONMENT="$(CURDIR)/.local/bge-runtime" $(UV) sync --frozen --project config/bge-runtime
 	$(RUNTIME_RUN) mgar memory model-prepare --model BAAI/bge-m3 --output .local/models/bge-lock.json
 rag-train:
-	$(RUNTIME_RUN) --extra rag-models python scripts/r4.py train
+	$(RUNTIME_RUN) python scripts/r4.py train
 rag-demo:
 	$(RUNTIME_RUN) python scripts/r4.py seed
 rag-eval:
