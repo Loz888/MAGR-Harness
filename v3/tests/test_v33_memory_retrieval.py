@@ -196,7 +196,7 @@ def test_relevant_memory_returns_evidence_confidence_and_version(settings: Setti
     hit = result.hits[0]
     assert hit.evidence_ids == [evidence_id]
     assert hit.source_uris == ["repo://src/app.py"]
-    assert hit.verification_status == "verified"
+    assert hit.verification_status == "supported"
     assert hit.confidence == pytest.approx(0.8)
     assert hit.score > 0
     assert hit.version_status == "repository"
@@ -456,7 +456,9 @@ def test_unverified_sources_excluded_from_active_rankings(settings: Settings) ->
 
     assert [hit.memory_id for hit in hits] == [verified.memory_id]
     assert MemoryStore(settings).get(unverified.memory_id).verification_status == "unverified"
-    assert hits[0].source_validity == 1.0
+    assert hits[0].source_validity == source_validity(
+        "supported", evidence_count=1, artifact_count=1
+    )
     now = datetime.now(UTC)
     assert source_validity("verified", evidence_count=1, artifact_count=1) > source_validity(
         "supported", evidence_count=0, artifact_count=0

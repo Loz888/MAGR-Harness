@@ -56,7 +56,7 @@ class MemoryStore:
         self._authorize_draft(draft, actor)
         memory_id = uuid4()
         with self._connection() as conn:
-            self._check_references(conn, draft)
+            draft = self._direct_draft(conn, draft)
             try:
                 self._insert(conn, memory_id, draft)
             except psycopg.errors.UniqueViolation as exc:
@@ -236,7 +236,7 @@ class MemoryStore:
                     "a superseding memory must keep the same identity",
                     409,
                 )
-            self._check_references(conn, draft)
+            draft = self._direct_draft(conn, draft)
             updated = conn.execute(
                 "UPDATE knowledge.memory_records SET status='superseded', superseded_by=%s "
                 "WHERE memory_id=%s AND status IN ('active','stale') RETURNING memory_id",
@@ -399,6 +399,18 @@ class MemoryStore:
         if row is None:
             raise _not_found()
         return row
+
+    def _direct_draft(self, conn: Connection, draft: MemoryDraft) -> MemoryDraft:
+        self._check_references(conn, draft)
+        if draft.memory_kind == "procedural":
+            raise DomainError(
+                "MEMORY_PROMOTION_REQUIRED",
+                "Active procedures require independently verified promotion",
+                409,
+            )
+        if draft.verification_status == "verified":
+            return draft.model_copy(update={"verification_status": "supported"})
+        return draft
 
     def _check_references(self, conn: Connection, draft: MemoryDraft) -> None:
         self._require_artifact(conn, draft.summary_hash)
@@ -682,7 +694,7 @@ def _legacy_record(row: Row) -> MemoryRecord:
         evidence_ids=evidence_ids,
         artifact_hashes=[str(row["report_hash"])],
         confidence=1.0,
-        verification_status="verified" if evidence_ids else "supported",
+        verification_status="supported",
         detail=EpisodicDetail(
             ticket_id=UUID(str(row["ticket_id"])),
             run_id=UUID(str(row["run_id"])),
