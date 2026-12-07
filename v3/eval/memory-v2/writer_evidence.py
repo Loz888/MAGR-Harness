@@ -48,7 +48,10 @@ class Recorder:
     @pytest.hookimpl(hookwrapper=True)
     def pytest_runtest_makereport(self, item, call):
         report = (yield).get_result()
-        if call.when != "call" or item.path.name not in {"test_mi2_admission.py", "test_mi2_service.py"}:
+        if call.when != "call" or item.path.name not in {
+            "test_mi2_admission.py", "test_mi2_service.py",
+            "test_mi2_service_promotion.py", "test_mi2_workbench.py",
+        }:
             return
         settings = item.funcargs.get("settings")
         if settings is None:
