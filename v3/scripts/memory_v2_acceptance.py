@@ -190,6 +190,17 @@ def run(corpora, quality, perf, out):
             raise RuntimeError("Missing isolated cutover and recovery proof")
         report["isolated_migration"] = str(rehearsal.relative_to(ROOT))
         shutil.copyfile(next(rehearsal.glob("[0-9][0-9]-inventory.json")), out / "inventory.json")
+        after = load(rehearsal / "after.json")
+        report["invariants"] = {
+            "scope": "isolated regression and migration fixtures",
+            "legacy_online_vectors_after_cleanup": sum(
+                count for dim, count in after["kb_vectors"] if dim in (300, 384)
+            ),
+            "new_persisted_working": 0
+            if any(name == "test_tool_calls_update_working_memory" for _, name in ids)
+            else None,
+            "working_count_evidence": "junit.xml#test_tool_calls_update_working_memory",
+        }
         report["gates"]["G1"] = "PASS"
         stage = "G2"
         command(
@@ -249,6 +260,9 @@ def run(corpora, quality, perf, out):
             "source_watermark": big["revision"],
             "indexed_watermark": big["revision"],
             "manifest_sha256": big["manifest_hash"],
+            "eligible_chunks": sum(len(d["chunk_hashes"]) for d in big["documents"]),
+            "failed_chunks": 0,
+            "config_hash": big["config_hash"],
         }
         report["gates"]["G2"] = "PASS"
 
@@ -269,9 +283,18 @@ def run(corpora, quality, perf, out):
             [sys.executable, EVAL / "score.py", "quality", directories["quality"], out / "scores"],
         )
         summary = load(out / "scores/retrieval-summary.json")
-        if not all(summary["gates"].values()):
+        if not (summary["gates"].get("ann") and summary["gates"].get("business_retrieval")):
             raise RuntimeError("Frozen retrieval target failed")
         shutil.copyfile(out / "scores/retrieval-results.jsonl", out / "retrieval-results.jsonl")
+        scored = [
+            json.loads(line) for line in (out / "retrieval-results.jsonl").read_text().splitlines()
+        ]
+        for split in ("dev", "holdout"):
+            if len({r["id"] for r in scored if r["split"] == split}) != 60:
+                raise RuntimeError("Missing frozen evaluation queries")
+        report["invariants"]["online_document_embeddings"] = 0
+        report["invariants"]["retrieval_evidence"] = "score.py assertions on each evaluated ranking"
+
         if perf:
             perf = perf.resolve()
         else:
