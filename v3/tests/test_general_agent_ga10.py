@@ -226,6 +226,17 @@ def test_browser_memory_requires_account_and_csrf_and_hides_other_users(
             assert bob.get(path, headers=bob_headers).status_code == 404
             assert expect(bob.get(MEMORY, headers=bob_headers)) == []
             drain_personal(engine, monkeypatch)
-            assert expect(alice.get(MEMORY, headers=headers, params={"q": "markdown"})) == [record]
+            response = alice.get(
+                MEMORY, headers=headers, params={"q": "markdown", "wait_through_revision": 1}
+            )
+            assert expect(response) == [record]
+            assert response.headers["X-MAGR-Memory-Freshness"] == "current"
+            assert response.headers["X-MAGR-Memory-Indexed-Revision"] == "1"
+            pending = alice.get(
+                MEMORY,
+                headers=headers,
+                params={"q": "markdown", "wait_through_revision": 2, "timeout_seconds": 0},
+            )
+            assert pending.status_code == 503 and "MEMORY_INDEX_NOT_READY" in pending.text
             expect(alice.delete(path, headers=headers, params={"expected_version": 1}), 204)
             assert alice.get(path, headers=headers).status_code == 404

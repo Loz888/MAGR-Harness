@@ -170,6 +170,8 @@ class MemoryRetriever:
         commit: str | None = None,
         memory_kinds: Sequence[MemoryKind] | None = None,
         current_only: bool = False,
+        wait_through_revision: int | None = None,
+        timeout_seconds: float = 5,
         top_k: int = 8,
         actor: str | None = None,
     ) -> MemorySearchResult:
@@ -184,6 +186,8 @@ class MemoryRetriever:
             actor=self.store._actor(actor),
             kinds=memory_kinds,
             current_only=current_only,
+            wait_through_revision=wait_through_revision,
+            timeout_seconds=timeout_seconds,
             scope=scope,
             commit=commit,
         )

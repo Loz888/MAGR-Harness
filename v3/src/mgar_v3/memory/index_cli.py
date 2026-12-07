@@ -44,6 +44,8 @@ def register(commands: argparse._SubParsersAction[Any]) -> None:
             sub.add_argument("--timeout-seconds", default=30, type=float)
         if name == "search":
             sub.add_argument("--query", required=True)
+            sub.add_argument("--wait-through-revision", type=int)
+            sub.add_argument("--timeout-seconds", type=float, default=5)
             sub.add_argument("--top-k", default=8, type=int)
             sub.add_argument("--mode", choices=["hybrid", "bm25", "dense"], default="hybrid")
             sub.add_argument("--evaluation-only", action="store_true")
@@ -70,17 +72,47 @@ def inventory(index: IndexService) -> dict[str, Any]:
             "memory_kind,status,verification_status ORDER BY 1,2,3",
             (settings.project_id, settings.allowed_actors),
         ).fetchall()
+        cas_refs = conn.execute(
+            "SELECT DISTINCT unnest(ARRAY[coalesce(m.summary_hash,l.summary_hash),p.recipe_hash]) "
+            "AS hash FROM knowledge.memory_index_sources s LEFT JOIN knowledge.memory_records m "
+            "USING(memory_id) LEFT JOIN knowledge.memories l USING(memory_id) "
+            "LEFT JOIN knowledge.memory_procedural p USING(memory_id) WHERE "
+            "s.namespace->>0='engineering' AND s.namespace->>1=%s AND s.namespace->>-1=ANY(%s)",
+            (settings.project_id, settings.allowed_actors),
+        ).fetchall()
+        excluded_personal = conn.execute(
+            "SELECT CASE WHEN v.status<>'active' THEN v.status WHEN v.valid_until<=now() THEN "
+            "'expired' ELSE 'no_project_access' END reason,count(*) n FROM "
+            "app.personal_memory_items i JOIN app.personal_memory_versions v ON "
+            "v.memory_id=i.memory_id AND v.version=i.current_version WHERE i.tenant_id=%s AND "
+            "NOT EXISTS (SELECT 1 FROM knowledge.memory_index_sources s WHERE s.namespace="
+            "jsonb_build_array('personal',i.tenant_id,i.user_id) AND s.memory_id=i.memory_id) "
+            "GROUP BY 1 ORDER BY 1",
+            (settings.project_id,),
+        ).fetchall()
         kb = conn.execute(
             "SELECT vector_dims(sc.embedding) dimension,count(*) n FROM "
             "knowledge.snapshot_chunks sc "
             "JOIN knowledge.snapshots snap USING(snapshot_id) WHERE snap.project_id=%s "
-            "GROUP BY 1 ORDER BY 1",
-            (settings.project_id,),
+            "AND snap.actor=ANY(%s) GROUP BY 1 ORDER BY 1",
+            (settings.project_id, settings.allowed_actors),
         ).fetchall()
+    cas_summary: dict[str, int] = {}
+    for ref in cas_refs:
+        if not ref["hash"]:
+            continue
+        try:
+            index.cas.read(ref["hash"])
+            reason = "valid"
+        except (DomainError, OSError) as exc:
+            reason = exc.code if isinstance(exc, DomainError) else "ARTIFACT_IO_ERROR"
+        cas_summary[reason] = cas_summary.get(reason, 0) + 1
     result = {
         "project": settings.project_id,
         "namespaces": scopes,
         "excluded_engineering": reasons,
+        "excluded_personal": excluded_personal,
+        "eligible_source_cas": cas_summary,
         "knowledge_vectors": kb,
         "config": CONFIG,
     }
@@ -140,5 +172,10 @@ def run(args: argparse.Namespace, settings: Settings) -> dict[str, Any]:
             "MEMORY_EVALUATION_SCOPE", "An evaluation query requires a generation.", 422
         )
     return index.search_engineering(
-        args.query, args.top_k, evaluation_generation=args.generation, mode=args.mode
+        args.query,
+        args.top_k,
+        evaluation_generation=args.generation,
+        mode=args.mode,
+        wait_through_revision=args.wait_through_revision,
+        timeout_seconds=args.timeout_seconds,
     )

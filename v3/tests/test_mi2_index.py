@@ -299,3 +299,108 @@ def test_permission_removal_stops_indexing_and_regrant_rebuilds(engine, monkeypa
     while service.run_once():
         pass
     assert engine.personal_memory.recall(alice, project="north", query="Retention") == [item]
+
+
+def test_expiration_hides_parent_and_removes_derived_chunks_once(engine, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from mi2_index_fixtures import drain_personal
+    from test_general_agent_ga10 import fact
+    from test_general_agent_ga10 import seed as accounts
+
+    alice, _, _ = accounts(engine)
+    item = engine.personal_memory.create(
+        alice,
+        fact("north", "retention", "seven").model_copy(
+            update={"valid_until": datetime.now(UTC) + timedelta(days=1)}
+        ),
+    )
+    encoder = drain_personal(engine, monkeypatch)
+    service = IndexService(engine.settings, encoder)
+    ns = ["personal", engine.settings.project_id, str(alice)]
+    before = service.status(ns)
+    assert engine.personal_memory.recall(alice, project="north", query="seven") == [item]
+    # Exercise the real database validity predicate without a wall-clock race.
+    with engine.transaction() as c:
+        c.execute(
+            "UPDATE app.personal_memory_versions SET valid_until=now()-interval '1 min' "
+            "WHERE memory_id=%s AND version=1",
+            (item.memory_id,),
+        )
+    assert engine.personal_memory.recall(alice, project="north", query="seven") == []
+    assert service.run_once()
+    assert service.verify(before["generation_id"])["eligible"] == 0
+    assert not service.run_once()
+    assert service.status(ns)["source_revision"] == before["source_revision"] + 1
+
+
+def test_unpublished_source_fails_closed_and_never_encodes_invalid_cas(settings):
+    index = IndexService(settings, Encoder())
+    ids = seed(index, ["intact"])
+    gen = index.create()
+    idx = hashlib.sha256(b"intact").hexdigest()
+    index.cas.path(idx).write_bytes(b"damaged")
+    with pytest.raises(DomainError) as exc:
+        index.step(gen)
+    assert exc.value.code == "ARTIFACT_CORRUPTED"
+    assert index.encoder.document_count == 0
+    with pytest.raises(DomainError) as err:
+        index.verify(gen)
+    assert err.value.code == "MEMORY_INDEX_NOT_READY"
+    with index.connect() as c:
+        assert (
+            c.execute(
+                "SELECT memory_id FROM knowledge.memory_index_inputs WHERE generation_id=%s", (gen,)
+            ).fetchone()["memory_id"]
+            == ids[0]
+        )
+
+
+def test_pre_activation_verify_rechecks_source_bytes(settings):
+    index = IndexService(settings, Encoder())
+    seed(index, ["original"])
+    generation = index.create()
+    assert index.step(generation)
+    key = hashlib.sha256(b"original").hexdigest()
+    index.cas.path(key).unlink()
+    with pytest.raises(DomainError) as exc:
+        index.verify(generation)
+    assert exc.value.code == "ARTIFACT_MISSING"
+    with pytest.raises(DomainError) as blocked:
+        index.activate(generation, None)
+    assert blocked.value.code == "MEMORY_ACTIVATION_CONFLICT"
+
+
+def test_query_bind_after_encoding_sees_whole_new_generation(settings):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    encoder = Encoder()
+    service = IndexService(settings, encoder)
+    seed(service, ["receipt"])
+    old, _ = build(service)
+    new = service.create()
+    while service.step(new):
+        pass
+    service.verify(new)
+    waiting, resume = Event(), Event()
+    original = encoder.encode_queries
+
+    def pause(texts):
+        waiting.set()
+        assert resume.wait(10)
+        return original(texts)
+
+    encoder.encode_queries = pause
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        query = pool.submit(service.search_engineering, "receipt")
+        assert waiting.wait(5)
+        try:
+            service.activate(new, old)
+            service.cleanup(old)
+        finally:
+            resume.set()
+        result = query.result(timeout=10)
+    assert result["generation_id"] == str(new)
+    assert len(result["hits"]) == 1 and "receipt" in result["hits"][0]["snippet"]
+    assert encoder.query_count == 1

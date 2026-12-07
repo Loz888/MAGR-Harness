@@ -150,7 +150,9 @@ class IndexService:
         if (gen["signature"], gen["config_hash"]) != (self.encoder.signature, CONFIG_HASH):
             raise _error("MEMORY_INDEX_SIGNATURE_MISMATCH")
 
-    def _generation(self, c: Conn, generation: UUID, *, lock: bool = False) -> Row:
+    def _generation(
+        self, c: Conn, generation: UUID, *, lock: bool = False, check_signature: bool = True
+    ) -> Row:
         gen = c.execute(
             "SELECT * FROM knowledge.memory_index_generations WHERE generation_id=%s"
             + (" FOR UPDATE" if lock else ""),
@@ -159,7 +161,8 @@ class IndexService:
         if gen is None:
             raise _error("MEMORY_GENERATION_UNKNOWN", 404)
         self._scope(gen["namespace"])
-        self._signature(gen)
+        if check_signature:
+            self._signature(gen)
         return gen
 
     @staticmethod
@@ -370,8 +373,30 @@ class IndexService:
         )
 
     def verify(self, generation: UUID) -> Row:
+        # Verify recoverable parents independently from the copies stored in the
+        # search tables. Disk reads and checksums do not hold namespace locks.
+        with self.connect() as c:
+            c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            snapshot = self._generation(c, generation)
+            if c.execute(
+                "SELECT 1 FROM knowledge.memory_index_inputs WHERE generation_id=%s LIMIT 1",
+                (generation,),
+            ).fetchone():
+                raise _error("MEMORY_INDEX_NOT_READY")
+            parents = c.execute(
+                "SELECT DISTINCT unnest(ARRAY[m.summary_hash,p.recipe_hash]) AS hash "
+                "FROM knowledge.memory_search_documents d JOIN knowledge.memory_records m "
+                "USING(memory_id) LEFT JOIN knowledge.memory_procedural p USING(memory_id) "
+                "WHERE d.generation_id=%s AND %s='engineering'",
+                (generation, snapshot["namespace"][0]),
+            ).fetchall()
+        for parent in parents:
+            if parent["hash"]:
+                self.cas.read(parent["hash"])
         with self.connect() as c:
             gen = self._generation(c, generation, lock=True)
+            if gen["indexed_revision"] != snapshot["indexed_revision"]:
+                raise _error("MEMORY_INDEX_NOT_READY")
             ns = gen["namespace"]
             counter = c.execute(
                 "SELECT revision FROM knowledge.memory_namespace_revisions "
@@ -397,19 +422,19 @@ class IndexService:
             if mismatch:
                 raise _error("MEMORY_COVERAGE_MISMATCH")
             docs = c.execute(
-                "SELECT d.memory_id,d.version,d.raw_hash,d.projection_hash,d.chunk_hashes,"
-                "array_agg(c.content_hash ORDER BY c.ordinal) AS actual,"
-                "encode(sha256(convert_to(string_agg(c.body,'' ORDER BY c.ordinal),'UTF8')),'hex') "
-                "AS reconstructed,bool_and(c.content_hash=encode(sha256(convert_to(c.body,'UTF8')),"
-                "'hex') AND c.doc_length=(SELECT coalesce(sum(tf),0) FROM "
-                "knowledge.memory_term_postings p "
-                "WHERE "
-                "(p.generation_id,p.memory_id,p.ordinal)=(c.generation_id,c.memory_id,c.ordinal))) ok "
+                "WITH lengths AS MATERIALIZED (SELECT memory_id,ordinal,sum(tf) AS n "
+                "FROM knowledge.memory_term_postings WHERE generation_id=%s "
+                "GROUP BY memory_id,ordinal) SELECT d.memory_id,d.version,d.raw_hash,"
+                "d.projection_hash,d.chunk_hashes,array_agg(c.content_hash ORDER BY c.ordinal) "
+                "AS actual,encode(sha256(convert_to(string_agg(c.body,'' ORDER BY c.ordinal),"
+                "'UTF8')),'hex') AS reconstructed,bool_and(c.content_hash=encode(sha256("
+                "convert_to(c.body,'UTF8')),'hex') AND c.doc_length=coalesce(lengths.n,0)) ok "
                 "FROM knowledge.memory_search_documents d LEFT JOIN "
                 "knowledge.memory_search_chunks c "
-                "USING(generation_id,memory_id) WHERE d.generation_id=%s GROUP BY d.generation_id,"
-                "d.memory_id ORDER BY d.memory_id",
-                (generation,),
+                "USING(generation_id,memory_id) LEFT JOIN lengths USING(memory_id,ordinal) "
+                "WHERE d.generation_id=%s GROUP BY d.generation_id,d.memory_id "
+                "ORDER BY d.memory_id",
+                (generation, generation),
             ).fetchall()
             if any(
                 r["actual"] != r["chunk_hashes"]
@@ -482,7 +507,7 @@ class IndexService:
 
     def cleanup(self, generation: UUID) -> None:
         with self.connect() as c:
-            gen = self._generation(c, generation, lock=True)
+            gen = self._generation(c, generation, lock=True, check_signature=False)
             if gen["state"] == "retired":
                 return
             if gen["state"] != "retiring":
@@ -503,16 +528,34 @@ class IndexService:
         with self.connect() as c:
             row = c.execute(
                 "SELECT n.revision source_revision,n.pointer_version,g.generation_id,"
-                "g.indexed_revision,g.signature,g.error_code FROM "
-                "knowledge.memory_namespace_revisions n LEFT JOIN "
-                "knowledge.memory_index_generations g ON g.namespace=n.namespace "
-                "AND g.state='active' WHERE n.namespace=%s",
+                "g.indexed_revision,g.signature,g.error_code,b.generation_id building_generation,"
+                "b.base_revision,b.error_code build_error,b.next_attempt build_next_attempt,"
+                "(SELECT count(*) FROM knowledge.memory_index_inputs i WHERE "
+                "i.generation_id=b.generation_id) pending_inputs,n.revision-coalesce("
+                "g.indexed_revision,0) pending_changes FROM knowledge.memory_namespace_revisions n "
+                "LEFT JOIN knowledge.memory_index_generations g ON g.namespace=n.namespace AND "
+                "g.state='active' LEFT JOIN knowledge.memory_index_generations b ON "
+                "b.namespace=n.namespace AND b.state='building' WHERE n.namespace=%s",
                 (Jsonb(ns),),
             ).fetchone()
         return row or {"source_revision": 0, "generation_id": None, "indexed_revision": None}
 
     def run_once(self) -> bool:
         with self.connect() as c:
+            c.execute(
+                "WITH expired AS (SELECT i.memory_id,v.version FROM app.personal_memory_items i "
+                "JOIN app.personal_memory_versions v ON v.memory_id=i.memory_id AND "
+                "v.version=i.current_version WHERE i.tenant_id=%s AND v.status='active' "
+                "AND v.valid_until<=now() AND NOT EXISTS (SELECT 1 FROM "
+                "knowledge.personal_memory_index_expirations x WHERE "
+                "(x.memory_id,x.version)=(i.memory_id,v.version)) ORDER BY v.valid_until LIMIT 64),"
+                "receipts AS (INSERT INTO knowledge.personal_memory_index_expirations "
+                "SELECT * FROM expired ON CONFLICT DO NOTHING RETURNING memory_id) "
+                "SELECT knowledge.memory_changed(jsonb_build_array('personal',i.tenant_id,"
+                "i.user_id),i.memory_id) FROM receipts JOIN app.personal_memory_items i "
+                "USING(memory_id) ORDER BY i.user_id,i.memory_id",
+                (self.settings.project_id,),
+            )
             row = c.execute(
                 "SELECT n.namespace,n.historical,n.pointer_version,g.generation_id,g.state FROM "
                 "knowledge.memory_namespace_revisions n LEFT JOIN "
@@ -572,6 +615,8 @@ class IndexService:
         commit: str | None = None,
         structured: bool = False,
         current_only: bool = False,
+        wait_through_revision: int | None = None,
+        timeout_seconds: float = 5,
         evaluation_generation: UUID | None = None,
         mode: str = "hybrid",
         dense_path: str = "auto",
@@ -580,6 +625,8 @@ class IndexService:
         ns = self.namespace
         ns[-1] = actor or self.settings.local_actor
         self._scope(ns)
+        if wait_through_revision is not None:
+            self.wait(wait_through_revision, timeout_seconds, ns)
         conditions = []
         args: list[Any] = []
         if kinds:

@@ -56,9 +56,12 @@ def register_personal_memory_routes(
         source_project_id: Identifier | None = None,
         include_personal: bool = False,
         q: Annotated[str, Query(max_length=200)] = "",
+        wait_through_revision: Annotated[int | None, Query(ge=0)] = None,
+        timeout_seconds: Annotated[float, Query(ge=0, le=30)] = 5.0,
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
     ) -> Response:
         user = account_user(request)
+        trace: dict[str, object] = {}
         records = _store(request).recall(
             user,
             project=project_id,
@@ -66,10 +69,15 @@ def register_personal_memory_routes(
             include_personal=include_personal,
             query=q,
             limit=limit,
+            wait_through_revision=wait_through_revision,
+            timeout_seconds=timeout_seconds,
+            trace=trace,
         )
-        return JSONResponse(
-            [row.model_dump(mode="json") for row in records], headers={"Cache-Control": "no-store"}
-        )
+        headers = {"Cache-Control": "no-store"}
+        for key, value in trace.items():
+            if value is not None:
+                headers["X-MAGR-Memory-" + key.replace("_", "-")] = str(value)
+        return JSONResponse([row.model_dump(mode="json") for row in records], headers=headers)
 
     @app.get(_BASE + "/{memory_id}", response_model=PersonalMemory)
     def read(

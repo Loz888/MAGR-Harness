@@ -329,6 +329,9 @@ class PersonalMemoryStore:
         include_personal: bool = False,
         query: str = "",
         limit: int = 20,
+        wait_through_revision: int | None = None,
+        timeout_seconds: float = 5,
+        trace: dict[str, Any] | None = None,
     ) -> list[PersonalMemory]:
         if (
             source_project is not None
@@ -338,14 +341,31 @@ class PersonalMemoryStore:
         ):
             raise DomainError("PERSONAL_MEMORY_SCOPE", "记忆检索范围无效。", 422)
         if query.strip():
-            records, _ = self.ranked(
+            records, ranking = self.ranked(
                 user,
                 project=project,
                 source_project=source_project,
                 include_personal=include_personal,
                 query=query,
                 limit=limit,
+                wait_through_revision=wait_through_revision,
+                timeout_seconds=timeout_seconds,
             )
+            if trace is not None:
+                trace.update(
+                    {
+                        k: ranking[k]
+                        for k in (
+                            "mode",
+                            "generation_id",
+                            "source_revision",
+                            "indexed_revision",
+                            "freshness",
+                            "pending_changes",
+                            "degraded_reason",
+                        )
+                    }
+                )
             return records
         with self.engine.transaction() as conn:
             owner = self._account(conn, user)
@@ -357,8 +377,6 @@ class PersonalMemoryStore:
                 "AND (i.project_id IS NOT DISTINCT FROM %s OR "
                 "(%s AND i.project_id IS NULL) OR "
                 "(i.project_id=%s AND v.recall_policy='explicit_projects')) "
-                "AND (strpos(lower(i.subject),lower(%s))>0 OR "
-                "strpos(lower(v.content),lower(%s))>0 OR %s='') "
                 "ORDER BY v.created_at DESC,i.memory_id LIMIT %s",
                 (
                     self.tenant_id,
@@ -366,9 +384,6 @@ class PersonalMemoryStore:
                     project,
                     include_personal,
                     source_project,
-                    query,
-                    query,
-                    query,
                     limit,
                 ),
             ).fetchall()
@@ -384,12 +399,19 @@ class PersonalMemoryStore:
         source_project: str | None = None,
         include_personal: bool = False,
         kinds: tuple[str, ...] | None = None,
+        wait_through_revision: int | None = None,
+        timeout_seconds: float = 5,
     ) -> tuple[list[PersonalMemory], dict[str, Any]]:
         with self.engine.transaction() as conn:
             owner = self._account(conn, user)
             self._project(conn, user, project, owner)
             self._project(conn, user, source_project, owner)
-        result = IndexService(self.engine.settings).search_personal(
+        index = IndexService(self.engine.settings)
+        if wait_through_revision is not None:
+            index.wait(
+                wait_through_revision, timeout_seconds, ["personal", self.tenant_id, str(user)]
+            )
+        result = index.search_personal(
             self.tenant_id, user, project, source_project, include_personal, query, limit, kinds
         )
         hits: list[PersonalMemory] = []
