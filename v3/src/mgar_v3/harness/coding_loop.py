@@ -1657,14 +1657,15 @@ class CodingLoop:
                             if self.project_guidance else (),
                         )
                         history = list(view.messages)
+                        input_estimate = view.estimated_tokens
                         if self.memory_references:
                             remaining = self.context.max_tokens - view.estimated_tokens
                             note = self.memory_references(state.task, remaining)
                             if note is not None:
                                 history.append(note)
+                                input_estimate += estimate_tokens(note)
                         state.estimated_peak_input_tokens = max(
-                            state.estimated_peak_input_tokens, view.estimated_tokens +
-                            (estimate_tokens(note) if self.memory_references and note else 0)
+                            state.estimated_peak_input_tokens, input_estimate
                         )
                     except DomainError as exc:
                         return self._finish(

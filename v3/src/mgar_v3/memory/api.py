@@ -153,4 +153,9 @@ def register(app: FastAPI, settings: Settings, authenticated: Callable[[Request]
         scoped_generation(cfg, generation).activate(generation, body.expected_active)
         return {"active": generation}
 
+    @router.post("/generations/{generation}/cleanup")
+    def cleanup(generation: UUID, cfg: Settings = scope_dependency) -> dict[str, Any]:
+        scoped_generation(cfg, generation).cleanup(generation)
+        return {"retired": generation}
+
     app.include_router(router)

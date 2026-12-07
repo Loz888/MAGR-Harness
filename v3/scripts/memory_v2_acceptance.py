@@ -73,7 +73,7 @@ def sha(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def run(corpora, perf, out):
+def run(corpora, quality, perf, out):
     settings = Settings()
     pg_url = settings.database_url.get_secret_value()
     cache_url = settings.redis_url.get_secret_value()
@@ -132,7 +132,7 @@ def run(corpora, perf, out):
         with psycopg.connect(pg_url) as conn:
             pg_version = conn.execute("SHOW server_version").fetchone()[0]
             vector_version = conn.execute(
-                "SELECT default_version FROM pg_available_extensions WHERE name='vector'"
+                "SELECT extversion FROM pg_extension WHERE extname='vector'"
             ).fetchone()[0]
         with redis.Redis.from_url(cache_url) as client:
             redis_version = client.info("server")["redis_version"]
@@ -214,9 +214,10 @@ def run(corpora, perf, out):
         from build import environment
 
         manifests = {}
+        directories = {}
         for group, count in (("quality", 256), ("scale", 10000)):
-            directory = measured / group
-            if corpora is None:
+            directory = quality.resolve() if quality and group == "quality" else measured / group
+            if corpora is None and not (quality and group == "quality"):
                 command(
                     "build-" + group,
                     [sys.executable, EVAL / "build.py", "--out", directory, "--count", str(count)],
@@ -237,6 +238,7 @@ def run(corpora, perf, out):
             ):
                 raise RuntimeError(f"{group} changed since build")
             manifests[group] = manifest
+            directories[group] = directory
         save(out / "generation-manifest.json", manifests)
         big = manifests["scale"]
         report["index"] = {
@@ -264,7 +266,7 @@ def run(corpora, perf, out):
         stage = "G4"
         command(
             "retrieval",
-            [sys.executable, EVAL / "score.py", "quality", measured / "quality", out / "scores"],
+            [sys.executable, EVAL / "score.py", "quality", directories["quality"], out / "scores"],
         )
         summary = load(out / "scores/retrieval-summary.json")
         if not all(summary["gates"].values()):
@@ -286,7 +288,7 @@ def run(corpora, perf, out):
             {
                 "scale_10000": latencies,
                 "build_10000": load(measured / "scale/build.json"),
-                "build_256": load(measured / "quality/build.json"),
+                "build_256": load(directories["quality"] / "build.json"),
                 "latency_source": str(perf),
             },
         )
@@ -325,9 +327,13 @@ def run(corpora, perf, out):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--corpora", type=Path)
+    parser.add_argument("--quality-corpus", type=Path)
     parser.add_argument("--scale-performance", type=Path)
     args = parser.parse_args()
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex[:8]
     run(
-        args.corpora, args.scale_performance, ROOT / "evidence/.local" / ("mi2-acceptance-" + stamp)
+        args.corpora,
+        args.quality_corpus,
+        args.scale_performance,
+        ROOT / "evidence/.local" / ("mi2-acceptance-" + stamp),
     )

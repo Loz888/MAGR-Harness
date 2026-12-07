@@ -2389,7 +2389,8 @@
     },
     "tests": [
       "tests/test_mi2_admission.py",
-      "tests/test_v33_memory_schema.py"
+      "tests/test_v33_memory_schema.py",
+      "tests/test_mi2_job_lease.py"
     ],
     "timeout_seconds": 900
   },
@@ -2491,7 +2492,8 @@
       "tests/test_general_agent_ga10.py",
       "tests/test_general_agent_ga11.py",
       "tests/test_v33_memory_agent.py",
-      "tests/test_mi2_workbench.py"
+      "tests/test_mi2_workbench.py",
+      "tests/test_mi2_service_promotion.py"
     ],
     "timeout_seconds": 900
   },
@@ -2505,7 +2507,8 @@
       "tests/test_mi2_admission.py",
       "tests/test_mi2_service.py",
       "tests/mi2_bge_acceptance.py",
-      "tests/test_v34_security_recovery.py"
+      "tests/test_v34_security_recovery.py",
+      "tests/test_mi2_service_promotion.py"
     ],
     "timeout_seconds": 900
   },
