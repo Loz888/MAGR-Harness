@@ -107,6 +107,17 @@
       "time_s": 19.769,
       "junit_sha256": "38b5c754f9e1873ace346e51e31967ac146fc712b650aded2818d4d42d76e438",
       "log_sha256": "decebc0bc87f9ccb6189f0b3560f1acd9162bda3d272135e180015e2ff07c8bd"
+    },
+    "merge-checkout": {
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 34.983,
+      "junit_sha256": "dfca77d47f2453080eb3c2bc86c95a4d0d84050cc24dec735a37f0a306f1c0b3",
+      "log_sha256": "b011fe841cf96f541aa516dba832ac03aef8fcc0822c3ef807f1391ed69d2d89",
+      "source_sha": "8f765617ecea74d09e62545d5b179b1e761b8428",
+      "runtime": "independent git archive; original locked model and runtime reused by path; real PostgreSQL"
     }
   },
   "candidate_latest_union_unique_test_ids": 53,
