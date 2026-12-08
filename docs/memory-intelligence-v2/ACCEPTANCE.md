@@ -4,9 +4,9 @@
 
 | 验收范围 | 当前状态 | 证据 |
 |---|---|---|
-| G1 注册工程门 | PASS | e73797b 冻结执行 189 个唯一测试，189 通过，零失败、零跳过，源码指纹前后一致。lint 通过，mypy 检查 368 个源码文件。固定 Jieba 依赖产生 3 个 SyntaxWarning。[注册工程回执](evidence/registered-engineering.json) |
-| 全仓回归 | FAIL | 最后一次低负载完整运行 fe18d55：3,274/3,275 通过、1 失败、零 error、零 skip。H12-R08 的 Go 编译器进程收到 SIGKILL，其后在公开基线与同一候选单例复验均通过。前一次同候选全仓为 3,271/3,275，失败的 4 项在最后一次完整运行中全部通过。两轮分别结算。[最终 JUnit 审计](evidence/full-regression-final.json) · [首轮 JUnit](evidence/full-regression-audit.json) · [基线对照](REGRESSION.md) |
-| G2 本地 BGE 与 reranker | PASS | 真实 CPU ONNX 推理、固定 revision/权重和维度校验通过。两套独立重建的 1K generation 在 PG 中 966/966 个分块向量的二进制值相同。在干净安装的产品 wheel 中，实际执行了中立文本的编码和成对重排。[安装包推理回执](evidence/installed-runtime.json)|
+| G1 注册工程门 | PASS | 固定产品 47b64b8，从 14 个工程卡选择合并出 189 个不同用例，189/189、零 skip。真实 PG 和本地模型路径已运行。源码指纹前后一致，lint 通过，mypy 检查 368 个源码文件。[本次回执](evidence/registered-engineering-47b64b8.json) |
+| 全仓回归 | FAIL | 47b64b8 原样完成 3,276/3,277，零 error/skip。进程组超时测试在内核回收子进程时两次读状态，此处已修复，整个模块定向 11/11。85e424c 在当前已结算的限时段为 17/19，两个失败的计时与 CAS 记录分别保留。[完整 JUnit](evidence/full-regression-47b64b8.json) · [进程状态竞态](evidence/reaped-child-regression.json) · [限时段](evidence/concurrent-limit-checks-85e424c.json) |
+| G2 本地 BGE 与 reranker | PASS | 47b64b8 的干净安装与评测环境构建出字节相同的运行 wheel，校验 447 个包成员。在独立安装环境实际执行固定 1024 维 BGE 与本地交叉编码器。先前两次独立 1K 重建在 PG 中的 966 个分块向量字节一致。[本次安装态回执](evidence/installed-runtime-47b64b8.json) |
 | G3 真实生成模型 | NOT_RUN | 用户本轮明确不调用真实大模型。供应商请求 0、实际收费 0；供应商 Token 无观测。 |
 | G4 检索质量 | FAIL（跨规模） | 相同 72 个持出正例，重排臂在 1K、10K、100K、1M 命中 59、50、40、45 个。仅预注册 1K 主门通过。四种模式共 3,840 个质量请求，无越权命中。后两档 @5 取实际 Top-10 前缀。[逐臂指标与作用域](RETRIEVAL_SCALE_QUALITY.md) |
 | G4 容量和延迟 | FAIL（全规模按模式完成） | 64 个性能单元、1,168 个计时请求，另有 64 个预热。百万历史版本档按模式成功 37/264，并发 50 时 0/200。该档有 9,965 个独特分块向量。[全矩阵及超时](RETRIEVAL_SCALE_RESULTS.md) |
@@ -29,7 +29,7 @@
 | MI2-08 模型请求 | PASS（受控传输） | Coding 与库分析均有正文、来源和版本；缩减预算及派发前撤销后，任务和权限保留。 |
 | MI2-09 恢复 | PASS（工程） | 正常启动消费、独立恢复租约与索引、旧 epoch 拒绝、同一终态幂等；兼容没有 Git commit 的 runner。 |
 | MI2-10 API/UI/CLI | PASS（隔离库） | 真实路由、操作员 CLI 与 Owner 浏览器评审；近似建议经显式请求生成。 |
-| MI2-11 完整回归 | FAIL（全仓） | e73797b 注册工程目标 189/189。fe18d55 最终全仓 3,274/3,275，保留 H12-R08 的 Go 编译失败及同机对照。 |
+| MI2-11 完整回归 | FAIL（全仓） | 47b64b8 注册工程 189/189，全仓 3,276/3,277。85e424c 修复了一次进程状态观察竞态，其限时段的两项失败单列留存。 |
 | MI2-12 对照 | FAIL（全规模质量）；真实任务效果 NOT_RUN | 四档四臂与四策略均在冻结条件下执行并完成独立复核。1K 主门通过，大规模质量和并发未达标；业务端无真实生成模型调用。 |
 | MI2-13 交付 | PASS（草稿 PR） | 独立分支已推送，运行、迁移与回滚、源包及 wheel、完整回归、质量和任务对照材料均已提交。[PR #2](https://github.com/Loz888/MAGR-Harness/pull/2) |
 
