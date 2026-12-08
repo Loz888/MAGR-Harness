@@ -72,3 +72,9 @@ for size in 1k 10k 100k 1m; do
     "$PY" eval/memory-experiment/score.py performance "$OUTPUT/$size" "$OUTPUT/perf-$size" --split dev
 done
 ```
+
+## 全规模结论
+
+四个物理规模都测量了同一冻结问题集上的真实前十排名。持出重排召回在 1K、10K、100K、1M 分别为 59/72、50/72、40/72、45/72，后两档单独限制当前 commit 的授权范围。对应无答案误报为 0/8、1/8、1/8、1/8。分母是合成工程检索场景。全规模持出指标与置信区间见[质量明细](RETRIEVAL_SCALE_QUALITY.md)。
+
+64 个并发单元均有原始返回、耗时及资源采样。1M 广域容量测量的 264 个计时请求中，37 个保持指定模式成功，所有 200 个并发 50 请求均失败。百万行中有 9,952 个不同投影，完整构建、精确参照和性能结果见[容量明细](RETRIEVAL_SCALE_RESULTS.md)。私有证据根下的 `sealed-matrix-3896dbb/` 汇总 3,840 个质量请求、1,168 个计时请求和 64 次独立预热，另附 10 份确实执行过的独立审阅。

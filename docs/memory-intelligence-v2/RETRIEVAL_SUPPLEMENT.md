@@ -35,3 +35,16 @@ PY=.local/evaluation-venv/bin/python
 "$PY" "$SUPPLEMENT/supplemental_ten.py" "$DATA/1k" "$OUTPUT/top10"
 "$PY" "$SUPPLEMENT/profile_performance.py" "$DATA/1k" "$OUTPUT/performance-1k" "$OUTPUT/resources-1k"
 ```
+
+四档的实际 Recall、Precision、MRR、nDCG、无答案误报及越权计数见[各规模质量](RETRIEVAL_SCALE_QUALITY.md)。全部 64 个并发单元的请求状态、延迟、吞吐、CPU、内存和模型阶段开销见[各规模性能](RETRIEVAL_SCALE_RESULTS.md)。
+
+## 整理正式实验材料
+
+独立检出的候选负责运行检索。后续统计程序校验检索源码摘要、逐臂问题完整性、实际 generation、模型、分数阈值和截止位次，再把原始结果合并到新目录。从保留对应证据结构的机器上运行以下命令。第一个参数指向私有实验根，第二个为实际测量的不可变源码，第三个是目录使用的候选短 SHA。最后一项为新建的输出目录。
+
+```bash
+"$PY" "$SUPPLEMENT/seal_matrix.py" "$EVIDENCE" "$MEASURED_V3" 3896dbb \
+  "$EVIDENCE/sealed-matrix-reproduction" --extra-list "$EVIDENCE/matrix-extra-evidence.txt"
+```
+
+输出索引把每个原始文件绑定到 SHA256。独立审阅索引只列已有审阅者实际签写的文件。保存的早期失败、1M 常规精确检索超时、独立精确参照以及共享机器资源窗口各有独立收据。

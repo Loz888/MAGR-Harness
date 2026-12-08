@@ -17,6 +17,7 @@ RECEIPTS = {
     "cases.jsonl",
     "checks.json",
     "comparison.json",
+    "corpus.json",
     "failures.md",
     "generation-manifest.json",
     "generation.json",
