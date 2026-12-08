@@ -1363,15 +1363,21 @@ class IndexService:
             "FROM hits CROSS JOIN stats GROUP BY memory_id,version,ordinal,content_hash "
             "ORDER BY score DESC,memory_id,ordinal LIMIT %s"
         )
+        return IndexService._score_full_corpus(
+            c, statement, (*params, gen, gen, tokens, candidate_k)
+        )
+
+    @staticmethod
+    def _score_full_corpus(c: Conn, statement: str, parameters: Sequence[Any]) -> list[Row]:
         # Scope predicates traverse the authorized-source view. PostgreSQL can
-        # underestimate their cardinality and rescan the full permitted corpus
-        # for each term posting. Isolate the lexical plan from later ANN work.
+        # underestimate their cardinality and repeatedly scan a complete corpus
+        # in the lexical or exact-vector plan. Preserve settings for later ANN work.
         previous = c.execute(
             "SELECT current_setting('enable_nestloop') nestloop,current_setting('jit') jit"
         ).fetchone()
         assert previous
         c.execute("SELECT set_config('enable_nestloop','off',true),set_config('jit','off',true)")
-        ranked = c.execute(statement, (*params, gen, gen, tokens, candidate_k)).fetchall()
+        ranked = c.execute(statement, parameters).fetchall()
         c.execute(
             "SELECT set_config('enable_nestloop',%s,true),set_config('jit',%s,true)",
             (previous["nestloop"], previous["jit"]),
@@ -1411,11 +1417,12 @@ class IndexService:
                     if len(rows) >= min(count["n"], candidate_k):
                         return [{**r, "score": 1.0 - r["d"]} for r in rows], "ann"
         # Materializing eligible distances prevents the planner selecting an ANN index.
-        rows = c.execute(
+        rows = IndexService._score_full_corpus(
+            c,
             "WITH distances AS MATERIALIZED (" + sql + ") SELECT *,1-d score "
             "FROM distances ORDER BY d,memory_id,ordinal LIMIT %s",
             [*arguments, candidate_k],
-        ).fetchall()
+        )
         return rows, "exact"
 
     @staticmethod
