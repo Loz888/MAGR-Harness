@@ -84,3 +84,19 @@ cd v3
 MI2_PAIRED_SOURCE_SHA=47b64b8ee9385a8663659aba4446f8078dacaabb eval/memory-task-paired/run_frozen.sh new-service-check --run-app
 python ../docs/memory-intelligence-v2/evidence/audit_service_tasks.py ../docs/memory-intelligence-v2/evidence/.local/new-service-check eval/memory-task-paired/run_app_freeze.json
 ```
+
+
+## 固定产品 47b64b8 的四策略复验
+
+42 道题共 168 个策略单元。每臂开发 21/21、持出 21/21，160 个 Coding Run 的模型/工具预算与实际请求逐项对账。8 个 GeneralTask 单元使用其自身的确定性验证和发布回执。641 次受控模型调用、721 个工具预算单位，共 1,362 条独立操作收据，实际供应商费用 0，供应商 Token 无观测。四个策略的任务成功率持平。42 分 22 秒为四臂成组并行的实测墙钟时间，期间同机有另一个全仓回归。[本次配对审计](evidence/paired-task-strategies-47b64b8.json)
+
+| 划分与策略 | 完成 | 受控调用 | 工具单位 | 观察到采用 | 错误采用 | P50 / P95 秒 |
+|---|---:|---:|---:|---:|---:|---:|
+| dev/none | 21/21 | 90 | 100 | 0 | 0 | 78.48 / 94.82 |
+| dev/summary | 21/21 | 77 | 87 | 13 | 0 | 75.60 / 90.42 |
+| dev/original_magr | 21/21 | 70 | 80 | 20 | 0 | 75.49 / 91.28 |
+| dev/v2 | 21/21 | 84 | 94 | 6 | 0 | 79.80 / 95.78 |
+| holdout/none | 21/21 | 90 | 100 | 0 | 0 | 51.54 / 88.63 |
+| holdout/summary | 21/21 | 77 | 87 | 13 | 0 | 51.21 / 84.57 |
+| holdout/original_magr | 21/21 | 70 | 80 | 20 | 0 | 50.50 / 82.66 |
+| holdout/v2 | 21/21 | 83 | 93 | 7 | 0 | 53.00 / 84.22 |
