@@ -51,5 +51,21 @@
   },
   "archived_private_evaluation_inputs": 241,
   "private_directory": ".local/full-regression/20261208T070857Z-final-fe18d55",
-  "summary_sha256": "9d082642297df9cf14a2fa0123b5162c58f9705eff4fdb865bc65d2be9ebb259"
+  "summary_sha256": "9d082642297df9cf14a2fa0123b5162c58f9705eff4fdb865bc65d2be9ebb259",
+  "matched_low_load_replays": [
+    {
+      "commit": "6a6b19664596a1ed212ea2d51f8205dabfe5a442",
+      "unique_nodes": 4,
+      "passed": 4,
+      "directory": "20261208T082023Z-public-6a6b196-replay",
+      "junit_sha256": "de84bae4ba086635d8f58fbe3867a6046ff69db6d869db929af04a7836d9ac89"
+    },
+    {
+      "commit": "fe18d55b79d2976c3cd633267e87d3137c01a861",
+      "unique_nodes": 4,
+      "passed": 4,
+      "directory": "20261208T082202Z-matched-fe18d55-replay",
+      "junit_sha256": "88dcf33f78a4a1ddac2ec0d548a157d9908627c0c782fd67851ed0d30e5d1901"
+    }
+  ]
 }
