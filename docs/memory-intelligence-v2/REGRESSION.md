@@ -83,7 +83,11 @@ for number, modules in enumerate(manifest["modules_per_bulk_shard"], 1):
 PYTHON
 ```
 
-在本次测试独占的 PG/Redis 上先用 `python -m pytest @"$lists/isolated" --junitxml="$lists/isolated.xml"`。结束后再运行两个普通分片，将参数文件和 JUnit 名称分别改为 `shard-1` 与 `shard-2`。使用锁定环境的 Python，在两个分片进程分别设置本实例独占的 Redis 逻辑库。每个 pytest 会话会按现有 fixture 新建独立的随机 PostgreSQL 测试库。合计时以三个 JUnit 的唯一节点和选择清单交叉核对。
+在本次测试独占的 PG/Redis 上先用 `python -m pytest @"$lists/isolated" --junitxml="$lists/isolated.xml"`。结束后再运行两个普通分片，将参数文件和 JUnit 名称分别改为 `shard-1` 与 `shard-2`。使用锁定环境的 Python，在两个分片进程分别设置本实例独占的 Redis 逻辑库。每个 pytest 会话会按现有 fixture 新建独立的随机 PostgreSQL 测试库。合计时以三个 JUnit 的唯一节点和选择清单交叉核对。对保留带有 collected.log、manifest.json、targets.json、summary.json 与三个 JUnit 的原始目录，可运行以下审计。它逐个比对分片中的节点身份，并校验返回码与执行前后的源码状态。
+
+```sh
+python ../docs/memory-intelligence-v2/evidence/audit_regression.py "$full_run_directory" --selection "$selection"
+```
 
 ## 执行范围
 
