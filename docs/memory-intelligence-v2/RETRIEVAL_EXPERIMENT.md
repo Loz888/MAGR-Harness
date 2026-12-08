@@ -37,15 +37,19 @@ Dense 使用官方 BAAI/bge-m3 固定版本 `5617a9f61b028005a4858fdac845db406ae
 
 ## 复现入口
 
-在实验工作树的 `v3/` 运行。环境需配置任务专用 PostgreSQL 和模型路径。`ARCHIVE` 指向本地受控语料及源 generation 清单，`ARCHIVE_ENV` 是原来源库的受保护连接配置，只读读取复用向量。`OUTPUT` 指向新建私有证据目录。下列命令中的目录名必须未被既有测量占用。恢复中断构建时，向对应 build/capacity 命令追加 `--resume`。
+新机器可以从公开审计提交重建这次使用的全部 10000 条历史语料输入。固定 SHA256 为 `801f7b01b0e97e216a895ba835ea94975786e32a33e4898613098d4810a750e0`。本机独立重建 1K 数据库时重新运行 BGE 编码 966 个分块，复用为 0。与最初允许复用的 1K generation 对照，全部分块的投影、偏移、真实 token 数以及 PostgreSQL `vector_send` 的 1024 维二进制均相同。详见私有证据 `fresh-BGE-binary-comparison.json`。
+
+在实验工作树的 `v3/` 运行。环境需配置任务专用 PostgreSQL 和模型路径。若已有严格核验的归档语料、源 generation 清单及逐块复查记录，可将 `--verified-archive` 指向该目录，并额外传 `--archive-env` 指定对应受保护的只读来源库配置。默认命令从公开源码重新编码。`OUTPUT` 指向新建私有证据目录。下列命令中的目录名必须未被既有测量占用。恢复中断构建时，向对应 build/capacity 命令追加 `--resume`。
 
 ```bash
 export PYTHONPATH=src
 PY=.local/evaluation-venv/bin/python
+uv run --frozen mgar memory model-prepare --model BAAI/bge-m3 --output .local/models/bge-lock.json
 "$PY" -m mgar_v3.rag.cross_encoder prepare
 "$PY" -m pytest -q tests/mi2_cross_encoder_acceptance.py tests/mi2_bge_acceptance.py
-"$PY" eval/memory-experiment/build.py --size 1000 --out "$OUTPUT/1k" --verified-archive "$ARCHIVE" --archive-env "$ARCHIVE_ENV"
-"$PY" eval/memory-experiment/build.py --size 10000 --out "$OUTPUT/10k" --verified-archive "$ARCHIVE" --archive-env "$ARCHIVE_ENV"
+"$PY" eval/memory-experiment/fresh_corpus.py "$OUTPUT/public-source"
+"$PY" eval/memory-experiment/build.py --size 1000 --out "$OUTPUT/1k" --verified-archive "$OUTPUT/public-source"
+"$PY" eval/memory-experiment/build.py --size 10000 --out "$OUTPUT/10k" --verified-archive "$OUTPUT/public-source"
 "$PY" eval/memory-experiment/security_probe.py "$OUTPUT/1k" "$OUTPUT/1k-decoys"
 "$PY" eval/memory-experiment/score.py quality "$OUTPUT/1k" "$OUTPUT/quality" --split all
 "$PY" eval/memory-experiment/dense_compare.py "$OUTPUT/1k" "$OUTPUT/ann-comparison" --sample 12
