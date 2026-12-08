@@ -1,0 +1,418 @@
+{
+  "run_directory": ".local/task-pair-frozen-01",
+  "source_sha": "2c6086e260ecad3f3597705a2465cfdabf7bae37",
+  "corpus_sha256": "0c8c4a9bbc1611cca3401f6d3fba34dcc1401f8a354688e0ffeabd6672ffb64f",
+  "index": {
+    "dimension": 1024,
+    "eligible": 40,
+    "revision": 40,
+    "manifest_hash": "b9d938216403120a8d21383f420297356d9903e4a78b47448e0411bbeb5b5ea1",
+    "signature": "d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300"
+  },
+  "indexed_documents": 40,
+  "sandbox_image": "sha256:efad10932c12f9d6f2408fe960e9a292c4bdbac0f8365387838acbe4f0fdd2b6",
+  "execution": {
+    "finish_utc": "2026-12-08T06:43:35.772730+00:00",
+    "seconds": 2753.909884,
+    "expected_runs": 168,
+    "observed_runs": 168,
+    "runtime_before": "ef63e79cd4e390f253dc8aa461e73da539d5eca477d81fd1e342a60f4fba848c",
+    "runtime_after": "ef63e79cd4e390f253dc8aa461e73da539d5eca477d81fd1e342a60f4fba848c",
+    "runtime_changed_during_execution": false
+  },
+  "controller_junit": {
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "raw_sha256": {
+    "manifest.json": "972a9f83907a303b762bdb63caca1556affa08f008b06381c48401daf50d95fe",
+    "completion.json": "b99ae3d2667480aa491e38ea50e1f9691c029d3e61e69054e23df1ebaf74b1db",
+    "tasks.jsonl": "f6fc717c156f769c7f026dd94975f6309ca6d9959fa26ee53cacd3adb01ffdf9",
+    "summary.json": "c73dee7a3f7c4a3c26c9d3f97982d34ff3b52a61989ff51f37e2ecf3c09c65a9",
+    "operation-budget-receipts.jsonl": "588f0fed4ef175263f33a8ed9b2efea4ddff4df3bbfb0605f4c4eb5be17e99cf",
+    "task-pair-frozen-01.xml": "5cfdbaa3ac4b5530b252d6cdb59ee383206315790fd3a1b05c4e716cd09fa26b",
+    "task-pair-frozen-01.log": "786354422013b7514ce478610f6a4eda4afb086d839fe4929dd6ddd5289fb7e2"
+  },
+  "reconciliation": {
+    "unique_task_split_arm_keys": 168,
+    "duplicate_keys": 0,
+    "coding_runs": 160,
+    "distinct_receipts": 1364,
+    "rows_by_operation_kind": {
+      "model": 642,
+      "tool": 482,
+      "baseline": 120,
+      "application": 120
+    },
+    "known_model_calls": 642,
+    "dispatch_intent_digest_mismatches": 0,
+    "distinct_idempotency_and_dispatch_digests": 642,
+    "task_or_dispatch_counter_mismatches": [],
+    "unmapped_receipt_runs": 0
+  },
+  "first_sample": {
+    "case": "invoice",
+    "split": "dev",
+    "arms": [
+      {
+        "arm": "original_magr",
+        "kind": "inspect",
+        "status": "completed",
+        "success": true,
+        "calls": 2,
+        "tools": 1,
+        "reference_bytes": 166,
+        "requests_with_references": 2,
+        "selected_reference_used": true,
+        "wrong_reference_used": false,
+        "latency_s": 38.8132
+      },
+      {
+        "arm": "summary",
+        "kind": "inspect",
+        "status": "completed",
+        "success": true,
+        "calls": 3,
+        "tools": 2,
+        "reference_bytes": 4170,
+        "requests_with_references": 3,
+        "selected_reference_used": false,
+        "wrong_reference_used": false,
+        "latency_s": 46.0814
+      },
+      {
+        "arm": "v2",
+        "kind": "inspect",
+        "status": "completed",
+        "success": true,
+        "calls": 3,
+        "tools": 2,
+        "reference_bytes": 3630,
+        "requests_with_references": 3,
+        "selected_reference_used": false,
+        "wrong_reference_used": false,
+        "latency_s": 47.1501
+      },
+      {
+        "arm": "none",
+        "kind": "inspect",
+        "status": "completed",
+        "success": true,
+        "calls": 3,
+        "tools": 2,
+        "reference_bytes": 0,
+        "requests_with_references": 0,
+        "selected_reference_used": false,
+        "wrong_reference_used": false,
+        "latency_s": 47.0155
+      }
+    ]
+  },
+  "cells": {
+    "dev/none": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 90,
+      "tool_calls_known": 100,
+      "task_latency_s_total": 1337.8781,
+      "task_latency_s_median": 62.8642,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 0,
+      "tasks_with_observed_reference_use": 0,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "retrieved_or_summary_inventory": 0,
+      "observed_reference_utf8_bytes_all_requests": 0
+    },
+    "dev/summary": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 77,
+      "tool_calls_known": 87,
+      "task_latency_s_total": 1303.6408,
+      "task_latency_s_median": 60.2143,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 77,
+      "tasks_with_observed_reference_use": 13,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "retrieved_or_summary_inventory": 800,
+      "observed_reference_utf8_bytes_all_requests": 107030
+    },
+    "dev/original_magr": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 70,
+      "tool_calls_known": 80,
+      "task_latency_s_total": 1274.7347,
+      "task_latency_s_median": 60.9929,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 70,
+      "tasks_with_observed_reference_use": 20,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "retrieved_or_summary_inventory": 20,
+      "observed_reference_utf8_bytes_all_requests": 5704
+    },
+    "dev/v2": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 84,
+      "tool_calls_known": 94,
+      "task_latency_s_total": 1336.6336,
+      "task_latency_s_median": 63.1112,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 84,
+      "tasks_with_observed_reference_use": 6,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "retrieved_or_summary_inventory": 160,
+      "observed_reference_utf8_bytes_all_requests": 98598
+    },
+    "holdout/none": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 90,
+      "tool_calls_known": 100,
+      "task_latency_s_total": 1376.7532,
+      "task_latency_s_median": 75.9049,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 0,
+      "tasks_with_observed_reference_use": 0,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "retrieved_or_summary_inventory": 0,
+      "observed_reference_utf8_bytes_all_requests": 0
+    },
+    "holdout/summary": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 77,
+      "tool_calls_known": 87,
+      "task_latency_s_total": 1342.9429,
+      "task_latency_s_median": 73.3373,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 77,
+      "tasks_with_observed_reference_use": 13,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "retrieved_or_summary_inventory": 800,
+      "observed_reference_utf8_bytes_all_requests": 107030
+    },
+    "holdout/original_magr": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 70,
+      "tool_calls_known": 80,
+      "task_latency_s_total": 1316.4937,
+      "task_latency_s_median": 71.5259,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 70,
+      "tasks_with_observed_reference_use": 20,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "retrieved_or_summary_inventory": 20,
+      "observed_reference_utf8_bytes_all_requests": 5690
+    },
+    "holdout/v2": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 84,
+      "tool_calls_known": 94,
+      "task_latency_s_total": 1383.527,
+      "task_latency_s_median": 75.4543,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 84,
+      "tasks_with_observed_reference_use": 6,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "retrieved_or_summary_inventory": 160,
+      "observed_reference_utf8_bytes_all_requests": 98942
+    }
+  },
+  "paired_vs_none": [
+    {
+      "split": "dev",
+      "arm": "summary",
+      "paired_tasks": 21,
+      "wins": 0,
+      "losses": 0,
+      "ties": 21,
+      "usage_pairs": 21,
+      "calls_delta": -13,
+      "tools_delta": -13
+    },
+    {
+      "split": "dev",
+      "arm": "original_magr",
+      "paired_tasks": 21,
+      "wins": 0,
+      "losses": 0,
+      "ties": 21,
+      "usage_pairs": 21,
+      "calls_delta": -20,
+      "tools_delta": -20
+    },
+    {
+      "split": "dev",
+      "arm": "v2",
+      "paired_tasks": 21,
+      "wins": 0,
+      "losses": 0,
+      "ties": 21,
+      "usage_pairs": 21,
+      "calls_delta": -6,
+      "tools_delta": -6
+    },
+    {
+      "split": "holdout",
+      "arm": "summary",
+      "paired_tasks": 21,
+      "wins": 0,
+      "losses": 0,
+      "ties": 21,
+      "usage_pairs": 21,
+      "calls_delta": -13,
+      "tools_delta": -13
+    },
+    {
+      "split": "holdout",
+      "arm": "original_magr",
+      "paired_tasks": 21,
+      "wins": 0,
+      "losses": 0,
+      "ties": 21,
+      "usage_pairs": 21,
+      "calls_delta": -20,
+      "tools_delta": -20
+    },
+    {
+      "split": "holdout",
+      "arm": "v2",
+      "paired_tasks": 21,
+      "wins": 0,
+      "losses": 0,
+      "ties": 21,
+      "usage_pairs": 21,
+      "calls_delta": -6,
+      "tools_delta": -6
+    }
+  ],
+  "unsuccessful_tasks": [],
+  "provider_token_savings": null,
+  "live_business_quality": "NOT_RUN"
+}

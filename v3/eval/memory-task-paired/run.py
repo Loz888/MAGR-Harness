@@ -407,7 +407,8 @@ def test_matrix(engine, settings, tmp_path):
                     stream.write(json.dumps(row, default=str) + "\n")
             print(case["id"], len(records), flush=True)
     finished = datetime.now(UTC)
-    from receipts import receipts, save as save_receipts
+    from receipts import receipts
+    from receipts import save as save_receipts
 
     with engine.transaction() as conn:
         operations = receipts(conn, json.loads((output / "manifest.json").read_text()))
