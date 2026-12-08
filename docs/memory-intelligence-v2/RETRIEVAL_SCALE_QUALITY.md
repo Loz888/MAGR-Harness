@@ -70,3 +70,16 @@ PY=.local/evaluation-venv/bin/python
 "$PY" "$SUPPLEMENT/current_scope_quality.py" "$DATA/100k" "$OUTPUT/quality-100k" --workers 4
 "$PY" "$SUPPLEMENT/current_scope_quality.py" "$DATA/1m" "$OUTPUT/quality-1m" --workers 4
 ```
+
+## 开发集中的漏召回位置
+
+对原始四臂回执按问题配对。每档有 72 个带唯一相关记录的开发问题，比较 Hybrid 与 Hybrid+Reranker 各自实际返回的前五条。表中“重排为空”是“仅 Hybrid 命中”的子集。没有修改模型、阈值或相关性标签。[逐档计数与输入哈希](evidence/retrieval-development-errors.json)
+
+| 规模 | 两臂均命中 | 仅 Hybrid 命中 | 其中重排为空 | 仅重排臂命中 | 两臂均漏 |
+|---|---:|---:|---:|---:|---:|
+| 1K | 59 | 12 | 9 | 0 | 1 |
+| 10K | 54 | 12 | 11 | 2 | 4 |
+| 100K | 41 | 5 | 5 | 2 | 24 |
+| 1M | 50 | 8 | 7 | 0 | 14 |
+
+10K 的 12 个仅由 Hybrid 找到目标的问题中，重排臂有 11 个返回空集。100K 有 24 个目标在两臂的前五条均缺失，开发问题的 HNSW 与精确检索对照也观察到候选差异。两臂来自独立请求，这组配对只能定位可见结果的损失。下一轮若调整候选生成或重排拒绝策略，应另行冻结新的独立持出集。
