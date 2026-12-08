@@ -125,4 +125,4 @@ python3 docs/memory-intelligence-v2/evidence/audit_scoped_quality.py "$result_di
 | 100k | 实际 Top-10 的前五条 | 40/72 | 1/8 | 0.5556 | 0.1111 | 0.5556 | FAIL |
 | 1m | 实际 Top-10 的前五条 | 45/72 | 1/8 | 0.6250 | 0.1250 | 0.6250 | FAIL |
 
-四档所有策略对所有问题均按请求模式完成，零越权命中。此前的并发与吞吐实测在独立压测版本上进行，详见[容量矩阵](RETRIEVAL_SCALE_RESULTS.md)。
+四档所有策略对所有问题均按请求模式完成，零越权命中。固定产品的并发与吞吐另做四档复验，详见[当前产品的容量矩阵](RETRIEVAL_SCALE_RESULTS.md#当前产品的并发复验)。
