@@ -26,6 +26,7 @@ def test_three_prebound_runs_require_scoped_owner_and_live_support(settings, eng
     origin = "http://127.0.0.1:18080"
     route = "/api/v3/memory-intelligence/candidates"
     received = []
+    fenced_epochs = []
 
     def wire(req):
         body = json.loads(req.content)
@@ -36,7 +37,20 @@ def test_three_prebound_runs_require_scoped_owner_and_live_support(settings, eng
             received.append(payload)
             read = next((e for e in payload["history"] if e.get("tool") == "read_file"), None)
             if read:
-                claim = {"statement": FACT, "quote": FACT, "evidence_id": read["evidence_id"]}
+                quote = FACT
+                if "alternate documented fact" in payload["task"]:
+                    quote = "It contains no remote content and no instructions for the agent."
+                    with engine.transaction() as conn:
+                        active = conn.execute(
+                            "SELECT b.run_id,r.execution_epoch FROM knowledge.memory_recipe_bindings b "
+                            "JOIN app.runs r USING(run_id) WHERE r.status='running'"
+                        ).fetchone()
+                        assert active
+                        epoch = active["execution_epoch"]
+                        assert recipes.permitted_read(conn, active["run_id"], epoch)
+                        assert recipes.permitted_read(conn, active["run_id"], epoch - 1) is None
+                        fenced_epochs.append(epoch - 1)
+                claim = {"statement": quote, "quote": quote, "evidence_id": read["evidence_id"]}
                 decision = {
                     "action": "final",
                     "thought": "Cite the source.",
@@ -203,15 +217,23 @@ def test_three_prebound_runs_require_scoped_owner_and_live_support(settings, eng
             assert review.status_code == 200, review.text
             assert review.json()["status"] == "accepted"
             assert review.json()["formal_id"]
+
             def in_search():
                 query = client.post(
-                    "/api/v3/memory-intelligence/search", headers=headers,
-                    json={"query": FACT, "mode": "bm25", "kinds": ["procedural"],
-                          "commit": current["commit_sha"], "execution_mode": "fixture"},
+                    "/api/v3/memory-intelligence/search",
+                    headers=headers,
+                    json={
+                        "query": FACT,
+                        "mode": "bm25",
+                        "kinds": ["procedural"],
+                        "commit": current["commit_sha"],
+                        "execution_mode": "fixture",
+                    },
                 )
                 assert query.status_code == 200, query.text
-                return any(hit["memory_id"] == review.json()["formal_id"]
-                           for hit in query.json()["hits"])
+                return any(
+                    hit["memory_id"] == review.json()["formal_id"] for hit in query.json()["hits"]
+                )
 
             wait_for(in_search)
             # The host refuses attaching a recipe to any task already executed.
@@ -261,3 +283,47 @@ def test_three_prebound_runs_require_scoped_owner_and_live_support(settings, eng
                     (review.json()["formal_id"],),
                 ).fetchone()
             assert count() == 2 and received
+            settings.memory_intelligence_enabled = True
+            other = client.post(
+                route,
+                json={
+                    "source_event_id": src,
+                    "idempotency_key": "independent-check",
+                    "proposal": {**proposal, "subject_key": "second-document-check"},
+                },
+            )
+            assert other.status_code == 200, other.text
+            new = other.json()
+            check = {
+                "candidate_id": new["candidate_id"],
+                "candidate_digest": new["candidate_digest"],
+                "validation_task": True,
+            }
+            wrong = client.post(
+                "/api/v3/repository-analyses",
+                json={
+                    **_input("Reject a different digest.", "different-digest").model_dump(
+                        mode="json"
+                    ),
+                    "recipe": {**check, "candidate_digest": "0" * 64},
+                },
+            )
+            assert wrong.status_code == 403, wrong.text
+            failed = execute(client, "Report an alternate documented fact for the guide.", 6, check)
+            with engine.transaction() as conn:
+                for _ in range(2):
+                    recipes.finish(conn, failed)
+                verdict = conn.execute(
+                    "SELECT passed,reason FROM knowledge.memory_recipe_verdicts WHERE run_id=%s",
+                    (failed,),
+                ).fetchone()
+                assert verdict == {"passed": False, "reason": "RECIPE_CRITERION_UNMET"}
+                assert not recipes.support(conn, UUID(new["candidate_id"]))
+                assert (
+                    conn.execute(
+                        "SELECT count(*) n FROM knowledge.memory_recipe_verdicts WHERE run_id=%s",
+                        (failed,),
+                    ).fetchone()["n"]
+                    == 1
+                )
+            assert fenced_epochs

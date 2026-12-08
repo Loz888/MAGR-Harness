@@ -86,3 +86,13 @@ make typecheck
 | `governed/recipe-6.log` | 2 项通过，包含精确通过审批后在普通检索中显现的配方，以及不能事后绑定已完成 Run。 |
 
 上述路径位于本目录的 `evidence/.local/`。重复执行的节点保留每次尝试，不累加为独立测试数。全仓诊断已按文件分片启动，共收集 3266 个不同节点。本轮尚无生成模型供应商用量，真实业务效果保持 NOT_RUN。
+
+## 2026-12-08 · 冻结验收和检索复核
+
+注册门首次在干净的 `2bbcd3b` 独立检出中实际执行 164 项，163 通过、1 失败，零跳过。失败用例没有启用 v2 便要求它产生拦截记录。保留原断言，显式打开自动接入开关，复跑该节点和迁移合同共 3 项通过；其中包含故障迁移的 PostgreSQL DDL 与账本原子回滚。首轮原始材料已复制到 `evidence/.local/registered/20261208T054852Z-98ceba0b/`，复验见 `governed/gate-repair.xml`。
+
+发出前撤销专项扩展到 Repository Analysis 的预算预约窗口。捕获的实际传输体与持久化请求体逐字段相同，撤销后没有记忆正文，原目标、权限及待审批保持。该组 22 项通过。配方专项又增加了错误 digest、运行中旧 epoch、Run 总体成功而配方自身失败，以及同一终态二次投递；复验一项组合场景通过。材料见 `governed/dispatch-final.xml` 与 `governed/recipe-failure-2.xml`。
+
+`efc6658` 的隔离迁移已从 0063 恢复到 0080 并验证两代切换；`6d726c5` 的 runtime 和 full 发布包按冻结提交实际构建，分别核对 1089、1611 个文件。运行包没有 eval/tests，本轮契约、测试和两类实验入口均进入 full 包。`evidence/.local/release-6d726c5/packaging.json` 保存归档 SHA。
+
+`fe54f24` 的 1K 主质量实验已经独立复算 640 行。重排臂通过预定门，BM25、Dense 和普通 Hybrid 各自未达到全部指标。另有独立的 Top-10 真实运行。原始语料、来源及 unknown 显示字段的限制见[独立复核](RETRIEVAL-REVIEW.md)。100K 实测发现积压计数查询成本过高，新查询的实测与性能复验单列，以最终检索候选的回执结算。
