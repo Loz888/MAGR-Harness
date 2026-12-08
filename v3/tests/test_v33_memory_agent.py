@@ -14,6 +14,7 @@ from uuid import UUID
 import pytest
 from mi2_service_fixtures import install_model_fixtures
 
+from mgar_v3.context.compactor import estimate_tokens
 from mgar_v3.memory import MemoryStore
 from mgar_v3.memory.hybrid import IndexService
 from mgar_v3.memory.model import EpisodicDetail, MemoryDraft
@@ -277,6 +278,29 @@ def test_follow_up_reuses_confirmed_facts_at_exact_commit(engine, settings):
     assert payload["confirmed_facts"], "follow-up must reuse confirmed facts"
     assert any(source.subject_key in fact for fact in payload["confirmed_facts"])
     assert any(source.subject_key in hint for hint in payload["prior_experience"])
+
+def test_follow_up_bounds_the_complete_memory_payload(engine, settings):
+    service, first, source = _first_run(engine, settings, "m05-budget-1")
+    limited = service.follow_up(
+        first.run_id, FollowUpInput(client_request_id="m05-budget-2", body="继续说明分发入口")
+    )
+    service.store.begin_run(limited.run_id)
+    limited = service.store.spec(limited.run_id)
+    agent = RepoAnalysisAgent(service._runtime(limited))
+    payload = agent._payload(limited, initial_state(limited), 1)
+    # Leave space for exactly the primary note. The optional references and
+    # failure excerpts share its allowance.
+    assert payload["prior_experience"] and payload["confirmed_facts"]
+    settings.memory_context_tokens = estimate_tokens(payload["relevant_memories"]) + 3
+    limited_model = RecordingModel()
+    assert _invoke(service, limited, limited_model).run_status == "succeeded"
+    sent = limited_model.payloads[0]
+    assert any(note["memory_id"] == str(source.memory_id) for note in sent["relevant_memories"])
+    memory_fields = ("relevant_memories", "prior_experience", "confirmed_facts", "known_failures")
+    used = sum(estimate_tokens(sent[key]) for key in memory_fields if sent[key])
+    assert used <= settings.memory_context_tokens
+    assert sent["task"] == payload["task"]
+    assert sent["permissions"] == payload["permissions"]
 
 
 def test_poisoned_memory_cannot_change_tools_repository_budget_or_approval(

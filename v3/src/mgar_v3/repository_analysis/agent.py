@@ -108,6 +108,55 @@ def remaining_calls(limit: int | None, used: int) -> int | None:
     return max(0, limit - used) if limit is not None else None
 
 
+def _memory_sections(
+    notes: list[MemoryNote],
+    failures: dict[str, dict[str, Any]],
+    excluded: list[dict[str, Any]],
+    *,
+    follow_up: bool,
+    token_limit: int,
+) -> dict[str, list[Any]]:
+    sections: dict[str, list[Any]] = {
+        "relevant_memories": [],
+        "prior_experience": [],
+        "confirmed_facts": [],
+        "known_failures": [],
+        "excluded": [],
+    }
+    # Match the ContextBuilder estimator (three UTF-8 bytes per token).
+    # Fixed empty fields are request metadata. Each nonempty array, including
+    # its JSON punctuation, is charged to the same optional memory allowance.
+    remaining = token_limit * 3
+
+    def append(section: str, item: Any) -> bool:
+        nonlocal remaining
+        encoded = json.dumps(item, ensure_ascii=False, separators=(",", ":")).encode()
+        cost = len(encoded) + (1 if sections[section] else 2)
+        if cost > remaining:
+            return False
+        sections[section].append(item)
+        remaining -= cost
+        return True
+
+    selected = []
+    for note in notes:
+        if append("relevant_memories", note.model_dump(mode="json")):
+            selected.append(note)
+    for note in selected:
+        if note.memory_id in failures:
+            append("known_failures", failures[note.memory_id])
+        if not note.requires_reverification and note.text and len(sections["prior_experience"]) < 3:
+            append("prior_experience", note.subject_key)
+        if (
+            follow_up and note.version_status == "current" and note.evidence_ids and note.text
+            and len(sections["confirmed_facts"]) < 3
+        ):
+            append("confirmed_facts", note.subject_key)
+    for item in excluded:
+        append("excluded", item)
+    return sections
+
+
 def _tool_args_hash(call: Any) -> str:
     return hashlib.sha256(
         json.dumps(call.model_dump(mode="json"), sort_keys=True, separators=(",", ":")).encode()
@@ -895,7 +944,12 @@ class RepoAnalysisAgent:
         history = [item.model_dump(mode="json") for item in bundle.recent_observations]
         payload = bundle.to_payload()
         payload.pop("recent_observations")
-        selected = {item.memory_id for item in bundle.relevant_memories}
+        sections = _memory_sections(
+            bundle.relevant_memories, failures, list(recall.get("excluded") or []),
+            follow_up=spec.parent_run_id is not None,
+            token_limit=bundle.budget.memory_tokens if bundle.budget else 0,
+        )
+        excluded = sections.pop("excluded")
         metrics = bundle.metrics
         payload.update(
             {
@@ -916,14 +970,7 @@ class RepoAnalysisAgent:
                     "a genuinely new source or range for a specific missing fact."
                     if state.get("no_progress_rounds") else ""
                 ),
-                "prior_experience": [f"{item.subject_key}: {item.text[:240]}"
-                                     for item in bundle.relevant_memories
-                                     if not item.requires_reverification and item.text][:3],
-                "confirmed_facts": [f"{item.subject_key}: {item.text[:240]}"
-                                    for item in bundle.relevant_memories
-                                    if spec.parent_run_id and item.version_status == "current"
-                                    and item.evidence_ids and item.text][:3],
-                "known_failures": [item for mid, item in failures.items() if mid in selected],
+                **sections,
                 "expert_advice": expert_advice
                 or {
                     "mode": "single_agent",
@@ -948,7 +995,7 @@ class RepoAnalysisAgent:
                 "memory_recall": {
                     "retrieval_mode": recall.get("retrieval_mode"),
                     "advisory_count": len(advisories),
-                    "excluded": list(recall.get("excluded") or []),
+                    "excluded": excluded,
                 },
                 "memory_policy": {
                     "reference_only": True,
