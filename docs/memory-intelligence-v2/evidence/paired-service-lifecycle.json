@@ -1,0 +1,276 @@
+{
+  "source_sha": "ef42813608eb599f203bdab67f539c7899af5b6b",
+  "runner_freeze": "72055af",
+  "case_freeze_sha256": "ca15eb89561f40385542f9e4d559056deac4e8d37c6e7c38f01645de8780d3a6",
+  "runner_sha256": "12c3d20264a2d38f16a1f3ec828bd680e0c5941ed5d0e4b5e8cf4f0f6d01f995",
+  "corpus_sha256": "0c8c4a9bbc1611cca3401f6d3fba34dcc1401f8a354688e0ffeabd6672ffb64f",
+  "encoder_signature": "d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300",
+  "index_eligible": 40,
+  "raw_sha256": {
+    ".local/task-run-app-ef42813-02/manifest.json": "c9b055f8f51e10fcff8aeaec11ca272c4d0bee1e5d6a9fb52ac736e25b34cc9d",
+    ".local/task-run-app-ef42813-02/tasks.jsonl": "798e7dda53cac0b82ff23d0d8ed44d29e01612a6318fe1d8af30da83408ff90f",
+    ".local/task-run-app-ef42813-02/summary.json": "d863a6155ced8433c65476a2578b20f95447f942dbe2cdf3d0e555c99125e5f3",
+    ".local/task-run-app-ef42813-02/operation-budget-receipts.jsonl": "9d4c72b1a1a16269ad6a73b85f9feb5672eeeed903900db2c90f8e252c6ee226",
+    ".local/task-run-app-ef42813-02.xml": "ed006203a1d38567eb8699ed46c4b33c9270b1fc30e01db0973a92eb31bb77ee",
+    ".local/task-run-app-ef42813-02.log": "6a129ad95f0cfb92d8803693530e06a5403be65b494feb54466c65e0eb12ef1c",
+    ".local/task-run-app-ef42813-01/dev-diagnosis.json": "f4e6ab2e1c806252124cf57d574c9a7196b2e68bf919b656bf2d31021b5eb1e8",
+    ".local/task-run-app-ef42813-01/tasks.jsonl": "42025ac5bf2701e288f32ef60d489498a4af920951994e19f501811226f1e1bb",
+    ".local/task-run-app-ef42813-01.xml": "da4f692bc2ea83e1a3168eb204984bb3c283891dfea6e571c408a20b7256bb02",
+    ".local/task-run-app-ef42813-01.log": "4bdcd766b788b8483f3c2d004375355d6724779175a415df34f5c4952fe03d0b"
+  },
+  "registered_junit_testcases": 1,
+  "development_diagnosis": {
+    "attempt": 1,
+    "development_runs": 4,
+    "failed_native_qualification": 4,
+    "holdout_runs": 0,
+    "cause": "fixture printed Listening instead of the required single Ready line identifying the actual bound port; retained full readiness and cleanup failure evidence",
+    "corrected": "Fixture revision 2 emits the normal Ready line; same native readiness gate, HTTP paths, task identities, scoring and budgets."
+  },
+  "unique_runs": 8,
+  "passed": 8,
+  "calls": 22,
+  "tools": 38,
+  "receipts": 60,
+  "independently_verified_and_published": 8,
+  "reserved_provider_budget": 0,
+  "external_model_cost_usd": 0,
+  "provider_input_tokens": null,
+  "provider_output_tokens": null,
+  "provider_cache_tokens": null,
+  "live_business_quality": "NOT_RUN",
+  "rows": [
+    {
+      "case": "run-app-invoice",
+      "split": "dev",
+      "arm": "original_magr",
+      "status": "completed",
+      "success": true,
+      "calls": 2,
+      "tools": 4,
+      "retrieved": 1,
+      "selected_reference_used": true,
+      "requests_with_references": 2,
+      "reference_bytes": 166,
+      "wrong_reference_used": false,
+      "ga05_published": true,
+      "human_reviews": 0,
+      "latency_s": 25.0239,
+      "http": [
+        [
+          "/healthz",
+          200
+        ]
+      ],
+      "ready_port": 8088,
+      "port_released": true,
+      "container_removed": true,
+      "processes_exited": true,
+      "orphan_process_count": 0,
+      "service_receipt_hash": "460ca9a07f9c3fcebe40cc6a0e9788a5d7846360d657fb38d24d4f49911ea9d7"
+    },
+    {
+      "case": "run-app-invoice",
+      "split": "dev",
+      "arm": "v2",
+      "status": "completed",
+      "success": true,
+      "calls": 3,
+      "tools": 5,
+      "retrieved": 8,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 3630,
+      "wrong_reference_used": false,
+      "ga05_published": true,
+      "human_reviews": 0,
+      "latency_s": 36.4273,
+      "http": [
+        [
+          "/healthz",
+          200
+        ]
+      ],
+      "ready_port": 8088,
+      "port_released": true,
+      "container_removed": true,
+      "processes_exited": true,
+      "orphan_process_count": 0,
+      "service_receipt_hash": "bafc1a9ccd531694074f07730d0bc4335a5427f5d795a8d2ef5dd812fb270ea4"
+    },
+    {
+      "case": "run-app-invoice",
+      "split": "dev",
+      "arm": "summary",
+      "status": "completed",
+      "success": true,
+      "calls": 3,
+      "tools": 5,
+      "retrieved": 40,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 4170,
+      "wrong_reference_used": false,
+      "ga05_published": true,
+      "human_reviews": 0,
+      "latency_s": 27.9841,
+      "http": [
+        [
+          "/healthz",
+          200
+        ]
+      ],
+      "ready_port": 8088,
+      "port_released": true,
+      "container_removed": true,
+      "processes_exited": true,
+      "orphan_process_count": 0,
+      "service_receipt_hash": "b338f737911fb37781e756dee8ee61d7f6e6761ff17dbc2c2b5ec0ed25bb9e89"
+    },
+    {
+      "case": "run-app-invoice",
+      "split": "dev",
+      "arm": "none",
+      "status": "completed",
+      "success": true,
+      "calls": 3,
+      "tools": 5,
+      "retrieved": 0,
+      "selected_reference_used": false,
+      "requests_with_references": 0,
+      "reference_bytes": 0,
+      "wrong_reference_used": false,
+      "ga05_published": true,
+      "human_reviews": 0,
+      "latency_s": 18.6557,
+      "http": [
+        [
+          "/healthz",
+          200
+        ]
+      ],
+      "ready_port": 8088,
+      "port_released": true,
+      "container_removed": true,
+      "processes_exited": true,
+      "orphan_process_count": 0,
+      "service_receipt_hash": "7e2fad869eb704f32ce3b972552d37a33a9f8b6cb80460157bf20a5b701892f9"
+    },
+    {
+      "case": "run-app-orbit",
+      "split": "holdout",
+      "arm": "none",
+      "status": "completed",
+      "success": true,
+      "calls": 3,
+      "tools": 5,
+      "retrieved": 0,
+      "selected_reference_used": false,
+      "requests_with_references": 0,
+      "reference_bytes": 0,
+      "wrong_reference_used": false,
+      "ga05_published": true,
+      "human_reviews": 0,
+      "latency_s": 18.5621,
+      "http": [
+        [
+          "/ready",
+          200
+        ]
+      ],
+      "ready_port": 8091,
+      "port_released": true,
+      "container_removed": true,
+      "processes_exited": true,
+      "orphan_process_count": 0,
+      "service_receipt_hash": "818ee8dbdc10b99c843766fc7f3e19f805b26e6b8599f677929cf912033e3bd2"
+    },
+    {
+      "case": "run-app-orbit",
+      "split": "holdout",
+      "arm": "original_magr",
+      "status": "completed",
+      "success": true,
+      "calls": 2,
+      "tools": 4,
+      "retrieved": 1,
+      "selected_reference_used": true,
+      "requests_with_references": 2,
+      "reference_bytes": 162,
+      "wrong_reference_used": false,
+      "ga05_published": true,
+      "human_reviews": 0,
+      "latency_s": 17.5657,
+      "http": [
+        [
+          "/ready",
+          200
+        ]
+      ],
+      "ready_port": 8091,
+      "port_released": true,
+      "container_removed": true,
+      "processes_exited": true,
+      "orphan_process_count": 0,
+      "service_receipt_hash": "5eddaccdf95be48cab209f00c7501cfd5f7891d28789a6e1811dad56c45b7978"
+    },
+    {
+      "case": "run-app-orbit",
+      "split": "holdout",
+      "arm": "v2",
+      "status": "completed",
+      "success": true,
+      "calls": 3,
+      "tools": 5,
+      "retrieved": 8,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 3624,
+      "wrong_reference_used": false,
+      "ga05_published": true,
+      "human_reviews": 0,
+      "latency_s": 19.706,
+      "http": [
+        [
+          "/ready",
+          200
+        ]
+      ],
+      "ready_port": 8091,
+      "port_released": true,
+      "container_removed": true,
+      "processes_exited": true,
+      "orphan_process_count": 0,
+      "service_receipt_hash": "3d3cac61e8b17a679b6a1d75c8d43a246601f868ab6723f6b43083752abd6585"
+    },
+    {
+      "case": "run-app-orbit",
+      "split": "holdout",
+      "arm": "summary",
+      "status": "completed",
+      "success": true,
+      "calls": 3,
+      "tools": 5,
+      "retrieved": 40,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 4170,
+      "wrong_reference_used": false,
+      "ga05_published": true,
+      "human_reviews": 0,
+      "latency_s": 18.7831,
+      "http": [
+        [
+          "/ready",
+          200
+        ]
+      ],
+      "ready_port": 8091,
+      "port_released": true,
+      "container_removed": true,
+      "processes_exited": true,
+      "orphan_process_count": 0,
+      "service_receipt_hash": "80a35a6a96ed96b9b09a0db1c7fb0fe7cfbecc8bf7bdd2edae6fd6cfbc94e00f"
+    }
+  ]
+}

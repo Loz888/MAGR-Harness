@@ -41,3 +41,15 @@ eval/memory-task-paired/run_frozen.sh paired-recheck
 首轮 JUnit 记录 1 个控制器用例通过。pytest 对共享旧临时目录清理发出 12 条警告。运行期间包装脚本的更新使其在 pytest 完成后读取尾部时报错；使用冻结的汇总程序从已封存的 168 行结果单独生成了报告。程序执行前后业务源码哈希相同。`operation-budget-receipts.jsonl` 为只读导出的请求/工具收据，`request_hash` 是预留的幂等键，`dispatched_hash` 是送出请求内容的哈希，逐请求与完整 intent 的哈希另作校验。
 
 run_app 单独的冻结协议为 `v3/eval/memory-task-paired/run_app_freeze.json`。入口使用 GeneralTask 的 Coding 能力绑定、独立的 fixture 执行预算和服务计划，在隔离容器内分别访问开发服务的 `/healthz` 与持出服务的 `/ready`，检验同树服务回执、就绪和清理，由独立验证器完成发布。各四臂共享同一开发或持出任务和权限。
+
+## run_app 补充结果
+
+在生产候选 `ef42813608eb599f203bdab67f539c7899af5b6b` 上，两套各四臂共 8 个独立 Run 全部完成。每个 Run 都经过真实的 GeneralTask 能力领取、CodingLoop、容器启动和独立 GA05 验证发布。8 个生命周期回执分别证明所声明端口的服务进程、预期路径 HTTP 200、进程退出、端口释放和容器删除，孤儿进程数均为零。该部分使用隔离 PostgreSQL、真实 Docker 和 BGE-M3、受控模型，共 22 次模型调用、38 次工具预算使用，外部生成费用为零。
+
+每套的既有 MAGR 检索适配器从实际历史引用选中入口，使用 2 次模型和 4 次工具。其他三臂各使用 3 次模型和 5 次工具，通过仓库目录找到入口。摘要和 v2 在请求中提供了引用，本夹具的路径选择器未从中采用服务入口。首轮开发负例保存在原始目录；样例服务的启动日志不符合已有 Ready 行契约。修复夹具后重新冻结，再首次执行持出集。两个样例只说明固定配置下的服务生命周期与实际计量。详见[逐 Run 结果和证据索引](evidence/paired-service-lifecycle.json)。
+
+复验时从 `v3/` 运行以下命令，另选未使用过的输出目录名。
+
+```sh
+MI2_PAIRED_SOURCE_SHA=ef42813608eb599f203bdab67f539c7899af5b6b eval/memory-task-paired/run_frozen.sh service-recheck --run-app
+```
