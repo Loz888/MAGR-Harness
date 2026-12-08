@@ -30,6 +30,23 @@ def git(*args):
     return subprocess.check_output(["git", "-C", ROOT, *args])
 
 
+def case_protocol(path, filename, expected):
+    captured = path / "case-freeze.json"
+    if captured.exists():
+        if sha(captured) != expected:
+            raise ValueError("Captured case protocol digest differs from the execution receipt")
+        return captured.read_bytes()
+    current = HERE / filename
+    if sha(current) == expected:
+        return current.read_bytes()
+    tracked = current.relative_to(ROOT).as_posix()
+    for commit in git("log", "--format=%H", "--", tracked).decode().splitlines():
+        data = git("show", commit + ":" + tracked)
+        if hashlib.sha256(data).hexdigest() == expected:
+            return data
+    raise ValueError("No case protocol matches the recorded digest")
+
+
 def wilson(k, n):
     if not n:
         return None
@@ -49,13 +66,11 @@ def package(path):
     if not path.with_suffix(".xml").exists():
         raise ValueError("Wait for the independent run's terminal JUnit record")
     name = path.name
-    service = "run-app" in name
+    service = "case_freeze_sha256" in m
     smoke = bool(m.get("smoke"))
     failed = [r for r in rows if not r["success"]]
-    freeze_sha = "9e71076" if service and name.endswith("-01") else "72055af"
     if service:
-        freeze_bytes = git("show", f"{freeze_sha}:v3/eval/memory-task-paired/run_app_freeze.json")
-        assert hashlib.sha256(freeze_bytes).hexdigest() == m["case_freeze_sha256"]
+        freeze_bytes = case_protocol(path, "run_app_freeze.json", m["case_freeze_sha256"])
         config = json.loads(freeze_bytes)
         cases = [
             {
@@ -71,10 +86,7 @@ def package(path):
             for c in config["cases"]
         ]
     else:
-        freeze_bytes = (HERE / "freeze.json").read_bytes()
-        expected = m.get("frozen_files", {}).get("freeze.json")
-        if expected and hashlib.sha256(freeze_bytes).hexdigest() != expected:
-            raise ValueError("Original case definition changed")
+        freeze_bytes = case_protocol(path, "freeze.json", m["frozen_files"]["freeze.json"])
         config = json.loads(freeze_bytes)
         cases = [
             {
@@ -122,13 +134,8 @@ def package(path):
     mode = "run_app.py" if service else "run.py"
     runtime = m["source_sha"]
     command = (
-        (
-            "MI2_PAIRED_SOURCE_SHA=" + runtime + " "
-            if service or name == "task-pair-ef42813-02"
-            else ""
-        )
-        + "eval/memory-task-paired/run_frozen.sh "
-        + name
+        ("MI2_PAIR_SMOKE=1 " if smoke else "")
+        + f"MI2_PAIRED_SOURCE_SHA={runtime} eval/memory-task-paired/run_frozen.sh {name}"
         + (" --run-app" if service else "")
     )
     enriched = {
@@ -147,7 +154,7 @@ def package(path):
         "python": m.get("python", platform.python_version()),
         "python_value_origin": "captured" if m.get("python") else "same locked local environment",
         "cwd": "v3",
-        "actual_launcher": command if not smoke else None,
+        "reproduction_command": command,
         "actual_pytest_entry": "eval/memory-task-paired/" + mode,
         "early_smoke_invocation_note": "MI2_PAIR_SMOKE=1; full argv not retained."
         if smoke
@@ -217,17 +224,7 @@ def package(path):
         f"v2 在 {missed} 个成功任务中没有观察到引用路径的实际采用。"
         "没有独立召回标签，无法据此确定漏召回。此任务集没有无答案查询标签。"
     )
-    if service:
-        issues.append(
-            "首轮开发夹具缺少生产契约的单独 Ready 行；四臂均在开发阶段阻塞。"
-            "修正夹具日志后分别重新核对 HTTP 与清理回执。首轮没有执行持出。"
-        )
-    else:
-        issues.append(
-            "首轮冒烟暴露公开 preimage 缺项及通用验证器导入问题。"
-            "原始诊断保存在 task-pair-smoke-1，第二次冒烟独立保留。"
-            "受控模型无供应商 token 和缓存计量。"
-        )
+    issues.append("受控生成适配器没有供应商 token 或缓存计量。")
     (path / "failures.md").write_text("\n\n".join(issues) + "\n")
     (path / "report.md").write_text(
         f"# {name}\n\n固定候选为 `{runtime}`。"
@@ -244,7 +241,7 @@ def package(path):
             else "从实验分支 v3/ 复验，须另选全新的输出目录名。\n\n```sh\n" + command + "\n```\n"
         )
     )
-    if not (path / "independent_review.md").exists() and name != "task-pair-ef42813-02":
+    if not (path / "independent_review.md").exists():
         audit = path / "independent-audit.json"
         (path / "independent_review.md").write_text(
             "# 独立审阅\n\n"

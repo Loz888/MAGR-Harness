@@ -15,6 +15,7 @@ from cases import ARMS, cases, prepare_project
 from receipts import receipts
 from receipts import save as save_receipts
 from run import EVIDENCE, HERE, clip, get_baseline, history, save
+from runtime import verify_runtime
 
 from mgar_v3.general_agent.capabilities import CapabilityAccess
 from mgar_v3.general_agent.coding import from_coding_request, to_coding_request
@@ -28,6 +29,7 @@ from mgar_v3.harness.service import (
     HarnessCodingService,
 )
 from mgar_v3.memory.coding import references
+from mgar_v3.settings import ROOT
 
 pytest_plugins = ("conftest",)
 
@@ -256,9 +258,12 @@ def test_service_arms(engine, settings, tmp_path):
     output = Path(os.environ["MI2_PAIRED_OUTPUT"]).resolve()
     assert output.is_relative_to(EVIDENCE.resolve()) and not output.exists()
     output.mkdir()
-    config = json.loads((HERE / "run_app_freeze.json").read_text())
+    case_bytes = (HERE / "run_app_freeze.json").read_bytes()
+    config = json.loads(case_bytes)
+    (output / "case-freeze.json").write_bytes(case_bytes)
+    runtime = ROOT / "src/mgar_v3"
+    attestation = verify_runtime(runtime)
     assert not settings.allow_paid and settings.router_mode == "fixture"
-    assert os.environ["MI2_PAIRED_RUNTIME_SHA"] == config["runtime_sha"]
     settings.memory_context_tokens = 512
     settings.memory_retrieval_mode = "hybrid"
     settings.memory_intelligence_enabled = True
@@ -287,14 +292,13 @@ def test_service_arms(engine, settings, tmp_path):
     baseline, _ = get_baseline()
     legacy = baseline(scoped)
     manifest = {
-        "source_sha": config["runtime_sha"],
+        **attestation,
+        "case_reference_runtime": config["runtime_sha"],
         "generation": str(gen),
         "index_manifest": idx,
         "encoder_signature": idx["signature"],
         "corpus_sha256": hashlib.sha256("\n".join(catalog).encode()).hexdigest(),
-        "case_freeze_sha256": hashlib.sha256(
-            (HERE / "run_app_freeze.json").read_bytes()
-        ).hexdigest(),
+        "case_freeze_sha256": hashlib.sha256(case_bytes).hexdigest(),
         "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "fixture_model": config["model"],
         "external_cost_usd": 0,
@@ -339,5 +343,6 @@ def test_service_arms(engine, settings, tmp_path):
             print(spec["split"], arm, row["status"], row.get("reason", ""), flush=True)
     with engine.transaction() as conn:
         save_receipts(output / "operation-budget-receipts.jsonl", receipts(conn, manifest))
+    assert verify_runtime(runtime) == attestation
     assert len({r["run"] for r in rows if r.get("run")}) == (4 if smoke else 8)
     assert all(r["success"] for r in rows)

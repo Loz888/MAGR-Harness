@@ -19,6 +19,7 @@ from unittest.mock import patch
 import test_mi2_admission as observations
 from adapter import FixtureModel
 from cases import ARMS, BASELINE, cases, example_result, expression, frozen, prepare_project
+from runtime import verify_runtime
 from test_mi2_index import build
 
 from mgar_v3.context.compactor import estimate_tokens
@@ -266,6 +267,10 @@ def test_matrix(engine, settings, tmp_path):
     assert output.is_relative_to(EVIDENCE.resolve()) and not output.exists()
     output.mkdir(parents=True)
     assert json.loads((HERE / "freeze.json").read_text()) == json.loads(json.dumps(frozen()))
+    case_bytes = (HERE / "freeze.json").read_bytes()
+    (output / "case-freeze.json").write_bytes(case_bytes)
+    runtime = ROOT / "src/mgar_v3"
+    attestation = verify_runtime(runtime)
     smoke = os.environ.get("MI2_PAIR_SMOKE") == "1"
     assert settings.router_mode == "fixture" and not settings.allow_paid
     settings.memory_context_tokens = 512
@@ -302,33 +307,13 @@ def test_matrix(engine, settings, tmp_path):
     sources = {
         p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in HERE.iterdir() if p.is_file()
     }
-    runtime = ROOT / "src" / "mgar_v3"
-    runtime_paths = sorted(
-        [
-            *runtime.glob("harness/*.py"),
-            *runtime.glob("memory/*.py"),
-            *runtime.glob("rag/*.py"),
-            *runtime.glob("coordination/*.py"),
-        ]
-    )
-
-    def runtime_digest():
-        h = hashlib.sha256()
-        for path in runtime_paths:
-            h.update(str(path.relative_to(runtime)).encode())
-            h.update(path.read_bytes())
-        return h.hexdigest()
-
-    pinned_runtime = runtime_digest()
     started = datetime.now(UTC)
     save(
         output / "manifest.json",
         {
-            "source_sha": os.environ.get("MI2_PAIRED_RUNTIME_SHA")
-            or subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+            **attestation,
             "frozen_files": sources,
             "start_utc": started.isoformat(),
-            "runtime_sha256": pinned_runtime,
             "python": platform.python_version(),
             "platform": platform.platform(),
             "sandbox_image": json.loads(settings.harness_image_lock.read_text())["image_id"],
@@ -413,7 +398,8 @@ def test_matrix(engine, settings, tmp_path):
     with engine.transaction() as conn:
         operations = receipts(conn, json.loads((output / "manifest.json").read_text()))
     save_receipts(output / "operation-budget-receipts.jsonl", operations)
-    final_runtime = runtime_digest()
+    final_runtime = verify_runtime(runtime)["runtime_sha256"]
+    pinned_runtime = attestation["runtime_sha256"]
     save(
         output / "completion.json",
         {
@@ -426,5 +412,6 @@ def test_matrix(engine, settings, tmp_path):
             "runtime_changed_during_execution": pinned_runtime != final_runtime,
         },
     )
+    assert pinned_runtime == final_runtime
     assert len(records) == (20 if smoke else 168)
     assert not any(r["status"] == "error" for r in records)
