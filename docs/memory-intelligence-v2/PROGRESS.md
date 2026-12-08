@@ -152,3 +152,7 @@ MI2-07/08 的最终派发检查在 `e73797b` 改为按请求批量读取权限�
 在时间敏感用例独占且其他实验已退出的条件下，`fe18d55` 最后一次从头实跑 3,275 个唯一测试。耗时约 77 分钟，3,274 通过，1 失败，零错误、零跳过。独占 19 项全部通过。H12-R08 的 Go 原行为编译器收到 SIGKILL，目标阶段正常退出；公开基线和同一候选随后分别用原参数复测该失败用例，均为 1/1。原整套结果仍为 FAIL。[最终三份 JUnit 及两个同机对照的 SHA](evidence/full-regression-final.json)
 
 注册工程门 PASS，真实 BGE 与交叉重排 PASS。1K 主检索质量门 PASS，全规模质量与容量 FAIL。四策略受控任务实验完成，真实生成模型和真实业务效果 NOT_RUN，实际客户数据迁移 BLOCKED。运行、完整源码包以固定源码构建；远端仅按本次授予的独立分支和待审 PR 权限交付。卡片状态与用户协助条件详见[验收记录](ACCEPTANCE.md)。
+
+## Git 交付
+
+提交 `a7e6d81a84fe57b09ae32045c2389ae177aa705e` 已从独立分支推送并创建[草稿 PR #2](https://github.com/Loz888/MAGR-Harness/pull/2)。GitHub 返回 OPEN、draft=true、目标 main。此次操作后实读远端 main 为 `6a6b19664596a1ed212ea2d51f8205dabfe5a442`，本地主线为 `d703fc71f0feeaa4e45b997eecf4081d38f73d30`。本条记录另行提交至同一 PR。代码、迁移、Web、配置与依赖的 Git 对象和已验候选一致。[候选校验记录](evidence/candidate-acceptance.json)

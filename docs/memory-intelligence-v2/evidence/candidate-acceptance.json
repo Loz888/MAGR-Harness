@@ -60,5 +60,14 @@
   },
   "private_artifact_directory": ".local/release-9acba90",
   "live_generative_calls": 0,
-  "external_model_cost_usd": 0
+  "external_model_cost_usd": 0,
+  "delivery": {
+    "branch": "experiment/memory-intelligence-v2",
+    "pull_request": "https://github.com/Loz888/MAGR-Harness/pull/2",
+    "state_at_creation": "OPEN",
+    "draft": true,
+    "first_published_commit": "a7e6d81a84fe57b09ae32045c2389ae177aa705e",
+    "remote_main": "6a6b19664596a1ed212ea2d51f8205dabfe5a442",
+    "local_main": "d703fc71f0feeaa4e45b997eecf4081d38f73d30"
+  }
 }
