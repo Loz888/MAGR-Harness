@@ -1,4 +1,4 @@
-"""Independent synthetic business receipts, human-authored lookup questions and frozen qrels."""
+"""Synthetic business receipts, implementation-authored lookup questions and frozen qrels."""
 
 import hashlib
 from pathlib import Path
