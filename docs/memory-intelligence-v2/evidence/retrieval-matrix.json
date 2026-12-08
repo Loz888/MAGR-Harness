@@ -1,0 +1,71 @@
+{
+  "source_commit": "3896dbbd5c555ce1719ffff821a391e3d2172166",
+  "raw_evidence": ".local/retrieval-20261208T051051Z/sealed-matrix-3896dbb",
+  "source_index_sha256": "b9662f35168da6fb0e6d55cb4ebc24de469c9b6e6dbc88aa043d7f2b2507effc",
+  "raw_sha256": "f342b229919142191b41bdbb16d52ebc3cc81e8c204b0351a9c29092d27ddd23",
+  "quality_rows": 3840,
+  "timed_rows": 1168,
+  "warmup_rows": 64,
+  "unique_questions": 160,
+  "generated_model_calls": 0,
+  "external_cost_usd": 0,
+  "all_scales_meet_thresholds": false,
+  "heldout_relevance_and_capacity": {
+    "1k": {
+      "primary_top5_source": "direct_top5",
+      "positive_queries": 72,
+      "recall_at_5": 0.8194444444444444,
+      "precision_at_5": 0.1638888888888889,
+      "ndcg_at_5": 0.8143184687996036,
+      "no_answer_queries": 8,
+      "no_answer_false_returns_at_5": 0,
+      "unauthorized": 0,
+      "meets_frozen_top5_thresholds": true,
+      "timed_requests": 320,
+      "successful_as_requested": 320,
+      "concurrency_50_successes": 200
+    },
+    "10k": {
+      "primary_top5_source": "direct_top5",
+      "positive_queries": 72,
+      "recall_at_5": 0.6944444444444444,
+      "precision_at_5": 0.1388888888888889,
+      "ndcg_at_5": 0.6944444444444444,
+      "no_answer_queries": 8,
+      "no_answer_false_returns_at_5": 1,
+      "unauthorized": 0,
+      "meets_frozen_top5_thresholds": false,
+      "timed_requests": 320,
+      "successful_as_requested": 315,
+      "concurrency_50_successes": 195
+    },
+    "100k": {
+      "primary_top5_source": "top10_prefix",
+      "positive_queries": 72,
+      "recall_at_5": 0.5555555555555556,
+      "precision_at_5": 0.11111111111111112,
+      "ndcg_at_5": 0.5555555555555556,
+      "no_answer_queries": 8,
+      "no_answer_false_returns_at_5": 1,
+      "unauthorized": 0,
+      "meets_frozen_top5_thresholds": false,
+      "timed_requests": 264,
+      "successful_as_requested": 258,
+      "concurrency_50_successes": 194
+    },
+    "1m": {
+      "primary_top5_source": "top10_prefix",
+      "positive_queries": 72,
+      "recall_at_5": 0.625,
+      "precision_at_5": 0.125,
+      "ndcg_at_5": 0.625,
+      "no_answer_queries": 8,
+      "no_answer_false_returns_at_5": 1,
+      "unauthorized": 0,
+      "meets_frozen_top5_thresholds": false,
+      "timed_requests": 264,
+      "successful_as_requested": 37,
+      "concurrency_50_successes": 0
+    }
+  }
+}
