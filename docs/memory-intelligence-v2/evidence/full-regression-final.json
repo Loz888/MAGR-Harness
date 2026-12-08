@@ -37,5 +37,21 @@
   },
   "summary_sha256": "78e56fa0f5b096bbeee638733ce50c613baf780c05d66ffd9e08ea8315178b1d",
   "prior_full_run": "full-regression-audit.json",
-  "prior_four_failures_passed_in_this_same_run": true
+  "prior_four_failures_passed_in_this_same_run": true,
+  "matched_low_load_replays": [
+    {
+      "commit": "6a6b19664596a1ed212ea2d51f8205dabfe5a442",
+      "tests": 1,
+      "passed": 1,
+      "directory": "20261208T094217Z-public-6a6b196-bounded-controls",
+      "junit_sha256": "9d66792d77bbf7a9b34546c852c069dc095e60275e5693e7c058cbb1a853622e"
+    },
+    {
+      "commit": "fe18d55b79d2976c3cd633267e87d3137c01a861",
+      "tests": 1,
+      "passed": 1,
+      "directory": "20261208T094248Z-matched-fe18d55-bounded-controls",
+      "junit_sha256": "ff6b23d5d118db4265689b7154f1fc5f32728af709fe003fcf692cf9ca219ea2"
+    }
+  ]
 }

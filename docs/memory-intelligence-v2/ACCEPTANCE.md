@@ -5,7 +5,7 @@
 | 验收范围 | 当前状态 | 证据 |
 |---|---|---|
 | G1 注册工程门 | PASS | e73797b 冻结执行 189 个唯一测试，189 通过，零失败、零跳过，源码指纹前后一致。lint 通过，mypy 检查 368 个源码文件。固定 Jieba 依赖产生 3 个 SyntaxWarning。[注册工程回执](evidence/registered-engineering.json) |
-| 全仓回归 | FAIL | 最后一次低负载完整运行 fe18d55：3,274/3,275 通过、1 失败、零 error、零 skip。H12-R08 的 Go 编译器进程收到 SIGKILL。前一次同候选全仓为 3,271/3,275，失败的 4 项在最后一次完整运行中全部通过。两轮分别结算。[最终 JUnit 审计](evidence/full-regression-final.json) · [首轮 JUnit](evidence/full-regression-audit.json) · [基线对照](REGRESSION.md) |
+| 全仓回归 | FAIL | 最后一次低负载完整运行 fe18d55：3,274/3,275 通过、1 失败、零 error、零 skip。H12-R08 的 Go 编译器进程收到 SIGKILL，其后在公开基线与同一候选单例复验均通过。前一次同候选全仓为 3,271/3,275，失败的 4 项在最后一次完整运行中全部通过。两轮分别结算。[最终 JUnit 审计](evidence/full-regression-final.json) · [首轮 JUnit](evidence/full-regression-audit.json) · [基线对照](REGRESSION.md) |
 | G2 本地 BGE 与 reranker | PASS | 真实 CPU ONNX 推理、固定 revision/权重和维度校验通过。两套独立重建的 1K generation 在 PG 中 966/966 个分块向量的二进制值相同。在干净安装的产品 wheel 中，实际执行了中立文本的编码和成对重排。[安装包推理回执](evidence/installed-runtime.json)|
 | G3 真实生成模型 | NOT_RUN | 用户本轮明确不调用真实大模型。供应商请求 0、实际收费 0；供应商 Token 无观测。 |
 | G4 检索质量 | FAIL（跨规模） | 相同 72 个持出正例，重排臂在 1K、10K、100K、1M 命中 59、50、40、45 个。仅预注册 1K 主门通过。四种模式共 3,840 个质量请求，无越权命中。后两档 @5 取实际 Top-10 前缀。[逐臂指标与作用域](RETRIEVAL_SCALE_QUALITY.md) |
