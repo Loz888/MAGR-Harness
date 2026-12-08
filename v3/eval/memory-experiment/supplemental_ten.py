@@ -30,6 +30,7 @@ def measure(source, out):
 
     from mgar_v3.domain import DomainError
     from mgar_v3.memory.hybrid import IndexService
+    from mgar_v3.memory.search_view import public_result
     from mgar_v3.rag.cross_encoder import CrossEncoderReranker
 
     out.mkdir(parents=True, mode=0o700, exist_ok=False)
@@ -88,6 +89,7 @@ def measure(source, out):
                         commit=q["commit"],
                         current_only=True,
                     )
+                    response = public_result(response, q["commit"])
                     ids = [str(h["memory_id"]) for h in response["hits"]]
                     leaked = []
                     for id_, h in zip(ids, response["hits"], strict=True):

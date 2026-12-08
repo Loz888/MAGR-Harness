@@ -24,6 +24,7 @@ from pydantic import SecretStr
 
 from mgar_v3.domain import DomainError
 from mgar_v3.memory.hybrid import IndexService
+from mgar_v3.memory.search_view import public_result
 from mgar_v3.rag.bge import BGEClient
 from mgar_v3.rag.cross_encoder import CrossEncoderReranker
 
@@ -205,6 +206,7 @@ def run(out, results, mode, split, arm_list, counts, timeout):
                 current_only=not capacity,
                 evaluation_generation=UUID(generation) if capacity else None,
             )
+            data = public_result(data, q["commit"])
             ids = [str(h["memory_id"]) for h in data["hits"]]
             bad = []
             for h, id_ in zip(data["hits"], ids, strict=True):
@@ -252,7 +254,8 @@ def run(out, results, mode, split, arm_list, counts, timeout):
                             "dense_score",
                             "rrf_score",
                             "reranker_score",
-                            "needs_reverification",
+                            "version_status",
+                            "requires_reverification",
                             "version",
                         )
                     }
