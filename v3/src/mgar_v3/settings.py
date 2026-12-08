@@ -81,6 +81,7 @@ class Settings(BaseSettings):
     router_authorization_path: Path | None = None
     max_concurrent_runs: int = Field(default=2, ge=1, le=4)
     rag_mode: Literal["fixture", "local"] = "local"
+    memory_reranker_path: Path = ROOT / ".local/models/reranker"
     bge_model_path: Path = ROOT / ".local/models/bge-m3"
     bge_python: Path = ROOT / ".local/bge-runtime/bin/python"
     knowledge_gateway_projects: tuple[
