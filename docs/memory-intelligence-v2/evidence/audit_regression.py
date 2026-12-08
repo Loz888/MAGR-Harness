@@ -38,7 +38,11 @@ def audit(directory: Path, public_selection: Path | None = None) -> dict:
     if public_selection:
         public = json.loads(public_selection.read_bytes())
         if (
-            public["source_commit"] != manifest["commit"]
+            manifest["commit"]
+            not in (
+                public["source_commit"],
+                *public.get("additional_commits_with_identical_selection", []),
+            )
             or public["sorted_collection_sha256"] != collection_sha
             or public["original_targets_sha256"] != sha(directory / "targets.json")
             or public["isolated"] != targets["isolated_nodes"]

@@ -129,3 +129,9 @@ uv run --offline --frozen --group dev pytest --basetemp "$(mktemp -d /tmp/magr-p
 第二轮选用 `fe18d55b79d2976c3cd633267e87d3137c01a861` 固定检出，产品代码与 `e73797b` 相同。与首轮相比新增 7 个 pytest node ID，保留原有 3,268 个。归档的 241 个私有文件有逐文件哈希和权限清单，两台评测数据库在各自的容器中创建。每个用例分配一次，原本敏感的 Go 冷编译、HTTP 服务退出和交互式 CLI 超时单独串行执行。未执行的测试不能从这份配置得出通过结论。
 
 首轮期间同时运行了百万文档的最高 50 并发测量。旧 Go 沙箱每次从空的临时构建缓存开始，预算为一个 CPU 和 30 秒。实测同一固定镜像出现 31.708 秒的 Timeout / 137，也有原限额下 29.74 秒的成功运行。H12 的 1 秒退出检查曾观测到进程退出、端口释放且容器删除，但未取得预算内的正常退出证明。原件在 `full-regression/cold-go-diagnosis.jsonl`、`full-regression/r03-default-cold-02.xml` 和 `full-regression/lifecycle-details.json`。冷编译与私有目录权限分别诊断，三个全仓进程的 umask 均为 0022。
+
+## 修复 Go 和服务退出后的完整复验
+
+固定候选 `47b64b8ee9385a8663659aba4446f8078dacaabb` 的三个分片分别为 19/19、1,648/1,648、1,609/1,610。全仓 3,276/3,277，零 error、零 skip。独立重算每个 node ID，711 个源码、测试、配置和迁移文件逐一匹配 Git。原 Go OOM 和服务退出两项均通过。[完整 JUnit 对账](evidence/full-regression-47b64b8.json)
+
+唯一失败发生在 H12 源准备的进程组超时测试。子进程在“存在”和“读状态”之间被内核回收。修复只读一次 procfs，要求它已消失或为 Z 状态，同时检查无关进程继续存活。原模块 11/11 通过。新候选 `85e424c` 的收集与三个分片选择均与上一轮逐字节一致，原失败仍计入上述完整运行。[原故障和定向回执](evidence/reaped-child-regression.json)

@@ -1,0 +1,51 @@
+{
+  "commit": "47b64b8ee9385a8663659aba4446f8078dacaabb",
+  "status": "FAIL",
+  "unique_nodes": 3277,
+  "counts": {
+    "passed": 3276,
+    "failure": 1
+  },
+  "failed_or_skipped_nodes": [
+    {
+      "node": "tests/test_harness_v4_h12_sources.py::test_timeout_kills_only_its_own_spawned_process_group",
+      "outcome": "failure"
+    }
+  ],
+  "source_unchanged": true,
+  "collection_sha256": "f11fac67e7179b8ef73f638ba219d9fc7ba736ae8f6a1d565ca02761bb69ca4b",
+  "junit": {
+    "isolated.xml": {
+      "cases": 19,
+      "counts": {
+        "passed": 19
+      },
+      "sha256": "eff1fdc0d0938d7eae91841b7aab22364d107770b7cd8c21e57e29ab7857900a"
+    },
+    "shard-1.xml": {
+      "cases": 1648,
+      "counts": {
+        "passed": 1648
+      },
+      "sha256": "4ad7f592b25ab41ad7bb03a0025e91873e8c0d69b0a093ff5398bb77b5cbb6c6"
+    },
+    "shard-2.xml": {
+      "cases": 1610,
+      "counts": {
+        "passed": 1609,
+        "failure": 1
+      },
+      "sha256": "8454fc49dd8a4c745924f60d6a63d982afff77028a3a6babe30b5437e6cdf423"
+    }
+  },
+  "summary_sha256": "ae39bd975bb135a0aec1fae0566bc68b3d48fafc9bedc5a29423162a05838735",
+  "private_directory": "20261208T100958Z-go-shutdown-47b64b8",
+  "git_blob_check": {
+    "commit": "47b64b8ee9385a8663659aba4446f8078dacaabb",
+    "checked_files": 711,
+    "different_or_missing": [],
+    "source_manifest_sha256": "2ef8e93a5fe5473a7be082e6fca634707a62b0d0ea2c333b400fb0c8065c72ca",
+    "migrations_manifest_sha256": "c7d4d517b2e6438de7a3797541aea0dac3d51759cea323a89a5f1d610051c2bf"
+  },
+  "evaluator_inputs": "241 checksum-verified historical evaluator inputs in the private checkout"
+}
