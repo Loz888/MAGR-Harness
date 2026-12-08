@@ -80,6 +80,9 @@ class CapabilityLease(Model):
     timeout_seconds: int = Field(default=60, ge=1, le=600)
     max_output_bytes: int = Field(default=65536, ge=1024, le=1_048_576)
     memory_mb: int = Field(default=256, ge=32, le=4096)
+    go_memory_limit_mib: int | None = Field(
+        default=None, ge=1, le=4096, exclude_if=lambda value: value is None
+    )
     cpus: float = Field(default=1.0, gt=0, le=8)
     pids: int = Field(default=64, ge=8, le=1024)
     nofile_limit: int = Field(default=128, ge=128, le=4096, exclude_if=lambda value: value == 128)
@@ -116,6 +119,7 @@ def issue_lease(
     timeout_seconds: int = 60,
     max_output_bytes: int = 65536,
     memory_mb: int = 256,
+    go_memory_limit_mib: int | None = None,
     cpus: float = 1.0,
     pids: int = 64,
     nofile_limit: int = 128,
@@ -173,6 +177,7 @@ def issue_lease(
         timeout_seconds=timeout_seconds,
         max_output_bytes=max_output_bytes,
         memory_mb=memory_mb,
+        go_memory_limit_mib=go_memory_limit_mib,
         cpus=cpus,
         pids=pids,
         nofile_limit=nofile_limit,
@@ -1422,6 +1427,8 @@ class IsolatedExecutionBroker:
             "GOCACHE=/scratch/go-cache",
             "--env",
             "GOTMPDIR=/scratch",
+            *(["--env", f"GOMEMLIMIT={lease.go_memory_limit_mib}MiB"]
+              if lease.go_memory_limit_mib is not None else []),
             "--workdir",
             "/workspace" + (f"/{cwd}" if cwd else ""),
             "--entrypoint",
@@ -1477,6 +1484,8 @@ def expected_environment_hash(lease: CapabilityLease) -> str:
             "TMPDIR": "/scratch",
             "GOCACHE": "/scratch/go-cache",
             "GOTMPDIR": "/scratch",
+            **({"GOMEMLIMIT": f"{lease.go_memory_limit_mib}MiB"}
+               if lease.go_memory_limit_mib is not None else {}),
             **({"readonly_pytest_cache": "/scratch/pytest-cache"}
                if lease.mode in {"investigate", "modify_test"} else {}),
             "credentials": sorted(lease.credentials),

@@ -12,9 +12,9 @@
 | 普通分片 `shard-1.xml` | 1,704 | 1,703 | 1 |
 | 普通分片 `shard-2.xml` | 1,552 | 1,552 | 0 |
 
-唯一失败来自 `tests/test_h12_r08_native_baseline.py::test_real_go_passing_error_named_tests_are_not_infrastructure_failures`。此测试要求对名含 Error 的真实通过用例生成行为回执。原行为阶段的 Go 编译器输出 `compile: signal: killed`，进程退出 1。同一测试中的目标阶段退出 0。该验证器的默认容器内存额度为 256 MiB。现有回执中没有对应容器的 OOM 事件，具体杀进程者尚未确认。原始 CAS 输出和两份回执在 `evidence/.local/full-regression/lowload-go-native-diagnostics/`。相同候选的上一次完整运行中，该节点已通过，用时 23.125 秒。
+唯一失败来自 `tests/test_h12_r08_native_baseline.py::test_real_go_passing_error_named_tests_are_not_infrastructure_failures`。此测试要求对名含 Error 的真实通过用例生成行为回执。原行为阶段的 Go 编译器输出 `compile: signal: killed`，进程退出 1。同一测试中的目标阶段退出 0。该验证器的默认容器内存额度为 256 MiB。回执的 cgroup 内存峰值和硬限额均为 268,435,456 字节，`memory.oom_kill` 增量为 1，Docker 记录 `oom_killed=true`。内核在该回执执行窗口内的同一容器 cgroup 记录杀死 `compile` 进程。原始 CAS 输出和两份回执在 `evidence/.local/full-regression/lowload-go-native-diagnostics/`。相同候选的上一次完整运行中，该节点已通过，用时 23.125 秒。
 
-该节点随后在同机独占数据库及缓存中对照。原公开基线 `6a6b196` 通过，JUnit 耗时 22.617 秒。候选 `fe18d55` 也通过，耗时 22.709 秒。原件分别在 `20261208T094217Z-public-6a6b196-bounded-controls/` 和 `20261208T094248Z-matched-fe18d55-bounded-controls/`，均位于 `evidence/.local/full-regression/`。两次结果对应原节点的额外诊断，保留本次完整运行的失败判定。若要进一步判定 SIGKILL 是否由内存限制造成，需要采集对应容器的 cgroup OOM 计数及容器 ID，再与编译进程的时间匹配。
+该节点随后在同机独占数据库及缓存中对照。原公开基线 `6a6b196` 通过，JUnit 耗时 22.617 秒。候选 `fe18d55` 也通过，耗时 22.709 秒。原件分别在 `20261208T094217Z-public-6a6b196-bounded-controls/` 和 `20261208T094248Z-matched-fe18d55-bounded-controls/`，均位于 `evidence/.local/full-regression/`。两次结果对应原节点的额外诊断，保留本次完整运行的失败判定。对应的内核事件与回执匹配记录见 `evidence/.local/go-heap-validation-01/root-cause.json`。
 
 在已配置私有 H12 镜像锁及独立 PostgreSQL/Redis 的评测树内，可单独运行这个节点。
 

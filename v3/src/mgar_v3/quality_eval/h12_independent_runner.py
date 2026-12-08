@@ -91,6 +91,13 @@ class IndependentRegressionRunner:
         from mgar_v3.quality_eval.h12_judge import test_hashes
         from mgar_v3.quality_eval.h12_regression_scoring import load_report
 
+        # Cold Go builds share the cgroup with tmpfs, the driver, and compiler processes.
+        go_memory_limit_mib = self.memory_mb // 2
+        environment_spec_hash = self.environment_spec_hash
+        if any(suite.argv[0] == "go" for suite in plan.commands):
+            environment_spec_hash = digest(
+                {"base": self.environment_spec_hash, "go_memory_limit_mib": go_memory_limit_mib}
+            )
         source = source.resolve()
         token = cancellation or CancellationToken()
         files, links = _scan(source)
@@ -119,7 +126,7 @@ class IndependentRegressionRunner:
                     observed_tree_after=after,
                     public_tests_hash=test_hash,
                     plan_hash=plan.plan_hash,
-                    environment_spec_hash=self.environment_spec_hash,
+                    environment_spec_hash=environment_spec_hash,
                     image_id=self.image_id,
                     suite_ids=tuple(s.suite_id for s in plan.commands),
                     receipt_refs=tuple(receipts),
@@ -176,7 +183,7 @@ class IndependentRegressionRunner:
                     execution_task_id=execution_task_id,
                     run_id=run_id,
                     execution_epoch=execution_epoch,
-                    environment_spec_hash=self.environment_spec_hash,
+                    environment_spec_hash=environment_spec_hash,
                 )
                 if old.public_tests_hash != test_hash:
                     raise ValueError("Frozen public tests differ")
@@ -199,7 +206,7 @@ class IndependentRegressionRunner:
                 task_id=self.task_id,
                 experiment_id=self.experiment_id,
                 run_id=run_id,
-                environment_spec_hash=self.environment_spec_hash,
+                environment_spec_hash=environment_spec_hash,
             ),
         )
         copy_root = Path(tempfile.mkdtemp(prefix="magr-h12-regression-", dir="/tmp"))
@@ -236,6 +243,7 @@ class IndependentRegressionRunner:
                     timeout_seconds=min(600, int(plan.timeout_seconds + 1)),
                     max_output_bytes=self.log_bytes,
                     memory_mb=self.memory_mb,
+                    go_memory_limit_mib=go_memory_limit_mib if suite.argv[0] == "go" else None,
                     nofile_limit=self.nofile,
                     scratch_mb=256,
                     offline_network=self.offline_network,
@@ -318,7 +326,7 @@ class IndependentRegressionRunner:
                             argv=suite.argv,
                             cwd=suite.cwd,
                             environment_hash=finished.environment_hash,
-                            environment_spec_hash=self.environment_spec_hash,
+                            environment_spec_hash=environment_spec_hash,
                             image_id=self.image_id,
                             command_id=finished.operation_id,
                             handle_id=finished.handle_id,
