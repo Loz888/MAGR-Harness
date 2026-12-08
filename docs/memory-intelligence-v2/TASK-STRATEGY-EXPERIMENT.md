@@ -74,3 +74,13 @@ MI2_PAIRED_SOURCE_SHA=ef42813608eb599f203bdab67f539c7899af5b6b eval/memory-task-
 ```
 
 独立证据目录中的 `manifest-at-execution.json` 保留运行时的原始 manifest 字节。归档后的 `manifest.json` 增加复验命令、配置哈希和两份原始文件的校验值。`raw.jsonl` 与 `tasks.jsonl` 共享同一份只读结果；`cases.jsonl`、`metrics.json`、`failures.md`、`acceptance.json`、`report.md` 分别给出冻结任务、区间与分母、失败、分拆门和复现说明。
+
+## 固定产品 47b64b8 的服务复验
+
+原服务题集 SHA-256 为 `ca15eb89561f40385542f9e4d559056deac4e8d37c6e7c38f01645de8780d3a6`。执行前后对照 377 个产品文件的 Git blob。开发与持出各四臂全部成功，8 个独立 Run、16 条原生服务回执、22 次受控模型调用、38 个工具预算单位。逐一核对 HTTP 状态、端口、进程退出、容器移除、Verifier 发布和 60 条预算回执。外部调用与费用均为零。完整实测分臂延迟、实际采用以及原始哈希见[本轮审计结果](evidence/paired-service-lifecycle-47b64b8.json)。
+
+```sh
+cd v3
+MI2_PAIRED_SOURCE_SHA=47b64b8ee9385a8663659aba4446f8078dacaabb eval/memory-task-paired/run_frozen.sh new-service-check --run-app
+python ../docs/memory-intelligence-v2/evidence/audit_service_tasks.py ../docs/memory-intelligence-v2/evidence/.local/new-service-check eval/memory-task-paired/run_app_freeze.json
+```
