@@ -925,6 +925,13 @@ class RepoAnalysisAgent:
             available_tools=list(TOOL_NAMES),
             context_revision=revision,
         )
+        memory_settings = getattr(self._memory(), "settings", None)
+        memory_limit = getattr(memory_settings, "memory_context_tokens", None)
+        planned_limit = recall.get("retrieval_trace", {}).get("planner", {}).get("context_tokens")
+        if isinstance(planned_limit, int):
+            memory_limit = (
+                min(memory_limit, planned_limit) if memory_limit is not None else planned_limit
+            )
         bundle = ContextBuilder(
             max_tokens=max(
                 512,
@@ -935,9 +942,7 @@ class RepoAnalysisAgent:
                 ),
             ),
             recent_window=recent_window,
-            memory_token_limit=getattr(
-                getattr(self._memory(), "settings", None), "memory_context_tokens", None
-            ),
+            memory_token_limit=memory_limit,
         ).build(request)
         bundle.assert_current(revision)
         expert_advice = self._expert_advice(spec, revision)

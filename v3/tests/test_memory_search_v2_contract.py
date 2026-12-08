@@ -44,7 +44,13 @@ def test_four_modes_query_planner_and_scoped_reads(engine):
             assert len(reranker.inputs[-1]) == 2 and out["hits"][0]["memory_id"] == second
     strict = service.search_engineering("match", execution_mode="live")
     assert strict["hits"] == [] and strict["requested_mode"] == "bm25"
-    assert plan_query(cfg, "how to run", top_k=5).kinds == ["procedural"]
+    procedure = plan_query(cfg, "how to run", top_k=5)
+    assert procedure.preferred_kind == "procedural"
+    assert procedure.kinds == ["procedural", "episodic"]
+    incident = plan_query(cfg, "故障排查", top_k=None)
+    assert incident.preferred_kind == "episodic" and incident.kinds == ["episodic", "procedural"]
+    assert plan_query(cfg, "继续上一次的任务", top_k=None).kinds == ["episodic"]
+    assert plan_query(cfg, "说明架构", top_k=None).kinds == ["semantic"]
     assert plan_query(cfg, "what is version", top_k=5).kinds == ["semantic"]
     assert plan_query(cfg, "故障发生原因", top_k=4, kinds=["semantic"]).kinds == ["semantic"]
     assert plan_query(cfg, "a" * 3000, top_k=8).query_shortened

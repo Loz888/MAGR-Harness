@@ -14,11 +14,21 @@ KINDS = ("episodic", "semantic", "procedural")
 INTENTS = (
     (
         "incident",
-        "episodic",
-        r"失败|故障|事故|报错|异常|回归|\b(fail(?:ed|ure)?|error|incident|crash)\b",
+        ("episodic", "procedural"),
+        r"失败|故障|事故|报错|异常|回归|排查|\b(fail(?:ed|ure)?|error|incident|crash|troubleshoot\w*)\b",
     ),
-    ("procedure", "procedural", r"步骤|流程|如何|怎么|\b(how to|steps?|procedure|runbook)\b"),
-    ("fact", "semantic", r"事实|定义|是什么|版本号|\b(what is|fact|version of|definition)\b"),
+    (
+        "continuation", ("episodic",),
+        r"继续|续办|接着|恢复上次|\b(resume|continue|pick up where)\b",
+    ),
+    (
+        "procedure", ("procedural", "episodic"),
+        r"步骤|流程|如何|怎么|操作|执行|\b(how to|steps?|procedure|runbook|execute)\b",
+    ),
+    (
+        "fact", ("semantic",),
+        r"事实|架构|定义|是什么|版本号|\b(what is|architecture|fact|version of|definition)\b",
+    ),
 )
 
 
@@ -53,10 +63,11 @@ def plan_query(
     if not structured and not full:
         raise DomainError("MEMORY_QUERY_INVALID", "Query must contain text", 422)
     query = full if len(full) <= 2000 else full[:1500] + " " + full[-499:]
-    intent, preferred = "general", None
-    for label, kind, expression in INTENTS:
+    intent = "general"
+    inferred: tuple[str, ...] = KINDS
+    for label, kinds_for_intent, expression in INTENTS:
         if re.search(expression, query, re.I):
-            intent, preferred = label, kind
+            intent, inferred = label, kinds_for_intent
             break
     # Explicit host parameters win. Simple facts need a smaller context than
     # an incident investigation or an ordered method.
@@ -77,10 +88,8 @@ def plan_query(
     )
     if not 1 <= top_k <= 32 or not top_k <= cap <= 512 or not 0 <= budget <= 16384:
         raise DomainError("MEMORY_QUERY_BUDGET_INVALID", "Query budgets exceed their bounds", 422)
-    permitted = list(dict.fromkeys(kinds if kinds is not None else KINDS))
+    permitted = list(dict.fromkeys(kinds if kinds is not None else inferred))
     if not permitted or any(k not in KINDS for k in permitted):
         raise DomainError("MEMORY_KIND_INVALID", "Unsupported engineering memory kind", 422)
-    # Prefer the inferred type when the host did not choose a more specific set.
-    if preferred and kinds is None:
-        permitted = [preferred]
+    preferred = None if intent == "general" else inferred[0]
     return QueryPlan(query, intent, preferred, permitted, top_k, cap, budget, query != full)

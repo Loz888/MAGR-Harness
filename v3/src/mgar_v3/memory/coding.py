@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
@@ -29,6 +30,8 @@ def _scope_allowed(store: HarnessStore, row: Row) -> bool:
     # membership namespace before they can consume that principal's engineering notes.
     if (
         row["actor"] not in store.engine.settings.allowed_actors
+        or row["project_id"] != store.engine.settings.project_id
+        or not re.fullmatch(r"[a-f0-9]{40}", str(row["registration"].get("base_commit") or ""))
         or row["request"].get("product_membership_id")
         or row["experiment_id"] is not None
         or row["evaluation_profile"] is not None
@@ -46,7 +49,6 @@ def _scope_allowed(store: HarnessStore, row: Row) -> bool:
             task.owner_user_id is None
             and task.membership_id is None
             and task.project_id == row["workspace_id"]
-            and row["project_id"] == store.engine.settings.project_id
         )
     return True
 
@@ -96,7 +98,6 @@ def references(store: HarnessStore, task: TaskBinding, budget: int) -> ModelMess
             return None
         result = index.search_engineering(
             task.objective,
-            8,
             commit=task.base_commit,
             current_only=True,
             execution_mode="live" if row["request"].get("mode") == "live" else "fixture",
@@ -108,6 +109,7 @@ def references(store: HarnessStore, task: TaskBinding, budget: int) -> ModelMess
         return None
     selected: list[Row] = []
     message = None
+    memory_limit = min(settings.memory_context_tokens, budget, result["planner"]["context_tokens"])
     with store.engine.transaction() as conn:
         row = store._guard(conn, task.task_id, task.execution_epoch)
         refs = [
@@ -168,7 +170,7 @@ def references(store: HarnessStore, task: TaskBinding, budget: int) -> ModelMess
                     ensure_ascii=False,
                 ),
             )
-            if estimate_tokens(trial) <= min(settings.memory_context_tokens, budget):
+            if estimate_tokens(trial) <= memory_limit:
                 selected.append(note)
                 message = trial
     return message
@@ -269,7 +271,11 @@ def capture_outcome(
     # An internal Coding child cannot also count as an independent observation.
     if row["request"].get("general_dispatch"):
         return
-    if status not in {"completed", "failed"} or not _scope_allowed(store, row):
+    if (
+        status not in {"completed", "failed"}
+        or not _scope_allowed(store, row)
+        or not row["request"].get("objective")
+    ):
         return
     conn.execute(
         "INSERT INTO knowledge.memory_source_events(source_key,source_type,project_id,"

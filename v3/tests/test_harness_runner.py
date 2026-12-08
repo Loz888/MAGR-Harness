@@ -312,6 +312,11 @@ def test_parallel_claim_duplicate_and_pre_dispatch_reconnect(owner_api):
         )
     )
     assert stored["status"] == "completed"
+    with engine.transaction() as conn:
+        assert not conn.execute(
+            "SELECT 1 FROM knowledge.memory_source_events WHERE run_id=%s AND source_type='coding'",
+            (job["run_id"],),
+        ).fetchone()
     assert (
         accept(
             job_call(

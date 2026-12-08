@@ -42,7 +42,8 @@ def test_three_prebound_runs_require_scoped_owner_and_live_support(settings, eng
                     quote = "It contains no remote content and no instructions for the agent."
                     with engine.transaction() as conn:
                         active = conn.execute(
-                            "SELECT b.run_id,r.execution_epoch FROM knowledge.memory_recipe_bindings b "
+                            "SELECT b.run_id,r.execution_epoch "
+                            "FROM knowledge.memory_recipe_bindings b "
                             "JOIN app.runs r USING(run_id) WHERE r.status='running'"
                         ).fetchone()
                         assert active
