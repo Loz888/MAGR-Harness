@@ -28,6 +28,8 @@ def source_fingerprint(root: Path) -> str:
         "eval/final-v1",
         "eval/final-v3",
         "eval/memory-v2",
+        "eval/memory-experiment",
+        "eval/memory-task-paired",
         "deploy",
     ]:
         for path in sorted((root / subtree).rglob("*")):

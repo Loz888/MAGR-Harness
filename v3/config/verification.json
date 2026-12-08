@@ -2463,7 +2463,8 @@
     "tests": [
       "tests/test_memory_search_v2_contract.py",
       "tests/test_v33_memory_retrieval.py",
-      "tests/mi2_bge_acceptance.py"
+      "tests/mi2_bge_acceptance.py",
+      "tests/mi2_cross_encoder_acceptance.py"
     ],
     "timeout_seconds": 1800
   },
@@ -2489,7 +2490,8 @@
       "tests/test_mi2_index.py",
       "tests/test_mi2_service.py",
       "tests/test_v34_security_recovery.py",
-      "tests/test_mi2_observation_recovery.py"
+      "tests/test_mi2_observation_recovery.py",
+      "tests/test_harness_runner.py"
     ],
     "timeout_seconds": 1800
   },
@@ -2568,7 +2570,9 @@
       "tests/test_v33_memory_schema.py",
       "tests/test_v33_memory_write.py",
       "tests/test_v34_security_recovery.py",
-      "tests/test_mi2_observation_recovery.py"
+      "tests/test_mi2_observation_recovery.py",
+      "tests/test_harness_runner.py",
+      "tests/mi2_cross_encoder_acceptance.py"
     ],
     "timeout_seconds": 7200
   }
