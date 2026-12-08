@@ -290,6 +290,8 @@ def test_repair_memory_is_recalled_only_at_the_authorized_commit(
         == "written"
     )
 
+    # Exercise retrieval after enabling governed memory over the existing fixture history.
+    settings.memory_intelligence_enabled = True
     thread_id, ticket_id, run_id = _scope(settings)
     spec = _spec(
         settings, run_id=run_id, ticket_id=ticket_id, thread_id=thread_id, commit=COMMIT_B
@@ -500,6 +502,8 @@ def test_publication_receipt_is_persisted_and_recalled(
         "write_permission_required" in _summary(engine, record) for record in records
     )
 
+    # Exercise retrieval after enabling governed memory over the existing fixture history.
+    settings.memory_intelligence_enabled = True
     thread_id, ticket_id, run_id = _scope(settings)
     spec = _spec(
         settings, run_id=run_id, ticket_id=ticket_id, thread_id=thread_id, commit=COMMIT_B
