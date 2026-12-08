@@ -8,18 +8,25 @@ from datetime import UTC, datetime
 
 import psycopg
 
+from mgar_v3.coordination.engine import Engine
 from mgar_v3.domain import DomainError
 from mgar_v3.memory.hybrid import IndexService
-from mgar_v3.memory.jobs import process_one
+from mgar_v3.memory.maintenance import recover_one
 from mgar_v3.settings import Settings
 
 
 class MemoryConsumer:
-    def __init__(self, settings: Settings):
-        self.index = IndexService(settings)
+    def __init__(self, settings: Settings, engine: Engine):
+        self.engine = engine
+        self.index = IndexService(settings, engine=engine)
         self.settings = settings
         self.health: dict[str, dict[str, str | int | None]] = {
-            lane: {"state": "starting", "reason": None, "last_tick": None, "work_items": 0}
+            lane: {
+                "state": "starting" if settings.memory_intelligence_enabled else "disabled",
+                "reason": None,
+                "last_tick": None,
+                "work_items": 0,
+            }
             for lane in ("jobs", "index")
         }
 
@@ -33,7 +40,7 @@ class MemoryConsumer:
                 count += int(worked)
                 state.update(state="ready", reason=None, work_items=count)
                 backoff = 0.5
-                delay = 0 if worked else 0.5
+                delay = 0 if worked else self.settings.memory_maintenance_interval
             except (DomainError, psycopg.Error, OSError, ValueError) as exc:
                 reason = exc.code if isinstance(exc, DomainError) else type(exc).__name__
                 state.update(state="degraded", reason=reason)
@@ -47,7 +54,17 @@ class MemoryConsumer:
                     pass
         state["state"] = "stopped"
 
+    def _recover(self) -> bool:
+        item = recover_one(self.engine, self.settings)
+        if item and item["status"] != "complete":
+            raise DomainError(
+                item["reason"] or "MEMORY_RECOVERY_FAILED", "Source recovery incomplete"
+            )
+        return item is not None
+
     async def run(self, stopped: asyncio.Event) -> None:
+        if not self.settings.memory_intelligence_enabled:
+            return
         async with asyncio.TaskGroup() as group:
-            group.create_task(self._poll("jobs", lambda: process_one(self.settings), stopped))
+            group.create_task(self._poll("jobs", self._recover, stopped))
             group.create_task(self._poll("index", self.index.run_once, stopped))

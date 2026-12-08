@@ -52,8 +52,16 @@ class Settings(BaseSettings):
     graph_version: Literal["r1-quotes-v1", "r2-mailbox-v1", "r4-experts-v1", "r5-repair-v1"] = (
         "r4-experts-v1"
     )
+    memory_intelligence_enabled: bool = False
+    memory_maintenance_interval: float = Field(default=30.0, gt=0, le=3600)
+    memory_extraction_mode: Literal["host", "model"] = "host"
     memory_model_profile_path: Path | None = None
     memory_model_authorization_path: Path | None = None
+    memory_retrieval_mode: Literal["bm25", "dense", "hybrid", "hybrid_rerank"] = "bm25"
+    memory_candidate_k: int = Field(default=64, ge=1, le=512)
+    memory_context_tokens: int = Field(default=2048, ge=0, le=16384)
+    memory_allow_unknown_sources: bool = False
+    memory_reranker_min_logit: float = Field(default=-2.0, ge=-20, le=20, allow_inf_nan=False)
     min_independent_successes: int = Field(default=3, ge=3)
     min_verified_reuse_successes: int = Field(default=2, ge=2)
     repair_profile_path: Path | None = None

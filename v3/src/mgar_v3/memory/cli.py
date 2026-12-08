@@ -21,6 +21,16 @@ from mgar_v3.settings import Settings
 def register(parser: argparse.ArgumentParser) -> None:
     commands = parser.add_subparsers(dest="operation", required=True)
     index_cli.register(commands)
+    for name in ("status", "candidates", "extract", "recover"):
+        sub = commands.add_parser(name)
+        sub.add_argument("--output", type=Path)
+        if name == "extract":
+            sub.add_argument("--source-event-id", required=True, type=UUID)
+            sub.add_argument("--path", choices=["host", "model"], default="host")
+        if name in {"recover", "candidates"}:
+            sub.add_argument("--limit", type=int, default=50)
+        if name == "candidates":
+            sub.add_argument("--offset", type=int, default=0)
     for name in (
         "model-prepare",
         "model-doctor",
@@ -58,13 +68,18 @@ def register(parser: argparse.ArgumentParser) -> None:
 
 
 async def _worker(settings: Settings, output: Path | None) -> None:
+    from mgar_v3.coordination.engine import Engine
+    from mgar_v3.evidence.artifacts import ArtifactStore
     from mgar_v3.memory.consumer import MemoryConsumer
 
     stopped = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, stopped.set)
-    worker = MemoryConsumer(settings)
+    if not settings.memory_intelligence_enabled:
+        raise DomainError("MEMORY_DISABLED", "Enable the memory worker for this scope", 409)
+    engine = Engine(settings, ArtifactStore(settings.artifact_root))
+    worker = MemoryConsumer(settings, engine)
 
     async def observe() -> None:
         while not stopped.is_set():
@@ -79,14 +94,38 @@ async def _worker(settings: Settings, output: Path | None) -> None:
             except TimeoutError:
                 pass
 
-    async with asyncio.TaskGroup() as group:
-        group.create_task(worker.run(stopped))
-        group.create_task(observe())
+    try:
+        async with asyncio.TaskGroup() as group:
+            group.create_task(worker.run(stopped))
+            group.create_task(observe())
+    finally:
+        engine.close()
 
 
 def _execute(args: argparse.Namespace, settings: Settings) -> dict[str, Any]:
     from mgar_v3.memory import jobs
 
+    if args.operation in {"status", "candidates", "extract", "recover"}:
+        from mgar_v3.coordination.engine import Engine
+        from mgar_v3.evidence.artifacts import ArtifactStore
+        from mgar_v3.memory import extraction, maintenance
+        from mgar_v3.memory.intelligence import MemoryIntelligence
+
+        engine = Engine(settings, ArtifactStore(settings.artifact_root))
+        try:
+            if args.operation == "status":
+                return maintenance.capabilities(engine, settings)
+            if args.operation == "recover":
+                return maintenance.recover_batch(engine, settings, args.limit)
+            service = MemoryIntelligence(engine, settings)
+            if args.operation == "extract":
+                sender = extraction.dispatch if args.path == "model" else None
+                return {"candidates": service.extract(args.source_event_id, send=sender)}
+            if not 1 <= args.limit <= 100 or args.offset < 0:
+                raise DomainError("MEMORY_PAGE_INVALID", "Expected a bounded offset and limit", 422)
+            return {"candidates": service.listing(args.limit, args.offset)}
+        finally:
+            engine.close()
     if args.operation == "model-prepare":
         from mgar_v3.rag.bge import prepare_model
 
@@ -137,18 +176,25 @@ def _execute(args: argparse.Namespace, settings: Settings) -> dict[str, Any]:
             }
         if not 1 <= args.limit <= 100:
             raise DomainError("MEMORY_LIMIT_INVALID", "Use a limit between 1 and 100", 422)
-        count = 0
         kind = "promote" if args.operation == "promotions" else "extract"
-        while count < args.limit and jobs.process_one(settings, job_type=kind):
-            count += 1
-        return {"processed": count, "jobs": jobs.job_status(settings)}
+        if kind == "promote":
+            return {"status": "receipt_driven", "processed": 0}
+        from mgar_v3.coordination.engine import Engine
+        from mgar_v3.evidence.artifacts import ArtifactStore
+        from mgar_v3.memory.maintenance import recover_batch
+
+        engine = Engine(settings, ArtifactStore(settings.artifact_root))
+        try:
+            return recover_batch(engine, settings, args.limit)
+        finally:
+            engine.close()
     return index_cli.run(args, settings)
 
 
 def run(args: argparse.Namespace) -> int:
     try:
         result = _execute(args, Settings())
-        code = 0
+        code = int(result.get("status") == "failed")
     except (DomainError, OSError, ValueError, KeyError, psycopg.Error) as exc:
         result = {"status": "failed", "reason": getattr(exc, "code", type(exc).__name__)}
         code = 1
