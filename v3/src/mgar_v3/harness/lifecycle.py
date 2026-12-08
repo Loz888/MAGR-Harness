@@ -231,8 +231,7 @@ class LifecycleRunner:
             was_running = root.state != "Z"
             signal_started = time.monotonic()
             if was_running:
-                signal_at = now()
-                self.session.signal_service(handle)
+                signal_started, signal_at = self.session.signal_service(handle)
             deadline = signal_started + self.policy.shutdown_seconds
             while True:
                 after = self.session.runtime_snapshot(handle, port=port)

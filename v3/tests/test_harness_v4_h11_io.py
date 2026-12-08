@@ -430,7 +430,11 @@ def test_command_session_saves_receipt_before_rm_and_reuses_known(
         elif args[0] == "inspect":
             if not present:
                 return subprocess.CompletedProcess(args, 1, b"", b"")
-            output = json.dumps(labels).encode() if "Config.Labels" in args[2] else b"exited|0"
+            output = (
+                json.dumps({"labels": labels, "status": "exited", "code": 0}).encode()
+                if "Config.Labels" in args[2]
+                else b"exited|0"
+            )
         elif args[0] == "rm":
             row = store.operations["command-1:process"]
             assert row["state"] == "known"
@@ -497,7 +501,7 @@ def test_fenced_session_stops_child_and_retains_unarchived_container(
                     labels[key] = label_value
         elif args[0] == "inspect":
             output = (
-                json.dumps(labels).encode()
+                json.dumps({"labels": labels, "status": state, "code": 137}).encode()
                 if "Config.Labels" in args[2]
                 else (state + "|137").encode()
             )

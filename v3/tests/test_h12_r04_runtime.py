@@ -1,6 +1,7 @@
 """R04 real isolated processes: dynamic ports, HTTP and independent cleanup."""
 
 import json
+import time
 from pathlib import Path
 from uuid import uuid4
 
@@ -78,9 +79,20 @@ server.server_close()
 """
 
 
-def test_python_http_dynamic_port_bound_routes_and_graceful_release(tmp_path):
+@pytest.mark.parametrize("delayed_authorization", [False, True], ids=["direct", "slow-preflight"])
+def test_python_http_dynamic_port_bound_routes_and_graceful_release(
+    tmp_path, monkeypatch, delayed_authorization
+):
     runner, session, broker = runtime(tmp_path, {"app.py": PYTHON_HTTP})
     tree = broker.workspace_tree_hash()
+    if delayed_authorization:
+        signal_service = session.signal_service
+
+        def after_preflight(handle):
+            time.sleep(runner.policy.shutdown_seconds + 0.1)
+            return signal_service(handle)
+
+        monkeypatch.setattr(session, "signal_service", after_preflight)
     try:
         handle, evidence = runner.application(
             ("python3", "-B", "app.py"),

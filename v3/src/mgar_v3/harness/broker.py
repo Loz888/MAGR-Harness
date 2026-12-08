@@ -685,14 +685,22 @@ class IsolatedExecutionBroker:
         """Inspect only an exact journalled name with all original owner labels."""
         if identity.workspace_hash != digest(str(self.root)):
             raise DomainError("RECOVERY_COMMAND_OWNER", "Command workspace changed", 409)
-        probe = self._docker(["inspect", "--format", "{{json .Config.Labels}}", identity.name])
+        template = (
+            '{"labels":{{json .Config.Labels}},"status":{{json .State.Status}},'
+            '"code":{{json .State.ExitCode}}}'
+        )
+        probe = self._docker(["inspect", "--format", template, identity.name])
         if probe.returncode:
             return "missing", None
         try:
-            labels = json.loads(probe.stdout)
-        except (ValueError, TypeError) as exc:
+            observed = json.loads(probe.stdout)
+            labels = observed["labels"]
+            status, code = observed["status"], observed["code"]
+            if not isinstance(status, str) or not status or type(code) is not int:
+                raise ValueError("Invalid container state")
+        except (ValueError, TypeError, KeyError) as exc:
             raise DomainError(
-                "RECOVERY_COMMAND_OWNER", "Container labels are invalid", 409
+                "RECOVERY_COMMAND_OWNER", "Container labels or state are invalid", 409
             ) from exc
         if (
             not isinstance(labels, dict)
@@ -700,7 +708,7 @@ class IsolatedExecutionBroker:
             or labels.get("mgar.v4.h04.broker") != "1"
         ):
             raise DomainError("RECOVERY_COMMAND_OWNER", "Container owner labels changed", 409)
-        return self.inspect_command(identity.name)
+        return status, code
 
     def owned_command_logs(self, identity: CommandIdentity, *, max_bytes: int) -> tuple[bytes, int]:
         if self.owned_command_state(identity)[0] == "missing":

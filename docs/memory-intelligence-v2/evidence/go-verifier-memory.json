@@ -1,0 +1,192 @@
+{
+  "failed_candidate": "fe18d55b79d2976c3cd633267e87d3137c01a861",
+  "repaired_candidate": "27e504205e3e3d593a86694db7ed6716e874cbd1",
+  "root_cause": {
+    "artifact_hash": "497a5a3186035b40262dd4e4b18cdcc3f9ba06e9045a369ca6908ffd2cb337cf",
+    "receipt_id": "6248230fa8a953c63b6f49339d50e86ca144858fa802eaabfda874a9d945b62b",
+    "started_at": "2026-12-08T09:15:31.211570+00:00",
+    "finished_at": "2026-12-08T09:15:35.600352+00:00",
+    "memory_limit": 268435456,
+    "peak": 268435456,
+    "oom_kills": 1,
+    "docker_oom_killed": true,
+    "kernel_task": "compile",
+    "kernel_time": "2026-12-08T17:15:34.445454+08:00",
+    "container_id_equals_kernel_memcg": true
+  },
+  "cold_builds": [
+    {
+      "limit": null,
+      "seconds": 10.013,
+      "exit": 0,
+      "peak": 254124032,
+      "oom_kill": 0,
+      "passed_test": true
+    },
+    {
+      "limit": "96MiB",
+      "seconds": 12.896,
+      "exit": 0,
+      "peak": 199168000,
+      "oom_kill": 0,
+      "passed_test": true
+    },
+    {
+      "limit": "128MiB",
+      "seconds": 11.443,
+      "exit": 0,
+      "peak": 205033472,
+      "oom_kill": 0,
+      "passed_test": true
+    },
+    {
+      "limit": "96MiB",
+      "seconds": 12.847,
+      "exit": 0,
+      "peak": 198938624,
+      "oom_kill": 0,
+      "passed_test": true
+    },
+    {
+      "limit": null,
+      "seconds": 9.824,
+      "exit": 0,
+      "peak": 257265664,
+      "oom_kill": 0,
+      "passed_test": true
+    },
+    {
+      "limit": "128MiB",
+      "seconds": 11.349,
+      "exit": 0,
+      "peak": 206467072,
+      "oom_kill": 0,
+      "passed_test": true
+    }
+  ],
+  "go_verifier_receipts": [
+    {
+      "suite": "test_actual_go_compile_diagnos0-behavior",
+      "report_hash": "cc4f44855da06eaf7108d3765f3b9d6919d744a0b800cffc44e54e8b42528ce8",
+      "receipt_hash": "099d502a9d230bbe93ef36f7f8212f96a453d995d997f68abe589a24cee9766d",
+      "log_hash": "ba824b78733b8ec868ed9e00dd27022c33cee7f467f22f3cf129b0738e2aae93",
+      "image_id": "sha256:518b80a72d3e23be67a240f9b27b40b8abed26b3d6446b627f8a21937c1d6bee",
+      "argv": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "flag.go",
+        "flag_test.go",
+        "-json",
+        "-count=1"
+      ],
+      "exit_code": 0,
+      "report_status": "PASS",
+      "environment_hash": "e5a60f8dd5a73541c709aa4aa74b24bc2c2b62343acff45cb4484dbe1589d77a",
+      "environment_spec_hash": "da755239cf642fa67edba2a3441b2e35b0d83c64260aca93e10cfd0ccb97e09a",
+      "hard_memory_bytes": 268435456,
+      "peak_bytes": 206073856,
+      "oom_kills_delta": 0,
+      "result_tests_run": 1
+    },
+    {
+      "suite": "test_actual_go_compile_diagnos0-target",
+      "report_hash": "3f57474c7a4484e9b8a1dfb3b414fbc4d7ac198f630b3164fc292cd99dd882d0",
+      "receipt_hash": "fd0d65e484bf5576a3c9c69c641f59da0ccb2bb324e91133e6c77d0e777e8ec7",
+      "log_hash": "38881a94e65ae2c3d400d19560664ccd41711477378fc45556c1c4161af6fcee",
+      "image_id": "sha256:518b80a72d3e23be67a240f9b27b40b8abed26b3d6446b627f8a21937c1d6bee",
+      "argv": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "flag.go",
+        "feature_test.go",
+        "-json",
+        "-count=1"
+      ],
+      "exit_code": 1,
+      "report_status": "BLOCKED",
+      "environment_hash": "e5a60f8dd5a73541c709aa4aa74b24bc2c2b62343acff45cb4484dbe1589d77a",
+      "environment_spec_hash": "da755239cf642fa67edba2a3441b2e35b0d83c64260aca93e10cfd0ccb97e09a",
+      "hard_memory_bytes": 268435456,
+      "peak_bytes": 13180928,
+      "oom_kills_delta": 0,
+      "result_tests_run": null
+    },
+    {
+      "suite": "test_go_verifier_records_the_r0-test",
+      "report_hash": "c2d95232e0fe07f6ce7cbfa67c448899d227417b3c8079f8b63a10cd3c6f1edd",
+      "receipt_hash": "411e399b0c40cd1adb4907ac28b91016339ddf629d481f7e10fefa6b2bcf6149",
+      "log_hash": "fe5164b1dd098b20b2d0810bcc84b8532b44d1285869c270143f3ebfe5e3e557",
+      "image_id": "sha256:518b80a72d3e23be67a240f9b27b40b8abed26b3d6446b627f8a21937c1d6bee",
+      "argv": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "heap_test.go",
+        "-json",
+        "-count=1"
+      ],
+      "exit_code": 0,
+      "report_status": "PASS",
+      "environment_hash": "e5a60f8dd5a73541c709aa4aa74b24bc2c2b62343acff45cb4484dbe1589d77a",
+      "environment_spec_hash": "da755239cf642fa67edba2a3441b2e35b0d83c64260aca93e10cfd0ccb97e09a",
+      "hard_memory_bytes": 268435456,
+      "peak_bytes": 204775424,
+      "oom_kills_delta": 0,
+      "result_tests_run": 1
+    },
+    {
+      "suite": "test_real_go_passing_error_nam0-behavior",
+      "report_hash": "3c4f415a22cd2e4051f0864e7a7da45212f6a137c83ac5b1b6da4fa3694097b1",
+      "receipt_hash": "eca28b59edc227f2a81c9befc59a1413c42efae9a2bd897ce94572169dcaadd2",
+      "log_hash": "8d80bda1bf1097f521504da84a9ab78b512e1b0aaab3b6c39004409fd98d1a3f",
+      "image_id": "sha256:518b80a72d3e23be67a240f9b27b40b8abed26b3d6446b627f8a21937c1d6bee",
+      "argv": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "flag.go",
+        "flag_test.go",
+        "-json",
+        "-count=1"
+      ],
+      "exit_code": 0,
+      "report_status": "PASS",
+      "environment_hash": "e5a60f8dd5a73541c709aa4aa74b24bc2c2b62343acff45cb4484dbe1589d77a",
+      "environment_spec_hash": "da755239cf642fa67edba2a3441b2e35b0d83c64260aca93e10cfd0ccb97e09a",
+      "hard_memory_bytes": 268435456,
+      "peak_bytes": 205340672,
+      "oom_kills_delta": 0,
+      "result_tests_run": 1
+    },
+    {
+      "suite": "test_real_go_passing_error_nam0-target",
+      "report_hash": "f5d0f82092759f0cc60adfe8eb1fcfb63211f13624ff780411ec942159a359a1",
+      "receipt_hash": "e202f1b363907f23c7da166584a328dc305cca0ae401616a86feb0a7c02329d4",
+      "log_hash": "3be1fc7ae1f26f0cb1225d7c27df329d8df315a8f48d61f17f0ed4fa30b0b1b7",
+      "image_id": "sha256:518b80a72d3e23be67a240f9b27b40b8abed26b3d6446b627f8a21937c1d6bee",
+      "argv": [
+        "go",
+        "test",
+        "-buildvcs=false",
+        "flag.go",
+        "feature_test.go",
+        "-json",
+        "-count=1"
+      ],
+      "exit_code": 0,
+      "report_status": "PASS",
+      "environment_hash": "e5a60f8dd5a73541c709aa4aa74b24bc2c2b62343acff45cb4484dbe1589d77a",
+      "environment_spec_hash": "da755239cf642fa67edba2a3441b2e35b0d83c64260aca93e10cfd0ccb97e09a",
+      "hard_memory_bytes": 268435456,
+      "peak_bytes": 207495168,
+      "oom_kills_delta": 0,
+      "result_tests_run": 1
+    }
+  ],
+  "probe_script_sha256": "ee498bb7b53b52c01b3443e52bba83ad7960633cd911e37f7a3bfc876fc0cbd7",
+  "private_directory": ".local/go-heap-validation-01",
+  "generative_model_calls": 0,
+  "paid_cost_usd": 0
+}
