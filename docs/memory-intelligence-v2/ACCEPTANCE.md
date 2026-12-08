@@ -5,7 +5,7 @@
 | 验收范围 | 当前状态 | 证据 |
 |---|---|---|
 | G1 注册工程门 | PASS | e73797b 冻结执行 189 个唯一测试，189 通过，零失败、零跳过，源码指纹前后一致。lint 通过，mypy 检查 368 个源码文件。固定 Jieba 依赖产生 3 个 SyntaxWarning。[注册工程回执](evidence/registered-engineering.json) |
-| 全仓回归 | FAIL | 在 fe18d55 全新执行 3,275 个唯一测试，3,271 通过、4 失败，0 error、0 skip。4 项涉及 Go 编译、进程退出或租约时间。该检出的产品代码与 e73797b 相同。[三份 JUnit 审计](evidence/full-regression-audit.json) · [首次失败和低负载对照](REGRESSION.md) |
+| 全仓回归 | FAIL | 最后一次低负载完整运行 fe18d55：3,274/3,275 通过、1 失败、零 error、零 skip。H12-R08 的 Go 编译器进程收到 SIGKILL。前一次同候选全仓为 3,271/3,275，失败的 4 项在最后一次完整运行中全部通过。两轮分别结算。[最终 JUnit 审计](evidence/full-regression-final.json) · [首轮 JUnit](evidence/full-regression-audit.json) · [基线对照](REGRESSION.md) |
 | G2 本地 BGE 与 reranker | PASS | 真实 CPU ONNX 推理、固定 revision/权重和维度校验通过。两套独立重建的 1K generation 在 PG 中 966/966 个分块向量的二进制值相同。在干净安装的产品 wheel 中，实际执行了中立文本的编码和成对重排。[安装包推理回执](evidence/installed-runtime.json)|
 | G3 真实生成模型 | NOT_RUN | 用户本轮明确不调用真实大模型。供应商请求 0、实际收费 0；供应商 Token 无观测。 |
 | G4 检索质量 | FAIL（跨规模） | 相同 72 个持出正例，重排臂在 1K、10K、100K、1M 命中 59、50、40、45 个。仅预注册 1K 主门通过。四种模式共 3,840 个质量请求，无越权命中。后两档 @5 取实际 Top-10 前缀。[逐臂指标与作用域](RETRIEVAL_SCALE_QUALITY.md) |
@@ -29,9 +29,9 @@
 | MI2-08 模型请求 | PASS（受控传输） | Coding 与库分析均有正文、来源和版本；缩减预算及派发前撤销后，任务和权限保留。 |
 | MI2-09 恢复 | PASS（工程） | 正常启动消费、独立恢复租约与索引、旧 epoch 拒绝、同一终态幂等；兼容没有 Git commit 的 runner。 |
 | MI2-10 API/UI/CLI | PASS（隔离库） | 真实路由、操作员 CLI 与 Owner 浏览器评审；近似建议经显式请求生成。 |
-| MI2-11 完整回归 | FAIL（全仓） | e73797b 注册工程目标 189/189；fe18d55 全仓同次回归 3,271/3,275。4 个失败单列并保留首次结果。 |
+| MI2-11 完整回归 | FAIL（全仓） | e73797b 注册工程目标 189/189。fe18d55 最终全仓 3,274/3,275，保留 H12-R08 的 Go 编译失败及同机对照。 |
 | MI2-12 对照 | FAIL（全规模质量）；真实任务效果 NOT_RUN | 四档四臂与四策略均在冻结条件下执行并完成独立复核。1K 主门通过，大规模质量和并发未达标；业务端无真实生成模型调用。 |
-| MI2-13 交付 | NOT_RUN（最终结算） | 操作手册、证据与本地提交已在分支。最终 Git 和实验结论待核对。 |
+| MI2-13 交付 | 待登记 PR | 操作手册、迁移与回滚、源包及 wheel、两次全仓结果、质量和任务效果报告已在独立分支。 |
 
 ## 真实入口支持清单
 
