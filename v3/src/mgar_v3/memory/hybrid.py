@@ -1213,15 +1213,26 @@ class IndexService:
                 + "".join(" AND " + p for p in conditions)
             )
             params = [generation, Jsonb(ns), *args]
+            # An unreadable CAS has no materialized document. Count scoped
+            # source retries directly, including those before lexical indexing.
             pending = c.execute(
-                "SELECT count(*) n FROM knowledge.memory_index_retries r JOIN ("
-                + eligible
-                + ") e USING(memory_id) WHERE r.generation_id=%s",
-                (*params, generation),
+                "SELECT count(DISTINCT r.memory_id) n,count(DISTINCT r.memory_id) "
+                "FILTER(WHERE NOT r.lexical_ready) missing_projection "
+                "FROM knowledge.memory_index_retries r JOIN LATERAL (SELECT 1 FROM "
+                "knowledge.memory_index_sources s WHERE s.memory_id=r.memory_id AND s.namespace=%s"
+                + "".join(" AND " + cond for cond in conditions)
+                + " LIMIT 1) permitted ON true WHERE r.generation_id=%s",
+                (Jsonb(ns), *args, generation),
             ).fetchone()
-            pending_vectors = pending["n"] if pending else 0
+            assert pending
+            pending_vectors, pending_projections = pending["n"], pending["missing_projection"]
             if pending_vectors and mode in {"hybrid", "dense"}:
-                mode, vec, degraded = "bm25", None, "DOCUMENT_EMBEDDINGS_PENDING"
+                mode, vec = "bm25", None
+                degraded = (
+                    "DOCUMENT_PROJECTION_PENDING"
+                    if pending_projections
+                    else "DOCUMENT_EMBEDDINGS_PENDING"
+                )
             dense: list[Row]
             if mode == "structured":
                 selected = c.execute(
@@ -1312,10 +1323,13 @@ class IndexService:
                 "mode": mode,
                 "actual_mode": mode,
                 "pending_vectors": pending_vectors,
+                "pending_projections": pending_projections,
                 "degraded_reason": degraded,
                 "query_embedding_count": int(encoded),
                 "document_embeddings_computed_online": 0,
-                "coverage_status": "lexical_ready_dense_pending"
+                "coverage_status": "projection_incomplete"
+                if pending_projections
+                else "lexical_ready_dense_pending"
                 if pending_vectors
                 else "complete_at_watermark",
                 "dense_path": dense_path,

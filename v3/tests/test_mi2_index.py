@@ -612,3 +612,27 @@ def test_self_consistent_packets_swapped_between_sources_fail_verification(setti
     with pytest.raises(DomainError) as not_published:
         index.activate(generation, None)
     assert not_published.value.code == "MEMORY_ACTIVATION_CONFLICT"
+
+
+def test_incremental_projection_failure_is_counted_before_document_materialization(engine):
+    index = IndexService(engine.settings, Encoder(), engine=engine)
+    key = seed(index, ["readable receipt"])[0]
+    gen, _ = build(index)
+    seed(index, ["unreadable update"])
+    index.cas.path(hashlib.sha256(b"unreadable update").hexdigest()).unlink()
+    with pytest.raises(DomainError):
+        index.step(gen)
+    trace = index.search_engineering("readable", mode="hybrid")
+    assert trace["pending_vectors"] == trace["pending_projections"] == 1
+    assert (
+        trace["actual_mode"] == "bm25" and trace["degraded_reason"] == "DOCUMENT_PROJECTION_PENDING"
+    )
+    assert trace["coverage_status"] == "projection_incomplete"
+    assert [h["memory_id"] for h in trace["hits"]] == [key]
+    assert trace["indexed_revision"] == 1 and trace["source_revision"] == 2
+    assert (
+        index.search_engineering("readable", mode="bm25", execution_mode="live")[
+            "pending_projections"
+        ]
+        == 0
+    )
