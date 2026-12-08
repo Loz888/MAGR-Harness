@@ -6,6 +6,8 @@ import math
 import os
 import platform
 import random
+import shutil
+import sys
 import statistics
 import subprocess
 import threading
@@ -16,7 +18,7 @@ from pathlib import Path
 from uuid import UUID
 
 import psycopg
-from build import dump, environment, read, sha, source_digest
+from build import dump, environment, read, sha, source_digest, source_files
 from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
 
@@ -94,6 +96,12 @@ def run(out, results, mode, split, arm_list, counts, timeout):
         }
     )
     engine = Observed(s)
+    shutil.copyfile(out / "cases.jsonl", results / "cases.jsonl")
+    root, source_paths = source_files()
+    dump(
+        results / "source-files.json",
+        {str(p.relative_to(root)): sha(p.read_bytes()) for p in source_paths},
+    )
     cases = [json.loads(row) for row in (out / "cases.jsonl").read_text().splitlines()]
     if sha((out / "cases.jsonl").read_bytes()) != manifest["cases_sha256"]:
         raise ValueError("Cases changed")
@@ -107,6 +115,16 @@ def run(out, results, mode, split, arm_list, counts, timeout):
     generation = read(out / "generation.json")["generation"]
     settings_info = dict(
         source_digest=digest,
+        file_hashes=sha((results / "source-files.json").read_bytes()),
+        argv=sys.argv,
+        cases_sha256=manifest["cases_sha256"],
+        qrels_corpus_sha256=manifest["corpus_sha256"],
+        protocol=(
+            "Historical revisions, one warmup and one measured wave per concurrency."
+            if capacity
+            else "One warmup and max(10, concurrency) measured requests per cell."
+        ),
+        cache_state="Warm shared OS and PostgreSQL caches. No system-wide cache eviction.",
         commit=subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
         source_dirty=bool(
             subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"])
@@ -131,6 +149,22 @@ def run(out, results, mode, split, arm_list, counts, timeout):
     )
     dump(results / "manifest.json", settings_info)
     with engine.connect() as c:
+        pg = c.execute(
+            "SELECT name,setting,unit FROM pg_settings WHERE name=ANY(%s) ORDER BY name",
+            (
+                [
+                    "shared_buffers",
+                    "work_mem",
+                    "effective_cache_size",
+                    "max_connections",
+                    "max_parallel_workers_per_gather",
+                    "server_version",
+                    "jit",
+                    "statement_timeout",
+                ],
+            ),
+        ).fetchall()
+        dump(results / "pg-settings.json", pg)
         access = set()
         if capacity:
             with c.cursor(name="permitted_capacity_members") as cur:
@@ -314,7 +348,7 @@ def run(out, results, mode, split, arm_list, counts, timeout):
                 for c in counts:
                     warm = request(chosen[0], arm, -1, c)
                     print(json.dumps({**warm, "warmup": True}, default=str), file=output)
-                    n = max(10, c)
+                    n = c if capacity else max(10, c)
                     group = []
                     begin = time.monotonic()
                     with ThreadPoolExecutor(max_workers=c) as pool:
@@ -328,6 +362,15 @@ def run(out, results, mode, split, arm_list, counts, timeout):
                             print(json.dumps(row, default=str), file=output)
                     wall = time.monotonic() - begin
                     good = [r for r in group if r["ok"] and not r["unauthorized"]]
+                    failures.extend(
+                        (
+                            r["case"],
+                            f"{arm} concurrency={c}",
+                            r.get("reason") or "UNAUTHORIZED_OR_DEGRADED",
+                        )
+                        for r in group
+                        if not r["ok"] or r["unauthorized"]
+                    )
                     totals[arm + ":" + str(c)] = dict(
                         requests=n,
                         successes=len(good),

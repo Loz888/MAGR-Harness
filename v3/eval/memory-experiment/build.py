@@ -45,14 +45,18 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def source_digest():
+def source_files():
     root = Path(__file__).resolve().parents[2]
-    files = sorted(
+    return root, sorted(
         p
         for folder in ["src", "migrations", "eval/memory-experiment", "config/bge-runtime"]
         for p in (root / folder).rglob("*")
         if p.is_file() and "__pycache__" not in p.parts
     )
+
+
+def source_digest():
+    root, files = source_files()
     return sha(b"".join(str(p.relative_to(root)).encode() + b"\0" + p.read_bytes() for p in files))
 
 
