@@ -24,7 +24,7 @@
 
 - [Harness 任务卡](harness-v4/TASKS.md) · [General Agent 任务队列](general-agent-v1/TASKS.md) · [ADR](adr/)
 - [V3.1 历史技术报告](TECHNICAL_REPORT.md) · [当时的 PDF](reports/20261106/MGAR-V3.1-Technical-Report.pdf) · [事实索引](reports/20261106/report-data.json)
-- [V3.5 历史演示](v35/DEMO.md) · [P0 历史交付](repairs/P0-20261107/README.md) · [原实施档案](repairs/P0-20261106/README.md)
+- [V3.5 产品说明](v35/PRODUCT.md) · [V3.5 历史演示](v35/DEMO.md) · [P0 历史交付](repairs/P0-20261107/README.md) · [原实施档案](repairs/P0-20261106/README.md)
 
 以下按阶段保留设计、历史验收和问题档案；较旧状态不能替代当前状态页。
 
