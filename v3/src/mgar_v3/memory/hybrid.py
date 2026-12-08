@@ -8,7 +8,8 @@ import math
 import time
 from collections import Counter
 from collections.abc import Iterator, Sequence
-from typing import Any
+from datetime import datetime
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
 import psycopg
@@ -17,9 +18,13 @@ from psycopg.types.json import Jsonb
 
 from mgar_v3.domain import DomainError, digest
 from mgar_v3.evidence.artifacts import ArtifactStore
+from mgar_v3.memory.query_planner import plan_query
 from mgar_v3.memory.write import contains_memory_secret
 from mgar_v3.rag.text import terms
 from mgar_v3.settings import Settings
+
+if TYPE_CHECKING:
+    from mgar_v3.coordination.engine import Engine
 
 Row = dict[str, Any]
 Conn = psycopg.Connection[Row]
@@ -60,7 +65,7 @@ def _vector(values: Sequence[float]) -> str:
         not isinstance(values, Sequence)
         or len(values) != 1024
         or not all(type(v) in (int, float) and math.isfinite(v) for v in values)
-        or not any(values)
+        or not math.isclose(math.hypot(*values), 1.0, abs_tol=1e-5)
     ):
         raise _error("MEMORY_VECTOR_INVALID")
     return "[" + ",".join(map(str, values)) + "]"
@@ -86,12 +91,28 @@ def _chunks(text: str, recover_slices: bool) -> list[tuple[int, str]]:
 
 
 class IndexService:
-    def __init__(self, settings: Settings, encoder: Any = None):
+    def __init__(
+        self,
+        settings: Settings,
+        encoder: Any = None,
+        *,
+        engine: Engine | None = None,
+        reranker: Any = None,
+    ):
         self.settings = settings
-        if encoder is None:
-            from mgar_v3.rag.bge import BGEClient
+        from mgar_v3.rag.bge import LOCK as embedding_lock
+        from mgar_v3.rag.bge import BGEClient
 
+        if encoder is None:
             encoder = BGEClient(settings)
+
+        if type(encoder) is not BGEClient and (
+            getattr(encoder, "model_id", None) == "BAAI/bge-m3"
+            or encoder.signature == hashlib.sha256(embedding_lock.read_bytes()).hexdigest()
+        ):
+            raise _error("MEMORY_PROVIDER_MISMATCH")
+        self.engine = engine
+        self.reranker = reranker
         self.encoder = encoder
         self.cas = ArtifactStore(settings.artifact_root)
 
@@ -107,6 +128,11 @@ class IndexService:
     def connect(self) -> Conn:
         return psycopg.connect(self.settings.database_url.get_secret_value(), row_factory=dict_row)
 
+    def write(self) -> Any:
+        if self.engine is None or self.engine.settings.database_url != self.settings.database_url:
+            raise _error("MEMORY_ENGINE_REQUIRED", 409)
+        return self.engine.transaction()
+
     def _scope(self, namespace: list[str]) -> None:
         engineering = (
             len(namespace) == 4
@@ -120,7 +146,7 @@ class IndexService:
     def create(self, namespace: list[str] | None = None) -> UUID:
         ns = namespace or self.namespace
         self._scope(ns)
-        with self.connect() as c:
+        with self.write() as c:
             c.execute(
                 "INSERT INTO knowledge.memory_namespace_revisions(namespace) VALUES(%s) "
                 "ON CONFLICT DO NOTHING",
@@ -143,7 +169,8 @@ class IndexService:
             c.execute(
                 "INSERT INTO knowledge.memory_index_generations "
                 "(generation_id,namespace,signature,config_hash,state,base_revision,"
-                "indexed_revision,expected_pointer) VALUES (%s,%s,%s,%s,'building',%s,%s,%s)",
+                "indexed_revision,expected_pointer,scanned_revision) VALUES (%s,%s,%s,%s,"
+                "'building',%s,%s,%s,%s)",
                 (
                     gen,
                     Jsonb(ns),
@@ -152,6 +179,7 @@ class IndexService:
                     counter["revision"],
                     counter["revision"],
                     counter["pointer_version"],
+                    counter["revision"],
                 ),
             )
             c.execute(
@@ -193,54 +221,69 @@ class IndexService:
 
     def _fields(self, c: Conn, source: Row) -> tuple[list[str], list[str]]:
         key = source["memory_id"]
-        if source["namespace"][0] == "personal":
-            row = c.execute(
-                "SELECT i.subject,v.content FROM app.personal_memory_items i JOIN "
-                "app.personal_memory_versions v USING(memory_id) WHERE i.memory_id=%s "
-                "AND v.version=%s",
-                (key, source["version"]),
-            ).fetchone()
-            if row is None:
-                raise _error("MEMORY_SOURCE_MISSING")
-            return [row["subject"], row["content"]], []
-        row = c.execute(
-            "SELECT "
-            "m.subject_key,m.summary_hash,m.evidence_ids,s.subject,s.predicate,s.object_value,"
-            "e.event_kind,p.task_key,p.recipe_hash,v.payload FROM knowledge.memory_records m "
-            "LEFT JOIN knowledge.memory_semantic s USING(memory_id) "
-            "LEFT JOIN knowledge.memory_episodic e USING(memory_id) "
-            "LEFT JOIN knowledge.memory_procedural p USING(memory_id) "
-            "LEFT JOIN knowledge.memory_payloads_v2 v USING(memory_id) WHERE m.memory_id=%s",
-            (key,),
-        ).fetchone()
+        row = self._all_fields(c, source["namespace"], [key]).get(key)
         if row is None:
-            row = c.execute(
-                "SELECT summary_hash,evidence_ids FROM knowledge.memories WHERE memory_id=%s",
-                (key,),
-            ).fetchone()
-            if row is None:
-                raise _error("MEMORY_SOURCE_MISSING")
-        fields = [
-            str(row[k])
-            for k in (
-                "subject_key",
-                "subject",
-                "predicate",
-                "object_value",
-                "event_kind",
-                "task_key",
-            )
-            if row.get(k)
-        ]
-        if row.get("payload"):
-            fields.append(_object(row["payload"]))
-        evidence = c.execute(
-            "SELECT source_uri FROM app.evidence WHERE evidence_id=ANY(%s::uuid[]) "
-            "ORDER BY source_uri",
-            (row["evidence_ids"],),
+            raise _error("MEMORY_SOURCE_MISSING")
+        return row
+
+    @staticmethod
+    def _all_fields(
+        c: Conn, ns: list[str], keys: list[UUID]
+    ) -> dict[UUID, tuple[list[str], list[str]]]:
+        if ns[0] == "personal":
+            rows = c.execute(
+                "SELECT i.memory_id,i.subject,v.content FROM app.personal_memory_items i JOIN "
+                "app.personal_memory_versions v USING(memory_id) WHERE i.memory_id=ANY(%s) "
+                "AND v.version=i.current_version AND i.tenant_id=%s AND i.user_id=%s",
+                (keys, ns[1], ns[2]),
+            ).fetchall()
+            return {r["memory_id"]: ([r["subject"], r["content"]], []) for r in rows}
+        rows = c.execute(
+            "SELECT ids.id AS memory_id,m.subject_key,coalesce(m.summary_hash,l.summary_hash) "
+            "summary_hash,"
+            "s.subject,s.predicate,s.object_value,e.event_kind,p.task_key,p.recipe_hash,"
+            "coalesce(v.payload,review.payload) AS payload,"
+            "ARRAY(SELECT z.source_uri FROM app.evidence z JOIN app.runs rr USING(run_id) "
+            "JOIN app.tickets tk USING(ticket_id) JOIN app.threads th USING(thread_id) "
+            "JOIN app.mandates md USING(mandate_id) WHERE (z.project_id,th.project_id,"
+            "th.repository,md.actor)=(%s,%s,%s,%s) AND z.evidence_id IN (SELECT "
+            "jsonb_array_elements_text(coalesce(m.evidence_ids,l.evidence_ids))::uuid) ORDER BY "
+            "z.source_uri) uris "
+            "FROM unnest(%s::uuid[]) ids(id) LEFT JOIN knowledge.memory_records m ON "
+            "m.memory_id=ids.id AND (m.project_id,m.repository,m.actor)=(%s,%s,%s) "
+            "LEFT JOIN knowledge.memories l ON l.memory_id=ids.id "
+            "AND (l.project_id,l.repository,l.actor)=(%s,%s,%s) "
+            "LEFT JOIN knowledge.memory_semantic s ON s.memory_id=m.memory_id LEFT JOIN "
+            "knowledge.memory_episodic e ON e.memory_id=m.memory_id LEFT JOIN "
+            "knowledge.memory_procedural p "
+            "ON p.memory_id=m.memory_id LEFT JOIN knowledge.memory_payloads_v2 v ON "
+            "v.memory_id=m.memory_id "
+            "LEFT JOIN knowledge.review_candidates review ON review.formal_id=m.memory_id "
+            "AND review.status='accepted' WHERE m.memory_id IS NOT NULL OR l.memory_id IS NOT NULL",
+            (ns[1], *ns[1:], keys, *ns[1:], *ns[1:]),
         ).fetchall()
-        fields.extend(e["source_uri"] for e in evidence)
-        return fields, [row[k] for k in ("summary_hash", "recipe_hash") if row.get(k)]
+        result = {}
+        for r in rows:
+            fields = [
+                r[k]
+                for k in (
+                    "subject_key",
+                    "subject",
+                    "predicate",
+                    "object_value",
+                    "event_kind",
+                    "task_key",
+                )
+                if r[k]
+            ]
+            if r["payload"]:
+                fields.append(_object(r["payload"]))
+            fields.extend(r["uris"])
+            result[r["memory_id"]] = (
+                fields,
+                [r[k] for k in ("summary_hash", "recipe_hash") if r[k]],
+            )
+        return result
 
     def _projection(self, fields: list[str], hashes: list[str]) -> tuple[str, str]:
         bodies = [self.cas.read(h).decode("utf-8") for h in hashes]
@@ -306,29 +349,43 @@ class IndexService:
         ):
             raise _error("MEMORY_ENCODER_MISMATCH")
 
-    def step(self, generation: UUID) -> bool:
-        # The snapshot manifest is finite. Incremental events publish strictly at head+1.
+    def step(self, generation: UUID, *, retry_before: datetime | None = None) -> bool:
+        if self.engine is None:
+            raise _error("MEMORY_ENGINE_REQUIRED")
         with self.connect() as c:
             c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             gen = self._generation(c, generation)
             if gen["state"] not in ("active", "building"):
                 return False
             ns = gen["namespace"]
+            # Unseen base rows and fresh dirty revisions get their first attempt before
+            # retries. Persist failed items independently of the dense contiguous prefix.
             item = c.execute(
-                "SELECT memory_id,version FROM knowledge.memory_index_inputs "
-                "WHERE generation_id=%s ORDER BY memory_id LIMIT 1",
+                "SELECT i.memory_id,0::bigint revision FROM knowledge.memory_index_inputs i "
+                "WHERE i.generation_id=%s AND NOT EXISTS (SELECT 1 FROM "
+                "knowledge.memory_index_retries r WHERE r.generation_id=i.generation_id "
+                "AND r.memory_id=i.memory_id AND r.revision=0) ORDER BY i.memory_id LIMIT 1",
                 (generation,),
             ).fetchone()
-            base = item is not None
-            rev = gen["indexed_revision"] + 1
             if item is None:
                 item = c.execute(
-                    "SELECT memory_id FROM knowledge.memory_index_changes WHERE "
+                    "SELECT memory_id,revision FROM knowledge.memory_index_changes WHERE "
                     "namespace=%s AND revision=%s",
-                    (Jsonb(ns), rev),
+                    (Jsonb(ns), gen["scanned_revision"] + 1),
                 ).fetchone()
+            retry = False
+            if item is None:
+                item = c.execute(
+                    "SELECT memory_id,revision FROM knowledge.memory_index_retries WHERE "
+                    "generation_id=%s AND retry_at<=least(now(),coalesce(%s,now())) "
+                    "ORDER BY retry_at,revision,memory_id LIMIT 1",
+                    (generation, retry_before),
+                ).fetchone()
+                retry = item is not None
             if item is None:
                 return False
+            rev = item["revision"]
+            base = rev == 0
             key = item["memory_id"]
             source = self._source(c, ns, key)
             # Changes after the input snapshot carry their own eventual upsert.
@@ -346,32 +403,64 @@ class IndexService:
             from mgar_v3.memory.store import MemoryStore
 
             scoped = self.settings.model_copy(update={"repository": ns[2]})
-            MemoryStore(scoped).import_legacy(key, actor=ns[3])
-            # The import emits changes both for the old identity and the mapped revision.
-            # Re-evaluate this input against the authoritative mapping before publishing.
+            with self.write() as c:
+                MemoryStore(scoped).import_legacy_in_transaction(c, key, ns[3])
             return True
-        prepared = self._prepare(*parts, config_hash=gen["config_hash"]) if parts else None
-        with self.connect() as c:
+        error = None
+        prepared = None
+        if parts:
+            try:
+                prepared = self._prepare(*parts, config_hash=gen["config_hash"])
+            except (DomainError, UnicodeError, OSError, ValueError) as exc:
+                error = exc
+                # A valid source can still serve genuine BM25 when dense encoding fails.
+                # An unreadable or unsafe source cannot publish either representation.
+                try:
+                    raw, text = self._projection(*parts)
+                except (DomainError, UnicodeError, OSError, ValueError):
+                    pass
+                else:
+                    lexical = []
+                    for offset, body in _chunks(text, gen["config_hash"] == CONFIG_HASH):
+                        freq = Counter(terms(body))
+                        lexical.append(
+                            (offset, body, _hash(body), sum(freq.values()), None, None, freq)
+                        )
+                    prepared = {"raw_hash": raw, "projection_hash": _hash(text), "chunks": lexical}
+        with self.write() as c:
             current = self._generation(c, generation, lock=True)
             if current["state"] not in ("active", "building"):
                 return False
-            if base:
-                consumed = c.execute(
-                    "DELETE FROM knowledge.memory_index_inputs WHERE "
-                    "generation_id=%s AND memory_id=%s RETURNING 1",
+            if (
+                base
+                and not c.execute(
+                    "SELECT 1 FROM knowledge.memory_index_inputs WHERE generation_id=%s AND "
+                    "memory_id=%s",
                     (generation, key),
                 ).fetchone()
-                if consumed is None:
-                    return True
-            elif current["indexed_revision"] + 1 != rev:
+            ):
+                return True
+            if (
+                retry
+                and not c.execute(
+                    "SELECT 1 FROM knowledge.memory_index_retries WHERE generation_id=%s AND "
+                    "revision=%s AND memory_id=%s AND retry_at<=now()",
+                    (generation, rev, key),
+                ).fetchone()
+            ):
+                return True
+            if not base and not retry and current["scanned_revision"] + 1 != rev:
                 return True
             newer = self._changed_after(c, ns, key, gen["base_revision"] if base else rev)
             valid = self._source(c, ns, key)
-            c.execute(
-                "DELETE FROM knowledge.memory_search_documents WHERE generation_id=%s "
-                "AND memory_id=%s",
-                (generation, key),
-            )
+            if newer or valid != source:
+                error = None
+            if not newer and valid == source:
+                c.execute(
+                    "DELETE FROM knowledge.memory_search_documents WHERE generation_id=%s "
+                    "AND memory_id=%s",
+                    (generation, key),
+                )
             if prepared and source and valid == source and not newer:
                 chunks = prepared["chunks"]
                 c.execute(
@@ -399,12 +488,42 @@ class IndexService:
                             for term, tf in p[-1].items()
                         ],
                     )
+            if error is not None:
+                reason = error.code if isinstance(error, DomainError) else type(error).__name__
+                c.execute(
+                    "INSERT INTO knowledge.memory_index_retries VALUES"
+                    "(%s,%s,%s,%s,1,%s,clock_timestamp()+interval '30 seconds') ON CONFLICT "
+                    "(generation_id,revision,memory_id) DO UPDATE SET attempts="
+                    "knowledge.memory_index_retries.attempts+1,reason=excluded.reason,"
+                    "lexical_ready=excluded.lexical_ready,retry_at=excluded.retry_at",
+                    (generation, rev, key, reason, prepared is not None),
+                )
+            else:
+                c.execute(
+                    "DELETE FROM knowledge.memory_index_retries WHERE generation_id=%s "
+                    "AND revision=%s AND memory_id=%s",
+                    (generation, rev, key),
+                )
+                if base:
+                    c.execute(
+                        "DELETE FROM knowledge.memory_index_inputs WHERE generation_id=%s "
+                        "AND memory_id=%s",
+                        (generation, key),
+                    )
+            scanned = max(current["scanned_revision"], rev)
             c.execute(
-                "UPDATE knowledge.memory_index_generations SET indexed_revision=%s,"
-                "manifest_hash=NULL,verified_revision=NULL,error_code=NULL,next_attempt=NULL "
-                "WHERE generation_id=%s",
-                (current["indexed_revision"] if base else rev, generation),
+                "UPDATE knowledge.memory_index_generations SET scanned_revision=%s,"
+                "last_serviced=clock_timestamp(),"
+                "indexed_revision=coalesce((SELECT min(revision)-1 FROM "
+                "knowledge.memory_index_retries WHERE generation_id=%s AND revision>0),%s),"
+                "manifest_hash=NULL,verified_revision=NULL,next_attempt=NULL,"
+                "error_code=(SELECT reason FROM knowledge.memory_index_retries WHERE "
+                "generation_id=%s "
+                "ORDER BY revision,memory_id LIMIT 1) WHERE generation_id=%s",
+                (scanned, generation, scanned, generation, generation),
             )
+        if error is not None:
+            raise error
         return True
 
     @staticmethod
@@ -421,12 +540,13 @@ class IndexService:
     def verify(self, generation: UUID) -> Row:
         # A failed recheck must invalidate earlier permission to switch a building
         # generation. Do this before reading any CAS bytes, in a short transaction.
-        with self.connect() as c:
+        with self.write() as c:
             self._generation(c, generation)
             c.execute(
                 "UPDATE knowledge.memory_index_generations SET verified_revision=NULL,"
                 "manifest_hash=NULL WHERE generation_id=%s AND state='building' "
-                "AND verified_revision IS NOT NULL", (generation,),
+                "AND verified_revision IS NOT NULL",
+                (generation,),
             )
         with self.connect() as c:
             c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -440,14 +560,16 @@ class IndexService:
                 "SELECT * FROM knowledge.memory_index_sources WHERE namespace=%s",
                 (Jsonb(snapshot["namespace"]),),
             ).fetchall()
-            source_parts = {p["memory_id"]: self._fields(c, p) for p in parents}
+            source_parts = self._all_fields(
+                c, snapshot["namespace"], [p["memory_id"] for p in parents]
+            )
         # Reconstruct each expected text from authoritative fields and verified CAS,
         # independently of the indexed packet, outside the transaction and row locks.
         expected_hashes = {}
         for key, parts in source_parts.items():
             raw_hash, projection = self._projection(*parts)
             expected_hashes[key] = (raw_hash, _hash(projection))
-        with self.connect() as c:
+        with self.write() as c:
             gen = self._generation(c, generation, lock=True)
             if gen["indexed_revision"] != snapshot["indexed_revision"]:
                 raise _error("MEMORY_INDEX_NOT_READY")
@@ -525,7 +647,7 @@ class IndexService:
             }
 
     def activate(self, generation: UUID, expected_active: UUID | None) -> None:
-        with self.connect() as c:
+        with self.write() as c:
             gen = self._generation(c, generation, lock=True)
             counter = c.execute(
                 "SELECT * FROM knowledge.memory_namespace_revisions WHERE namespace=%s FOR UPDATE",
@@ -565,7 +687,7 @@ class IndexService:
             )
 
     def cleanup(self, generation: UUID) -> None:
-        with self.connect() as c:
+        with self.write() as c:
             gen = self._generation(c, generation, lock=True, check_signature=False)
             if gen["state"] == "retired":
                 return
@@ -574,6 +696,12 @@ class IndexService:
             c.execute(
                 "DELETE FROM knowledge.memory_search_documents WHERE generation_id=%s",
                 (generation,),
+            )
+            c.execute(
+                "DELETE FROM knowledge.memory_index_retries WHERE generation_id=%s", (generation,)
+            )
+            c.execute(
+                "DELETE FROM knowledge.memory_index_inputs WHERE generation_id=%s", (generation,)
             )
             c.execute(
                 "UPDATE knowledge.memory_index_generations SET state='retired' "
@@ -587,7 +715,10 @@ class IndexService:
         with self.connect() as c:
             row = c.execute(
                 "SELECT n.revision source_revision,n.pointer_version,g.generation_id,"
-                "g.indexed_revision,g.signature,g.error_code,b.generation_id building_generation,"
+                "g.indexed_revision,g.signature,g.error_code,g.scanned_revision,"
+                "(SELECT count(*) FROM knowledge.memory_index_retries r WHERE r.generation_id="
+                "coalesce(g.generation_id,b.generation_id)) pending_vectors,b.generation_id "
+                "building_generation,"
                 "b.base_revision,b.error_code build_error,b.next_attempt build_next_attempt,"
                 "(SELECT count(*) FROM knowledge.memory_index_inputs i WHERE "
                 "i.generation_id=b.generation_id) pending_inputs,n.revision-coalesce("
@@ -600,7 +731,7 @@ class IndexService:
         return row or {"source_revision": 0, "generation_id": None, "indexed_revision": None}
 
     def run_once(self) -> bool:
-        with self.connect() as c:
+        with self.write() as c:
             c.execute(
                 "WITH expired AS (SELECT i.memory_id,v.version FROM app.personal_memory_items i "
                 "JOIN app.personal_memory_versions v ON v.memory_id=i.memory_id AND "
@@ -624,11 +755,16 @@ class IndexService:
                 "n.namespace->>-1=ANY(%s)) "
                 "AND (g.next_attempt IS NULL OR g.next_attempt<=now()) "
                 "AND ((g.generation_id IS NULL AND NOT n.historical) OR "
-                "g.indexed_revision<n.revision "
-                "OR EXISTS(SELECT 1 FROM knowledge.memory_index_inputs i WHERE "
-                "i.generation_id=g.generation_id) "
-                "OR (g.state='building' AND NOT n.historical AND n.pointer_version=0)) "
-                "ORDER BY g.created_at NULLS FIRST,n.namespace LIMIT 1",
+                "g.scanned_revision<n.revision OR EXISTS(SELECT 1 FROM "
+                "knowledge.memory_index_inputs i WHERE i.generation_id=g.generation_id AND NOT "
+                "EXISTS(SELECT 1 FROM knowledge.memory_index_retries r WHERE r.generation_id="
+                "i.generation_id AND r.memory_id=i.memory_id AND r.revision=0)) OR EXISTS(SELECT 1 "
+                "FROM knowledge.memory_index_retries r WHERE r.generation_id=g.generation_id AND "
+                "r.retry_at<=now()) OR (g.state='building' AND NOT n.historical AND "
+                "n.pointer_version=0 "
+                "AND NOT EXISTS(SELECT 1 FROM knowledge.memory_index_retries r WHERE "
+                "r.generation_id="
+                "g.generation_id))) ORDER BY g.last_serviced NULLS FIRST,n.namespace LIMIT 1",
                 (self.settings.project_id, self.settings.allowed_actors),
             ).fetchone()
         if not row:
@@ -643,7 +779,15 @@ class IndexService:
                 return True
         except (DomainError, OSError, UnicodeError, ValueError) as exc:
             code = exc.code if isinstance(exc, DomainError) else type(exc).__name__
-            with self.connect() as c:
+            with self.write() as c:
+                # Item-specific failures already have durable retry rows. Do not
+                # put the entire generation (or subsequent namespaces) to sleep.
+                if c.execute(
+                    "SELECT 1 FROM knowledge.memory_index_retries WHERE generation_id=%s "
+                    "AND reason=%s LIMIT 1",
+                    (gen, code),
+                ).fetchone():
+                    return True
                 c.execute(
                     "UPDATE knowledge.memory_index_generations SET error_code=%s,"
                     "next_attempt=now()+interval '30 seconds' WHERE generation_id=%s",
@@ -651,6 +795,72 @@ class IndexService:
                 )
             raise
         return False
+
+    def sync(self, limit: int, *, rebuild: bool = False, generation: UUID | None = None) -> Row:
+        if not 1 <= limit <= 128:
+            raise _error("MEMORY_BATCH_INVALID", 422)
+        state = self.status()
+        gen = (
+            state.get("building_generation")
+            or (None if rebuild else state["generation_id"])
+            or (generation if generation is not None else self.create())
+        )
+        if generation is not None:
+            if generation not in {state.get("building_generation"), state["generation_id"]}:
+                raise _error("MEMORY_GENERATION_UNKNOWN", 404)
+            gen = generation
+        errors = []
+        count = 0
+        for _ in range(limit):
+            try:
+                if not self.step(gen):
+                    break
+            except (DomainError, OSError, UnicodeError, ValueError) as exc:
+                code = exc.code if isinstance(exc, DomainError) else type(exc).__name__
+                with self.connect() as c:
+                    if not c.execute(
+                        "SELECT 1 FROM knowledge.memory_index_retries WHERE "
+                        "generation_id=%s AND reason=%s LIMIT 1",
+                        (gen, code),
+                    ).fetchone():
+                        raise
+                errors.append(code)
+            count += 1
+        with self.connect() as c:
+            row = c.execute(
+                "SELECT g.state,g.scanned_revision,g.indexed_revision,n.revision,"
+                "(SELECT count(*) FROM knowledge.memory_index_retries WHERE "
+                "generation_id=g.generation_id) "
+                "pending_vectors,(SELECT count(*) FROM knowledge.memory_index_inputs WHERE "
+                "generation_id=g.generation_id) pending_inputs FROM "
+                "knowledge.memory_index_generations g "
+                "JOIN knowledge.memory_namespace_revisions n USING(namespace) WHERE "
+                "g.generation_id=%s",
+                (gen,),
+            ).fetchone()
+        assert row
+        if row["state"] not in {"building", "active"}:
+            raise _error("MEMORY_ACTIVATION_CONFLICT")
+        finished = (
+            not row["pending_inputs"]
+            and not row["pending_vectors"]
+            and row["indexed_revision"] == row["revision"]
+        )
+        if finished and row["state"] == "building":
+            self.verify(gen)
+            self.activate(gen, state["generation_id"])
+            row["state"] = "active"
+        return {
+            "generation_id": str(gen),
+            "processed": count,
+            "failures": errors,
+            "status": "failed"
+            if errors or (row["pending_vectors"] and not count)
+            else "ready"
+            if finished
+            else "more",
+            "cursor": {"generation_id": str(gen), **row},
+        }
 
     def wait(self, revision: int, timeout: float, namespace: list[str] | None = None) -> Row:
         if revision < 0 or not 0 <= timeout <= 300:
@@ -667,46 +877,67 @@ class IndexService:
     def search_engineering(
         self,
         query: str,
-        top_k: int = 8,
+        top_k: int | None = None,
         *,
         kinds: Sequence[str] | None = None,
         scope: str | None = None,
         commit: str | None = None,
         structured: bool = False,
-        current_only: bool = False,
+        current_only: bool = True,
         wait_through_revision: int | None = None,
         timeout_seconds: float = 5,
         evaluation_generation: UUID | None = None,
-        mode: str = "hybrid",
-        dense_path: str = "auto",
+        mode: str | None = None,
+        dense_path: str = "ann",
         actor: str | None = None,
+        execution_mode: str = "fixture",
+        include_unknown: bool = False,
+        candidate_k: int | None = None,
+        context_tokens: int | None = None,
     ) -> Row:
         ns = self.namespace
         ns[-1] = actor or self.settings.local_actor
         self._scope(ns)
+        if execution_mode not in {"fixture", "live", "host"} or (
+            include_unknown and not self.settings.memory_allow_unknown_sources
+        ):
+            raise _error("MEMORY_SOURCE_MODE_DENIED", 403)
         if wait_through_revision is not None:
             self.wait(wait_through_revision, timeout_seconds, ns)
-        conditions = []
-        args: list[Any] = []
-        if kinds:
-            conditions.append("s.kind=ANY(%s)")
-            args.append(list(kinds))
+        plan = plan_query(
+            self.settings,
+            query,
+            top_k=top_k,
+            candidate_k=candidate_k,
+            kinds=kinds,
+            context_tokens=context_tokens,
+            structured=structured,
+        )
+        conditions = ["s.source_mode=ANY(%s)", "s.kind=ANY(%s)"]
+        args: list[Any] = [
+            [execution_mode, "unknown"] if include_unknown else [execution_mode],
+            plan.kinds,
+        ]
         if scope:
             conditions.append("s.scope_kind=%s")
             args.append(scope)
         if scope == "commit" or structured or current_only:
             conditions.append("(s.scope_kind<>'commit' OR s.commit_sha=%s)")
             args.append(commit)
-        return self._search(
+        requested = "structured" if structured else mode or self.settings.memory_retrieval_mode
+        result = self._search(
             ns,
-            query,
-            top_k,
+            plan.query,
+            plan.top_k,
             conditions,
             args,
             evaluation_generation,
-            "structured" if structured else mode,
+            requested,
             dense_path,
+            plan.candidate_k,
         )
+        result["planner"] = plan.trace()
+        return result
 
     def search_personal(
         self,
@@ -748,48 +979,172 @@ class IndexService:
         requested: UUID | None,
         mode: str,
         dense_path: str,
+        candidate_k: int = 100,
     ) -> Row:
         if (
             not 1 <= top_k <= 100
-            or mode not in {"hybrid", "dense", "bm25", "structured"}
-            or dense_path not in {"auto", "exact", "ann"}
+            or mode not in {"bm25", "dense", "hybrid", "hybrid_rerank", "structured"}
+            or dense_path not in {"auto", "ann", "exact"}
+            or not top_k <= candidate_k <= 512
         ):
             raise _error("MEMORY_QUERY_INVALID", 422)
-        vec = None
-        degraded = None
-        if mode in ("hybrid", "dense"):
+        vec, degraded = None, None
+        actual = "hybrid" if mode == "hybrid_rerank" else mode
+        if actual in {"hybrid", "dense"}:
             try:
                 batch = self.encoder.encode_queries([query])
                 self._batch(batch, 1)
                 vec = _vector(batch.vectors[0])
-            except DomainError as exc:
-                if (
-                    exc.code
-                    in {
-                        "QUERY_TOO_LONG",
-                        "BGE_RESPONSE_MISMATCH",
-                        "BGE_SIGNATURE_MISMATCH",
-                        "BGE_RUNTIME_MISMATCH",
-                        "EMBEDDING_EMPTY",
-                        "MEMORY_QUERY_INVALID",
-                        "MEMORY_ENCODER_MISMATCH",
-                        "MEMORY_VECTOR_INVALID",
-                    }
-                    or mode == "dense"
-                ):
-                    raise
-                degraded = exc.code
-        # A generation update between the snapshot and FOR SHARE raises 40001.
-        # Only the database read is retried; the query vector belongs to this request.
+            except (DomainError, OSError, ValueError) as exc:
+                degraded = exc.code if isinstance(exc, DomainError) else type(exc).__name__
+                actual = "bm25"
         for attempt in range(3):
             try:
-                return self._rank_snapshot(
-                    ns, query, top_k, conditions, args, requested, mode, dense_path, vec, degraded
+                result = self._rank_snapshot(
+                    ns,
+                    query,
+                    candidate_k if mode == "hybrid_rerank" else top_k,
+                    conditions,
+                    args,
+                    requested,
+                    actual,
+                    dense_path,
+                    vec,
+                    degraded,
+                    candidate_k,
                 )
+                break
             except (psycopg.errors.SerializationFailure, psycopg.errors.DeadlockDetected) as exc:
                 if attempt == 2:
                     raise _error("MEMORY_INDEX_BUSY", 503) from exc
-        raise AssertionError("unreachable")
+            except DomainError as exc:
+                if requested or exc.code != "MEMORY_INDEX_NOT_READY":
+                    raise
+                source_revision = self.status(ns).get("source_revision", 0)
+                return {
+                    "requested_mode": mode,
+                    "actual_mode": "unavailable",
+                    "mode": "unavailable",
+                    "retrieval_mode": "unavailable",
+                    "degraded_reason": exc.code,
+                    "hits": [],
+                    "generation_id": None,
+                    "pending_changes": source_revision,
+                    "source_revision": source_revision,
+                    "indexed_revision": None,
+                    "freshness": "unavailable",
+                    "dense_chunk_ids": [],
+                    "query_embedding_count": int(vec is not None),
+                    "document_embeddings_computed_online": 0,
+                    "embedding_signature": None,
+                }
+        if mode == "hybrid_rerank" and result["actual_mode"] == "hybrid":
+            try:
+                from mgar_v3.rag.cross_encoder import CrossEncoderReranker
+
+                if self.reranker is None:
+                    self.reranker = CrossEncoderReranker(self.settings)
+                if type(self.reranker) is not CrossEncoderReranker and (
+                    self.reranker.model_id == CrossEncoderReranker.model_id
+                    or self.reranker.signature == CrossEncoderReranker.signature
+                ):
+                    raise _error("MEMORY_RERANKER_IDENTITY_MISMATCH")
+                hits = result["hits"]
+                scores = []
+                result["reranker_calls"] = 0
+                result["reranker_candidate_count"] = len(hits)
+                for start in range(0, len(hits), 64):
+                    passages = [h["snippet"] for h in hits[start : start + 64]]
+                    result["reranker_calls"] += 1
+                    scores.extend(self.reranker.rerank(query, passages))
+                if not hits:
+                    raise _error("NO_RERANK_CANDIDATES")
+                if len(scores) != len(hits) or not all(
+                    type(s) in (int, float) and math.isfinite(s) for s in scores
+                ):
+                    raise _error("MEMORY_RERANK_OUTPUT_INVALID", 503)
+                for hit, score in zip(hits, scores, strict=True):
+                    hit["reranker_score"] = score
+                threshold = (
+                    self.settings.memory_reranker_min_logit
+                    if type(self.reranker) is CrossEncoderReranker
+                    and self.reranker.signature == CrossEncoderReranker.signature
+                    else None
+                )
+                kept = [h for h in hits if threshold is None or h["reranker_score"] >= threshold]
+                ranked = sorted(
+                    kept, key=lambda h: (-h["reranker_score"], -h["rrf_score"], h["memory_id"])
+                )
+                result["hits"] = ranked
+                result.update(
+                    actual_mode="hybrid_rerank",
+                    mode="hybrid_rerank",
+                    reranker_signature=self.reranker.signature,
+                    reranker_model=self.reranker.model_id,
+                    reranker_revision=self.reranker.revision,
+                    reranker_min_logit=threshold,
+                    reranker_rejected=len(hits) - len(kept),
+                )
+            except (DomainError, OSError, ValueError) as exc:
+                result["degraded_reason"] = (
+                    exc.code if isinstance(exc, DomainError) else type(exc).__name__
+                )
+            # Re-check the same generation, live ACL, version, source mode and content
+            # after the cross-encoder returns. Never hold a PG transaction during inference.
+            with self.connect() as c:
+                valid = c.execute(
+                    "SELECT c.memory_id,c.ordinal,c.content_hash FROM "
+                    "knowledge.memory_search_chunks c JOIN knowledge.memory_index_generations g "
+                    "USING(generation_id) "
+                    "JOIN knowledge.memory_index_sources s USING(memory_id) JOIN "
+                    "knowledge.memory_search_documents d "
+                    "USING(generation_id,memory_id) WHERE c.generation_id=%s AND "
+                    "g.namespace=s.namespace "
+                    "AND s.namespace=%s AND c.memory_id=ANY(%s) AND d.version=s.version "
+                    "AND g.state=ANY(%s)" + "".join(" AND " + cond for cond in conditions),
+                    (
+                        result["generation_id"],
+                        Jsonb(ns),
+                        [h["memory_id"] for h in result["hits"]],
+                        ["active", "building"] if requested else ["active"],
+                        *args,
+                    ),
+                ).fetchall()
+            permitted = {(h["memory_id"], h["ordinal"], h["content_hash"]) for h in valid}
+            result["hits"] = [
+                h
+                for h in result["hits"]
+                if (h["memory_id"], h["ordinal"], h["content_hash"]) in permitted
+            ]
+        for h in result["hits"]:
+            h["score"] = (
+                h.get("reranker_score")
+                if result["actual_mode"] == "hybrid_rerank"
+                else (
+                    h["lexical_score"]
+                    if result["actual_mode"] == "bm25"
+                    else h["dense_score"]
+                    if result["actual_mode"] == "dense"
+                    else h["rrf_score"]
+                )
+            )
+        result["retrieval_policy_hash"] = digest(
+            [
+                mode,
+                candidate_k,
+                top_k,
+                60,
+                1.2,
+                0.75,
+                result.get("reranker_signature"),
+                result.get("reranker_min_logit"),
+            ]
+        )
+        result["hits"] = result["hits"][:top_k]
+        result.update(
+            requested_mode=mode, retrieval_mode=result["actual_mode"], candidate_k=candidate_k
+        )
+        return result
 
     def _rank_snapshot(
         self,
@@ -803,27 +1158,39 @@ class IndexService:
         dense_path: str,
         vec: str | None,
         degraded: str | None,
+        candidate_k: int,
     ) -> Row:
         with self.connect() as c:
             c.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             # Bind after query encoding. A concurrent switch can only select the new whole
             # generation; a shared row lock drains all readers before retirement/cleanup.
             gen = c.execute(
-                "SELECT g.*,n.revision source_revision FROM "
-                "knowledge.memory_index_generations g JOIN "
-                "knowledge.memory_namespace_revisions n USING(namespace) "
-                "WHERE namespace=%s AND "
+                "SELECT g.*,n.revision source_revision FROM knowledge.memory_index_generations g "
+                "JOIN knowledge.memory_namespace_revisions n USING(namespace) WHERE namespace=%s "
+                "AND "
                 + (
                     "generation_id=%s AND state IN ('building','active')"
                     if requested
-                    else "state='active'"
+                    else "(state='active' OR (state='building' AND g.scanned_revision=n.revision "
+                    "AND EXISTS(SELECT 1 FROM knowledge.memory_index_retries r WHERE "
+                    "r.generation_id=g.generation_id) "
+                    "AND NOT EXISTS(SELECT 1 FROM knowledge.memory_index_sources s WHERE "
+                    "s.namespace=g.namespace "
+                    "AND NOT EXISTS(SELECT 1 FROM knowledge.memory_search_documents d WHERE "
+                    "d.generation_id="
+                    "g.generation_id AND d.memory_id=s.memory_id AND d.version=s.version)))) "
+                    "ORDER BY (state='active') DESC LIMIT 1"
                 )
                 + " FOR SHARE OF g",
                 (Jsonb(ns), requested) if requested else (Jsonb(ns),),
             ).fetchone()
             if gen is None:
                 raise _error("MEMORY_INDEX_NOT_READY", 503)
-            self._signature(gen)
+            if gen["config_hash"] not in {CONFIG_HASH, INITIAL_BGE_CONFIG_HASH}:
+                raise _error("MEMORY_INDEX_SIGNATURE_MISMATCH")
+            encoded = vec is not None
+            if gen["signature"] != self.encoder.signature and mode in {"hybrid", "dense"}:
+                mode, vec, degraded = "bm25", None, "MEMORY_INDEX_SIGNATURE_MISMATCH"
             if (
                 requested
                 and c.execute(
@@ -841,6 +1208,15 @@ class IndexService:
                 + "".join(" AND " + p for p in conditions)
             )
             params = [generation, Jsonb(ns), *args]
+            pending = c.execute(
+                "SELECT count(*) n FROM knowledge.memory_index_retries r JOIN ("
+                + eligible
+                + ") e USING(memory_id) WHERE r.generation_id=%s",
+                (*params, generation),
+            ).fetchone()
+            pending_vectors = pending["n"] if pending else 0
+            if pending_vectors and mode in {"hybrid", "dense"}:
+                mode, vec, degraded = "bm25", None, "DOCUMENT_EMBEDDINGS_PENDING"
             dense: list[Row]
             if mode == "structured":
                 selected = c.execute(
@@ -861,9 +1237,13 @@ class IndexService:
                 ]
                 lex, dense = [], []
             else:
-                lex = self._bm25(c, eligible, params, generation, query) if mode != "dense" else []
+                lex = (
+                    self._bm25(c, eligible, params, generation, query, candidate_k)
+                    if mode != "dense"
+                    else []
+                )
                 dense, dense_path = (
-                    self._dense(c, eligible, params, generation, vec, dense_path)
+                    self._dense(c, eligible, params, generation, vec, dense_path, candidate_k)
                     if vec
                     else ([], "unavailable")
                 )
@@ -881,23 +1261,61 @@ class IndexService:
                     by_key = {(r["memory_id"], r["ordinal"]): r for r in passages}
                     for hit in fused:
                         passage = by_key[hit["memory_id"], hit["ordinal"]]
-                        hit.update(snippet=passage["body"], start_char=passage["start_char"])
+                        body = passage["body"]
+                        excerpt = body.lstrip()
+                        hit.update(
+                            snippet=excerpt[:2048],
+                            start_char=passage["start_char"] + len(body) - len(excerpt),
+                        )
+            if ns[0] == "engineering" and fused:
+                records = c.execute(
+                    "SELECT m.memory_id,s.source_mode, "
+                    "(to_jsonb(m)-'commit_sha'-'scope_kind'-'legacy_memory_id') || "
+                    "jsonb_build_object('commit',m.commit_sha,'scope',m.scope_kind,"
+                    "'legacy',m.legacy_memory_id IS NOT NULL,'detail',"
+                    "coalesce(to_jsonb(ep),to_jsonb(sm),to_jsonb(pr))-'memory_id' || "
+                    "jsonb_build_object('kind',m.memory_kind)) AS record,"
+                    "ARRAY(SELECT DISTINCT e.source_uri FROM app.evidence e JOIN app.runs r "
+                    "USING(run_id) JOIN app.tickets k USING(ticket_id) JOIN app.threads t "
+                    "USING(thread_id) JOIN app.mandates a USING(mandate_id) "
+                    "WHERE m.evidence_ids ? e.evidence_id::text AND (e.project_id,t.project_id,"
+                    "t.repository,a.actor)=(m.project_id,m.project_id,m.repository,m.actor) "
+                    "ORDER BY e.source_uri) AS source_uris FROM knowledge.memory_index_sources s "
+                    "JOIN knowledge.memory_records m USING(memory_id) "
+                    "LEFT JOIN knowledge.memory_episodic ep USING(memory_id) "
+                    "LEFT JOIN knowledge.memory_semantic sm USING(memory_id) "
+                    "LEFT JOIN knowledge.memory_procedural pr USING(memory_id) WHERE "
+                    "s.namespace=%s "
+                    "AND s.memory_id=ANY(%s)",
+                    (Jsonb(ns), [h["memory_id"] for h in fused]),
+                ).fetchall()
+                metadata = {r["memory_id"]: r for r in records}
+                fused = [
+                    {**h, **metadata[h["memory_id"]]} for h in fused if h["memory_id"] in metadata
+                ]
             return {
                 "generation_id": str(generation),
                 "embedding_signature": gen["signature"],
+                "encoder_model_id": getattr(self.encoder, "model_id", "fixture"),
                 "index_config_hash": gen["config_hash"],
                 "source_revision": gen["source_revision"],
                 "indexed_revision": gen["indexed_revision"],
                 "pending_changes": gen["source_revision"] - gen["indexed_revision"],
                 "freshness": "current"
-                if gen["source_revision"] == gen["indexed_revision"]
+                if gen["source_revision"] == gen["indexed_revision"] and not pending_vectors
                 else "lagging",
-                "mode": "lexical_fallback" if degraded else mode,
+                "mode": mode,
+                "actual_mode": mode,
+                "pending_vectors": pending_vectors,
                 "degraded_reason": degraded,
-                "query_embedding_count": int(vec is not None),
+                "query_embedding_count": int(encoded),
                 "document_embeddings_computed_online": 0,
-                "coverage_status": "complete_at_watermark",
+                "coverage_status": "lexical_ready_dense_pending"
+                if pending_vectors
+                else "complete_at_watermark",
                 "dense_path": dense_path,
+                "hnsw_ef_search": 200 if dense_path == "ann" else None,
+                "hnsw_iterative_scan": "strict_order" if dense_path == "ann" else None,
                 "lexical_candidates": len(lex),
                 "dense_candidates": len(dense),
                 "hits": fused,
@@ -905,7 +1323,9 @@ class IndexService:
             }
 
     @staticmethod
-    def _bm25(c: Conn, eligible: str, params: list[Any], gen: UUID, query: str) -> list[Row]:
+    def _bm25(
+        c: Conn, eligible: str, params: list[Any], gen: UUID, query: str, candidate_k: int = 100
+    ) -> list[Row]:
         tokens = sorted(set(terms(query)))
         if not tokens:
             return []
@@ -920,13 +1340,19 @@ class IndexService:
             "content_hash,sum(ln(1+(n-df+0.5)/(df+0.5))*tf*2.2/"
             "(tf+1.2*(0.25+0.75*doc_length/nullif(avgdl,0))))::float8 score "
             "FROM hits CROSS JOIN stats GROUP BY memory_id,version,ordinal,content_hash "
-            "ORDER BY score DESC,memory_id,ordinal LIMIT 100",
-            (*params, gen, gen, tokens),
+            "ORDER BY score DESC,memory_id,ordinal LIMIT %s",
+            (*params, gen, gen, tokens, candidate_k),
         ).fetchall()
 
     @staticmethod
     def _dense(
-        c: Conn, eligible: str, params: list[Any], gen: UUID, vec: str, path: str
+        c: Conn,
+        eligible: str,
+        params: list[Any],
+        gen: UUID,
+        vec: str,
+        path: str,
+        candidate_k: int = 100,
     ) -> tuple[list[Row], str]:
         sql = (
             "SELECT c.memory_id,c.ordinal,e.version,c.content_hash,c.embedding <=> %s::vector d "
@@ -935,7 +1361,7 @@ class IndexService:
         )
         arguments = [vec, *params, gen]
         if path != "exact":
-            threshold = 100 if path == "ann" else 2000
+            threshold = candidate_k if path == "ann" else max(2000, candidate_k)
             count = c.execute(
                 "SELECT count(*) n FROM (SELECT 1 FROM knowledge.memory_search_chunks c "
                 "JOIN (" + eligible + ") e USING(memory_id) WHERE c.generation_id=%s "
@@ -944,23 +1370,23 @@ class IndexService:
             ).fetchone()
             assert count
             if count["n"] >= threshold or path == "ann":
-                stmt, binds = IndexService._ann_query(c, eligible, params, gen, vec)
+                stmt, binds = IndexService._ann_query(c, eligible, params, gen, vec, candidate_k)
                 plan = c.execute("EXPLAIN (FORMAT JSON) " + stmt, binds).fetchone()
                 if plan and '"memory_search_cosine"' in _object(plan["QUERY PLAN"]):
                     rows = c.execute(stmt, binds).fetchall()
-                    if len(rows) >= min(count["n"], 100):
+                    if len(rows) >= min(count["n"], candidate_k):
                         return [{**r, "score": 1.0 - r["d"]} for r in rows], "ann"
         # Materializing eligible distances prevents the planner selecting an ANN index.
         rows = c.execute(
             "WITH distances AS MATERIALIZED (" + sql + ") SELECT *,1-d score "
-            "FROM distances ORDER BY d,memory_id,ordinal LIMIT 100",
-            arguments,
+            "FROM distances ORDER BY d,memory_id,ordinal LIMIT %s",
+            [*arguments, candidate_k],
         ).fetchall()
         return rows, "exact"
 
     @staticmethod
     def _ann_query(
-        c: Conn, eligible: str, params: list[Any], gen: UUID, vec: str
+        c: Conn, eligible: str, params: list[Any], gen: UUID, vec: str, candidate_k: int = 100
     ) -> tuple[str, list[Any]]:
         c.execute("SET LOCAL hnsw.iterative_scan='strict_order'")
         c.execute("SET LOCAL hnsw.ef_search=200")
@@ -973,10 +1399,10 @@ class IndexService:
             "SELECT c.memory_id,c.ordinal,c.content_hash,c.embedding <=> %s::vector d "
             "FROM knowledge.memory_search_chunks c WHERE c.generation_id=%s AND "
             "c.memory_id=ANY(ARRAY(SELECT memory_id FROM permitted)) "
-            "ORDER BY d LIMIT 100) SELECT ranked.*,p.version FROM ranked JOIN permitted p "
+            "ORDER BY d LIMIT %s) SELECT ranked.*,p.version FROM ranked JOIN permitted p "
             "USING(memory_id) ORDER BY d,memory_id,ordinal"
         )
-        return stmt, [*params, vec, gen]
+        return stmt, [*params, vec, gen, candidate_k]
 
     @staticmethod
     def _fuse(lexical: list[Row], dense: list[Row]) -> list[Row]:

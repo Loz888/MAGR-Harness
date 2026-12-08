@@ -12,7 +12,28 @@ from mgar_v3.memory.hybrid import IndexService
 from mgar_v3.memory.index_cli import inventory
 
 
-def seed(index, bodies, *, repo=None):
+def seed(index, bodies, *, repo=None, source_mode="fixture"):
+    from test_v33_memory_schema import _scope
+
+    settings = index.settings
+    job = sid = None
+    if source_mode is not None:
+        repo = repo or index.namespace[2]
+        tid, rid = _scope(settings, repository=repo)
+        with index.connect() as c:
+            c.execute("UPDATE app.runs SET execution_mode=%s WHERE run_id=%s", (source_mode, rid))
+            sid = c.execute(
+                "INSERT INTO knowledge.memory_source_events(source_key,source_type,"
+                "project_id,repository,actor,task_family_id,run_id,ticket_id,outcome,envelope) "
+                "VALUES(%s,'synthetic-index-test',%s,%s,%s,%s,%s,%s,'success','{}') "
+                "RETURNING source_event_id",
+                (str(rid), settings.project_id, repo, settings.local_actor, str(tid), rid, tid),
+            ).fetchone()["source_event_id"]
+            job = c.execute(
+                "UPDATE knowledge.memory_jobs SET status='completed' WHERE source_event_id=%s "
+                "RETURNING job_id",
+                (sid,),
+            ).fetchone()["job_id"]
     ids = []
     with index.connect() as c:
         for body in bodies:
@@ -40,6 +61,17 @@ def seed(index, bodies, *, repo=None):
                 ),
             )
             c.execute("INSERT INTO knowledge.memory_semantic VALUES(%s,'s','p','v')", (ident,))
+            if sid:
+                cand = c.execute(
+                    "INSERT INTO knowledge.memory_candidates(job_id,ordinal,payload,status) "
+                    "VALUES(%s,%s,'{}','accepted') RETURNING "
+                    "candidate_id",
+                    (job, len(ids)),
+                ).fetchone()["candidate_id"]
+                c.execute(
+                    "INSERT INTO knowledge.memory_payloads_v2 VALUES(%s,%s,%s,'{}')",
+                    (ident, cand, sid),
+                )
     return ids
 
 
@@ -52,16 +84,16 @@ def build(index):
     return gen, result
 
 
-def test_complete_corpus_and_body_only_tail(settings):
+def test_complete_corpus_and_body_only_tail(settings, engine):
     enc = Encoder()
-    index = IndexService(settings, enc)
+    index = IndexService(settings, enc, engine=engine)
     ids = seed(index, ["alpha " * 180 + "VOLCANO_MARKER"] + ["other"] * 255)
     gen, manifest = build(index)
     assert manifest["eligible"] == 256
     assert manifest["chunks"] > 256
     assert index.status()["indexed_revision"] == 256
     before = enc.document_count
-    mode = index.search_engineering("VOLCANO_MARKER", top_k=8)
+    mode = index.search_engineering("VOLCANO_MARKER", top_k=8, mode="hybrid")
     hit = next(r for r in mode["hits"] if r["memory_id"] == ids[0])
     assert hit["ordinal"] >= 1 and hit["lexical_rank"] == 1
     assert hit["rrf_score"] == pytest.approx(
@@ -73,8 +105,8 @@ def test_complete_corpus_and_body_only_tail(settings):
     assert mode["generation_id"] == str(gen)
 
 
-def test_source_fence_failure_watermark_and_rebuild(settings):
-    index = IndexService(settings, Encoder())
+def test_source_fence_failure_watermark_and_rebuild(settings, engine):
+    index = IndexService(settings, Encoder(), engine=engine)
     original = seed(index, ["first"])[0]
     gen, _ = build(index)
     broken, later = seed(index, ["second", "third"])
@@ -105,15 +137,16 @@ def test_source_fence_failure_watermark_and_rebuild(settings):
     index.cleanup(gen)
     assert index.status()["generation_id"] == replacement
     index.encoder.signature = "other-1024"
-    with pytest.raises(DomainError) as err:
-        index.search_engineering("test")
-    assert err.value.code == "MEMORY_INDEX_SIGNATURE_MISMATCH"
+    result = index.search_engineering("second", mode="hybrid")
+    assert result["actual_mode"] == "bm25"
+    assert result["degraded_reason"] == "MEMORY_INDEX_SIGNATURE_MISMATCH"
+    assert all(h["dense_score"] is None for h in result["hits"])
 
 
-def test_bm25_formula(settings):
+def test_bm25_formula(settings, engine):
     from mgar_v3.rag.text import terms
 
-    index = IndexService(settings, Encoder())
+    index = IndexService(settings, Encoder(), engine=engine)
     matched, _ = seed(index, ["needle needle", "different"])
     gen, _ = build(index)
     result = index.search_engineering("needle needle", mode="bm25")
@@ -132,8 +165,8 @@ def test_bm25_formula(settings):
     assert hit["rrf_score"] == pytest.approx(1 / 61)
 
 
-def test_worker_consumes_other_authorized_repo_and_rollback(settings):
-    index = IndexService(settings, Encoder())
+def test_worker_consumes_other_authorized_repo_and_rollback(settings, engine):
+    index = IndexService(settings, Encoder(), engine=engine)
     seed(index, ["x"], repo="example/other")
     for _ in range(4):
         index.run_once()
@@ -152,13 +185,13 @@ def test_worker_consumes_other_authorized_repo_and_rollback(settings):
         ).fetchone()
 
 
-def test_ann_execution_plan_with_scope_filter(settings, tmp_path):
+def test_ann_execution_plan_with_scope_filter(settings, engine, tmp_path):
     import json
     from pathlib import Path
 
     from psycopg.types.json import Jsonb
 
-    index = IndexService(settings, Encoder())
+    index = IndexService(settings, Encoder(), engine=engine)
     seed(index, [f"indexed entry {i}" for i in range(192)])
     gen, _ = build(index)
     with index.connect() as c:
@@ -195,18 +228,18 @@ def test_ann_execution_plan_with_scope_filter(settings, tmp_path):
     evidence.parent.mkdir(parents=True, exist_ok=True)
     evidence.write_text(json.dumps(details, indent=2))
     assert "memory_search_cosine" in json.dumps(details)
-    result = index.search_engineering("entry", dense_path="ann")
+    result = index.search_engineering("entry", mode="dense", candidate_k=100, dense_path="ann")
     assert result["dense_path"] == "ann"
     assert len(result["dense_chunk_ids"]) == 100
 
 
-def test_late_commit_cannot_leapfrog_namespace_revision(settings):
+def test_late_commit_cannot_leapfrog_namespace_revision(settings, engine):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
 
     from psycopg.types.json import Jsonb
 
-    index = IndexService(settings, Encoder())
+    index = IndexService(settings, Encoder(), engine=engine)
     ns = Jsonb(index.namespace)
     with index.connect() as first, ThreadPoolExecutor(max_workers=1) as pool:
         first.execute("SELECT knowledge.memory_changed(%s,%s)", (ns, uuid4()))
@@ -229,11 +262,11 @@ def test_late_commit_cannot_leapfrog_namespace_revision(settings):
     assert index.status()["source_revision"] == 2
 
 
-def test_old_reader_drains_before_cutover_and_cleanup(settings, monkeypatch):
+def test_old_reader_drains_before_cutover_and_cleanup(settings, engine, monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
 
-    index = IndexService(settings, Encoder())
+    index = IndexService(settings, Encoder(), engine=engine)
     seed(index, ["edition one"])
     old, _ = build(index)
     new = index.create()
@@ -276,7 +309,7 @@ def test_permission_removal_stops_indexing_and_regrant_rebuilds(engine, monkeypa
     alice, _, memberships = accounts(engine)
     item = engine.personal_memory.create(alice, fact("north", "Retention", "7 days"))
     encoder = drain_personal(engine, monkeypatch)
-    service = IndexService(engine.settings, encoder)
+    service = IndexService(engine.settings, encoder, engine=engine)
     ns = ["personal", engine.settings.project_id, str(alice)]
     gen = service.status(ns)["generation_id"]
     assert gen is not None
@@ -316,7 +349,7 @@ def test_expiration_hides_parent_and_removes_derived_chunks_once(engine, monkeyp
         ),
     )
     encoder = drain_personal(engine, monkeypatch)
-    service = IndexService(engine.settings, encoder)
+    service = IndexService(engine.settings, encoder, engine=engine)
     ns = ["personal", engine.settings.project_id, str(alice)]
     before = service.status(ns)
     assert engine.personal_memory.recall(alice, project="north", query="seven") == [item]
@@ -334,8 +367,8 @@ def test_expiration_hides_parent_and_removes_derived_chunks_once(engine, monkeyp
     assert service.status(ns)["source_revision"] == before["source_revision"] + 1
 
 
-def test_unpublished_source_fails_closed_and_never_encodes_invalid_cas(settings):
-    index = IndexService(settings, Encoder())
+def test_unpublished_source_fails_closed_and_never_encodes_invalid_cas(settings, engine):
+    index = IndexService(settings, Encoder(), engine=engine)
     ids = seed(index, ["intact"])
     gen = index.create()
     idx = hashlib.sha256(b"intact").hexdigest()
@@ -356,8 +389,8 @@ def test_unpublished_source_fails_closed_and_never_encodes_invalid_cas(settings)
         )
 
 
-def test_pre_activation_verify_rechecks_source_bytes(settings):
-    index = IndexService(settings, Encoder())
+def test_pre_activation_verify_rechecks_source_bytes(settings, engine):
+    index = IndexService(settings, Encoder(), engine=engine)
     seed(index, ["original"])
     generation = index.create()
     assert index.step(generation)
@@ -371,12 +404,12 @@ def test_pre_activation_verify_rechecks_source_bytes(settings):
     assert blocked.value.code == "MEMORY_ACTIVATION_CONFLICT"
 
 
-def test_query_bind_after_encoding_sees_whole_new_generation(settings):
+def test_query_bind_after_encoding_sees_whole_new_generation(settings, engine):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Event
 
     encoder = Encoder()
-    service = IndexService(settings, encoder)
+    service = IndexService(settings, encoder, engine=engine)
     seed(service, ["receipt"])
     old, _ = build(service)
     new = service.create()
@@ -393,7 +426,7 @@ def test_query_bind_after_encoding_sees_whole_new_generation(settings):
 
     encoder.encode_queries = pause
     with ThreadPoolExecutor(max_workers=1) as pool:
-        query = pool.submit(service.search_engineering, "receipt")
+        query = pool.submit(service.search_engineering, "receipt", mode="hybrid")
         assert waiting.wait(5)
         try:
             service.activate(new, old)
@@ -406,29 +439,33 @@ def test_query_bind_after_encoding_sees_whole_new_generation(settings):
     assert encoder.query_count == 1
 
 
-def test_reader_restarts_snapshot_after_generation_update_without_reencoding(settings):
+def test_reader_restarts_snapshot_after_generation_update_without_reencoding(settings, engine):
     import time
     from concurrent.futures import ThreadPoolExecutor
 
     encoder = Encoder()
-    index = IndexService(settings, encoder)
+    index = IndexService(settings, encoder, engine=engine)
     ids = seed(index, ["visible"])
     generation, _ = build(index)
     with ThreadPoolExecutor(max_workers=1) as pool, index.connect() as writer:
         writer.execute(
             "UPDATE knowledge.memory_index_generations SET next_attempt=NULL "
-            "WHERE generation_id=%s", (generation,)
+            "WHERE generation_id=%s",
+            (generation,),
         )
-        ticket = pool.submit(index.search_engineering, "visible")
+        ticket = pool.submit(index.search_engineering, "visible", mode="hybrid")
         with index.connect() as observer:
             observer.autocommit = True
             owner = writer.info.backend_pid
             until = time.monotonic() + 8
             waiting = False
             while time.monotonic() < until and not waiting:
-                waiting = bool(observer.execute(
-                    "SELECT 1 FROM pg_stat_activity WHERE %s=ANY(pg_blocking_pids(pid))", (owner,)
-                ).fetchone())
+                waiting = bool(
+                    observer.execute(
+                        "SELECT 1 FROM pg_stat_activity WHERE %s=ANY(pg_blocking_pids(pid))",
+                        (owner,),
+                    ).fetchone()
+                )
                 if not waiting:
                     time.sleep(0.02)
         writer.commit()
@@ -440,8 +477,8 @@ def test_reader_restarts_snapshot_after_generation_update_without_reencoding(set
 
 
 @pytest.mark.parametrize("defect", ["dimensions", "zero", "nan", "missing"])
-def test_invalid_document_vectors_cannot_publish_or_switch(settings, defect):
-    index = IndexService(settings, Encoder())
+def test_invalid_document_vectors_cannot_publish_or_switch(settings, engine, defect):
+    index = IndexService(settings, Encoder(), engine=engine)
     seed(index, ["trusted"])
     active, _ = build(index)
     damaged = seed(index, ["pending"])[0]
@@ -478,18 +515,28 @@ def test_invalid_document_vectors_cannot_publish_or_switch(settings, defect):
     assert index.status()["source_revision"] == 2
     with index.connect() as c:
         assert not c.execute(
-            "SELECT 1 FROM knowledge.memory_search_documents WHERE memory_id=%s", (damaged,)
+            "SELECT 1 FROM knowledge.memory_search_chunks WHERE memory_id=%s AND embedding IS NOT "
+            "NULL",
+            (damaged,),
         ).fetchone()
         assert c.execute(
-            "SELECT count(*) n FROM knowledge.memory_index_inputs WHERE generation_id=%s",
-            (candidate,),
-        ).fetchone()["n"] == 2
+            "SELECT 1 FROM knowledge.memory_search_chunks WHERE memory_id=%s "
+            "AND generation_id=%s AND embedding IS NULL",
+            (damaged, active),
+        ).fetchone()
+        assert (
+            c.execute(
+                "SELECT count(*) n FROM knowledge.memory_index_inputs WHERE generation_id=%s",
+                (candidate,),
+            ).fetchone()["n"]
+            == 2
+        )
 
 
-def test_locked_bge_normalization_and_whitespace_preserve_all_chunks(settings):
+def test_locked_bge_normalization_and_whitespace_preserve_all_chunks(settings, engine):
     from mgar_v3.memory.hybrid import CONFIG_HASH, INITIAL_BGE_CONFIG_HASH
 
-    index = IndexService(settings)
+    index = IndexService(settings, engine=engine)
     text = "prefix" + " " * 1600 + "\n" + "\ufdfa" * 400 + "\nTAIL"
     assert index.encoder.token_counts(["\ufdfa" * 400])[0] > 1024
     key = seed(index, [text])[0]
@@ -498,12 +545,14 @@ def test_locked_bge_normalization_and_whitespace_preserve_all_chunks(settings):
         chunks = c.execute(
             "SELECT body,start_char,token_count,vector_dims(embedding) dimension "
             "FROM knowledge.memory_search_chunks WHERE generation_id=%s AND memory_id=%s "
-            "ORDER BY ordinal", (gen, key),
+            "ORDER BY ordinal",
+            (gen, key),
         ).fetchall()
     reconstructed = "".join(p["body"] for p in chunks)
     assert reconstructed.endswith(text)
-    assert hashlib.sha256(reconstructed.encode()).hexdigest() == (
-        result["documents"][0]["projection_hash"]
+    assert (
+        hashlib.sha256(reconstructed.encode()).hexdigest()
+        == (result["documents"][0]["projection_hash"])
     )
     assert all(p["body"].strip() and 0 < p["token_count"] <= 1024 for p in chunks)
     assert {p["dimension"] for p in chunks} == {1024}
@@ -520,10 +569,10 @@ def test_locked_bge_normalization_and_whitespace_preserve_all_chunks(settings):
     assert before == after
 
 
-def test_self_consistent_packets_swapped_between_sources_fail_verification(settings):
+def test_self_consistent_packets_swapped_between_sources_fail_verification(settings, engine):
     from psycopg import sql
 
-    index = IndexService(settings, Encoder())
+    index = IndexService(settings, Encoder(), engine=engine)
     alice, bob = seed(index, ["red source bytes", "blue source bytes"])
     generation = index.create()
     while index.step(generation):
@@ -537,20 +586,26 @@ def test_self_consistent_packets_swapped_between_sources_fail_verification(setti
             copy = sql.Identifier("saved_" + table)
             original = sql.Identifier("knowledge", table)
             conn.execute(
-                sql.SQL("CREATE TEMP TABLE {} ON COMMIT DROP AS SELECT * FROM {} "
-                        "WHERE generation_id=%s").format(copy, original), (generation,),
+                sql.SQL(
+                    "CREATE TEMP TABLE {} ON COMMIT DROP AS SELECT * FROM {} WHERE generation_id=%s"
+                ).format(copy, original),
+                (generation,),
             )
             conn.execute(
-                sql.SQL("UPDATE {} SET memory_id=CASE WHEN memory_id=%s "
-                        "THEN %s::uuid ELSE %s::uuid END").format(copy), (alice, bob, alice),
+                sql.SQL(
+                    "UPDATE {} SET memory_id=CASE WHEN memory_id=%s THEN %s::uuid ELSE %s::uuid END"
+                ).format(copy),
+                (alice, bob, alice),
             )
         conn.execute(
             "DELETE FROM knowledge.memory_search_documents WHERE generation_id=%s", (generation,)
         )
         for table in tables:
-            conn.execute(sql.SQL("INSERT INTO {} SELECT * FROM {}").format(
-                sql.Identifier("knowledge", table), sql.Identifier("saved_" + table)
-            ))
+            conn.execute(
+                sql.SQL("INSERT INTO {} SELECT * FROM {}").format(
+                    sql.Identifier("knowledge", table), sql.Identifier("saved_" + table)
+                )
+            )
     with pytest.raises(DomainError) as rejected:
         index.verify(generation)
     assert rejected.value.code == "MEMORY_SOURCE_PROJECTION_MISMATCH"

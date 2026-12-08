@@ -175,7 +175,11 @@ def rehearsal() -> Path:
     prefix = "mgar_mi2_rehearsal_" + token
     src, restored = prefix + "_src", prefix + "_copy"
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    evidence = ROOT / "evidence/.local" / ("mi2-migration-" + stamp + "-" + token[:6])
+    evidence = (
+        ROOT.parent
+        / "docs/memory-intelligence-v2/evidence/.local"
+        / ("mi2-migration-" + stamp + "-" + token[:6])
+    )
     evidence.mkdir(mode=0o700, parents=True)
     print(evidence, flush=True)
     src_dsn, dst_dsn = (make_conninfo(admin, dbname=n) for n in (src, restored))
@@ -195,6 +199,8 @@ def rehearsal() -> Path:
         "MGAR_V3_LOCAL_ACTOR": SCOPE[2],
         "MGAR_V3_ALLOWED_ACTORS": json.dumps([SCOPE[2]]),
         "MGAR_V3_RAG_MODE": "local",
+        "MGAR_V3_MEMORY_ALLOW_UNKNOWN_SOURCES": "true",
+        "MGAR_V3_MEMORY_RETRIEVAL_MODE": "hybrid",
     }
 
     def command(args: list[str], label: str, *, expected=0, db=restored):
@@ -266,12 +272,23 @@ def rehearsal() -> Path:
         assert built["generations"][0]["previous_generation"] is None
         verified, _ = cli("index-verify", "--generation", gen)
         assert verified["eligible"] == 1
-        wrong, _ = cli("search", "--query", "cobalt", expected=1)
-        assert wrong["reason"] == "MEMORY_INDEX_NOT_READY"
-        preview, _ = cli("search", "--query", "cobalt", "--generation", gen, "--evaluation-only")
+        wrong, _ = cli("search", "--query", "cobalt", "--include-unknown")
+        assert (
+            wrong["degraded_reason"] == "MEMORY_INDEX_NOT_READY"
+            and wrong["actual_mode"] == "unavailable"
+        )
+        preview, _ = cli(
+            "search",
+            "--query",
+            "cobalt",
+            "--generation",
+            gen,
+            "--evaluation-only",
+            "--include-unknown",
+        )
         assert len(preview["hits"]) == 1 and preview["mode"] == "hybrid"
         cli("index-activate", "--generation", gen, "--expected-active", "none")
-        hits, _ = cli("search", "--query", "cobalt")
+        hits, _ = cli("search", "--query", "cobalt", "--include-unknown")
         assert hits["generation_id"] == gen and hits["hits"] == preview["hits"]
         built2, _ = cli("index-build", "--manifest", manifest)
         gen2 = built2["generation_id"]

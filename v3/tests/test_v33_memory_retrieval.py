@@ -45,13 +45,20 @@ class _ReverseReranker:
 
 def _indexed(settings, *, encoder=None):
     # Build from real CAS bytes and publish before exercising an online assertion.
-    index = IndexService(settings, encoder or OfflineQueryEncoder())
-    gen = index.status()["generation_id"] or index.create()
-    while index.step(gen):
-        pass
-    if not index.status()["generation_id"]:
-        index.verify(gen)
-        index.activate(gen, None)
+    from contextlib import closing
+
+    from mgar_v3.coordination.engine import Engine
+    from mgar_v3.evidence.artifacts import ArtifactStore
+
+    settings = settings.model_copy(update={"memory_retrieval_mode": "hybrid"})
+    with closing(Engine(settings, ArtifactStore(settings.artifact_root))) as owner:
+        index = IndexService(settings, encoder or OfflineQueryEncoder(), engine=owner)
+        gen = index.status()["generation_id"] or index.create()
+        while index.step(gen):
+            pass
+        if not index.status()["generation_id"]:
+            index.verify(gen)
+            index.activate(gen, None)
     retriever = MemoryRetriever(settings)
     retriever.index = index
     return retriever
@@ -191,7 +198,7 @@ def test_relevant_memory_returns_evidence_confidence_and_version(settings: Setti
 
     result = _indexed(settings).search_memory("duplicate count", top_k=5)
 
-    assert result.retrieval_mode == "lexical_fallback"
+    assert result.retrieval_mode == "bm25"
     assert [hit.memory_id for hit in result.hits] == [record.memory_id]
     hit = result.hits[0]
     assert hit.evidence_ids == [evidence_id]
@@ -299,7 +306,7 @@ def test_historical_commit_memory_keeps_version_and_stable_rrf_order(
     )
     retriever = _indexed(settings)
 
-    current = retriever.search_memory("retry policy", commit=COMMIT_B)
+    current = retriever.search_memory("retry policy", commit=COMMIT_B, current_only=False)
     by_id = {hit.memory_id: hit for hit in current.hits}
     assert set(by_id) == {new.memory_id, old.memory_id}
     assert by_id[new.memory_id].version_status == "current"
@@ -311,7 +318,7 @@ def test_historical_commit_memory_keeps_version_and_stable_rrf_order(
         [h.rrf_score for h in current.hits], reverse=True
     )
 
-    unknown = retriever.search_memory("retry policy")
+    unknown = retriever.search_memory("retry policy", current_only=False)
     assert [hit.version_status for hit in unknown.hits] == ["historical", "historical"]
     assert all(hit.requires_reverification for hit in unknown.hits)
 
@@ -398,7 +405,7 @@ def test_lexical_fallback_and_hybrid_with_dense_scores(settings: Settings) -> No
     )
 
     plain = _indexed(settings).search_memory("duplicate count")
-    assert plain.retrieval_mode == "lexical_fallback"
+    assert plain.retrieval_mode == "bm25"
     assert plain.dense_model is None
     assert plain.degraded_reason == "BGE_UNAVAILABLE"
 

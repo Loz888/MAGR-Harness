@@ -1,6 +1,7 @@
 """Explicit deterministic 1024-D encoder for PG engineering tests only."""
 
 import hashlib
+import math
 from types import SimpleNamespace
 
 from mgar_v3.domain import DomainError
@@ -23,7 +24,8 @@ class Encoder:
                 v[hashlib.sha256(token.encode()).digest()[0]] += 1
             if not any(v):
                 v[0] = 1
-            vectors.append(v)
+            norm = math.hypot(*v)
+            vectors.append([n / norm for n in v])
         return SimpleNamespace(
             signature=self.signature,
             vectors=vectors,
@@ -49,7 +51,7 @@ class OfflineQueryEncoder(Encoder):
 def drain_personal(engine, monkeypatch, encoder=None):
     encoder = encoder or Encoder()
     monkeypatch.setattr("mgar_v3.rag.bge.BGEClient", lambda settings: encoder)
-    index = IndexService(engine.settings)
+    index = IndexService(engine.settings, engine=engine)
     while index.run_once():
         pass
     return encoder

@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import UUID
 
+from mgar_v3.coordination.engine import Engine
 from mgar_v3.domain import DomainError, digest
+from mgar_v3.evidence.artifacts import ArtifactStore
 from mgar_v3.memory.hybrid import CONFIG, IndexService
 from mgar_v3.settings import Settings
 
@@ -18,6 +21,7 @@ def register(commands: argparse._SubParsersAction[Any]) -> None:
         "inventory",
         "backfill",
         "index-build",
+        "index-sync",
         "index-verify",
         "index-activate",
         "index-status",
@@ -27,6 +31,10 @@ def register(commands: argparse._SubParsersAction[Any]) -> None:
     ):
         sub = commands.add_parser(name)
         sub.add_argument("--output", type=Path)
+        if name == "index-sync":
+            sub.add_argument("--generation", type=UUID)
+            sub.add_argument("--batch-size", type=int, default=50)
+            sub.add_argument("--rebuild", action="store_true")
         if name == "inventory":
             sub.add_argument("--scope", choices=["all-authorized"], default="all-authorized")
         if name in ("index-build", "backfill"):
@@ -47,7 +55,12 @@ def register(commands: argparse._SubParsersAction[Any]) -> None:
             sub.add_argument("--wait-through-revision", type=int)
             sub.add_argument("--timeout-seconds", type=float, default=5)
             sub.add_argument("--top-k", default=8, type=int)
-            sub.add_argument("--mode", choices=["hybrid", "bm25", "dense"], default="hybrid")
+            sub.add_argument("--mode", choices=["hybrid", "bm25", "dense", "hybrid_rerank"])
+            sub.add_argument(
+                "--execution-mode", choices=("fixture", "live", "host"), default="fixture"
+            )
+            sub.add_argument("--include-unknown", action="store_true")
+            sub.add_argument("--candidate-k", type=int)
             sub.add_argument("--evaluation-only", action="store_true")
             sub.add_argument("--trace", action="store_true")
 
@@ -120,8 +133,27 @@ def inventory(index: IndexService) -> dict[str, Any]:
 
 
 def run(args: argparse.Namespace, settings: Settings) -> dict[str, Any]:
-    index = IndexService(settings)
+    write = args.operation in {
+        "index-sync",
+        "index-build",
+        "index-verify",
+        "index-activate",
+        "cleanup-index",
+    } or (args.operation == "backfill" and not args.dry_run)
+    if not write:
+        return _run(args, IndexService(settings))
+    engine = Engine(settings, ArtifactStore(settings.artifact_root))
+    try:
+        return _run(args, IndexService(settings, engine=engine))
+    finally:
+        engine.close()
+
+
+def _run(args: argparse.Namespace, index: IndexService) -> dict[str, Any]:
+    settings = index.settings
     name = args.operation
+    if name == "index-sync":
+        return index.sync(args.batch_size, rebuild=args.rebuild, generation=args.generation)
     if name == "inventory":
         return inventory(index)
     if name in ("index-build", "backfill"):
@@ -149,12 +181,33 @@ def run(args: argparse.Namespace, settings: Settings) -> dict[str, Any]:
                 "inventory_hash": expected,
             }
         built = []
+        failures = []
+        retry_before = datetime.now(UTC)
         for scope in manifest["namespaces"] or [{"namespace": index.namespace}]:
             ns = scope["namespace"]
             pointer = index.status(ns)
             gen = index.create(ns)
-            while index.step(gen):
-                pass
+            while True:
+                try:
+                    if not index.step(gen, retry_before=retry_before):
+                        break
+                except (DomainError, ValueError, UnicodeError, OSError) as exc:
+                    code = exc.code if isinstance(exc, DomainError) else type(exc).__name__
+                    with index.connect() as c:
+                        recorded = c.execute(
+                            "SELECT 1 FROM knowledge.memory_index_retries WHERE "
+                            "generation_id=%s AND reason=%s LIMIT 1",
+                            (gen, code),
+                        ).fetchone()
+                    if not recorded:
+                        raise
+            with index.connect() as c:
+                outstanding = c.execute(
+                    "SELECT reason,count(*) pending FROM knowledge.memory_index_retries "
+                    "WHERE generation_id=%s GROUP BY reason ORDER BY reason",
+                    (gen,),
+                ).fetchall()
+            failures.extend({"generation_id": str(gen), **r} for r in outstanding)
             built.append(
                 {
                     "namespace": ns,
@@ -165,6 +218,8 @@ def run(args: argparse.Namespace, settings: Settings) -> dict[str, Any]:
                 }
             )
         return {
+            "status": "failed" if failures else "built",
+            "failures": failures,
             "generations": built,
             "generation_id": built[0]["generation_id"] if len(built) == 1 else None,
         }
@@ -181,9 +236,7 @@ def run(args: argparse.Namespace, settings: Settings) -> dict[str, Any]:
         return index.status()
     if name == "index-wait":
         return index.wait(args.through_revision, args.timeout_seconds)
-    if bool(args.generation) != args.evaluation_only or (
-        args.mode != "hybrid" and not args.evaluation_only
-    ):
+    if bool(args.generation) != args.evaluation_only:
         raise DomainError(
             "MEMORY_EVALUATION_SCOPE", "An evaluation query requires a generation.", 422
         )
@@ -192,6 +245,9 @@ def run(args: argparse.Namespace, settings: Settings) -> dict[str, Any]:
         args.top_k,
         evaluation_generation=args.generation,
         mode=args.mode,
+        execution_mode=args.execution_mode,
+        include_unknown=args.include_unknown,
+        candidate_k=args.candidate_k,
         wait_through_revision=args.wait_through_revision,
         timeout_seconds=args.timeout_seconds,
     )

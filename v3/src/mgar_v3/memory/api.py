@@ -164,11 +164,11 @@ def register(app: FastAPI, settings: Settings, authenticated: Callable[[Request]
         return {"source_event_id": source_id, "revoked": True}
 
     @router.post("/generations", status_code=202)
-    def build(cfg: Settings = scope_dependency) -> dict[str, Any]:
-        return {"generation_id": IndexService(cfg).create()}
+    def build(request: Request, cfg: Settings = scope_dependency) -> dict[str, Any]:
+        return {"generation_id": IndexService(cfg, engine=request.app.state.engine).create()}
 
-    def scoped_generation(cfg: Settings, generation: UUID) -> IndexService:
-        index = IndexService(cfg)
+    def scoped_generation(cfg: Settings, generation: UUID, request: Request) -> IndexService:
+        index = IndexService(cfg, engine=request.app.state.engine)
         with index.connect() as conn:
             present = conn.execute(
                 "SELECT 1 FROM knowledge.memory_index_generations "
@@ -180,17 +180,26 @@ def register(app: FastAPI, settings: Settings, authenticated: Callable[[Request]
         return index
 
     @router.post("/generations/{generation}/verify")
-    def verify(generation: UUID, cfg: Settings = scope_dependency) -> dict[str, Any]:
-        return scoped_generation(cfg, generation).verify(generation)
+    def verify(
+        generation: UUID, request: Request, cfg: Settings = scope_dependency
+    ) -> dict[str, Any]:
+        return scoped_generation(cfg, generation, request).verify(generation)
 
     @router.post("/generations/{generation}/activate")
-    def activate(generation: UUID, body: Activation, cfg: Settings = scope_dependency) -> Any:
-        scoped_generation(cfg, generation).activate(generation, body.expected_active)
+    def activate(
+        generation: UUID, body: Activation, request: Request, cfg: Settings = scope_dependency
+    ) -> Any:
+        scoped_generation(cfg, generation, request).activate(generation, body.expected_active)
         return {"active": generation}
 
     @router.post("/generations/{generation}/cleanup")
-    def cleanup(generation: UUID, cfg: Settings = scope_dependency) -> dict[str, Any]:
-        scoped_generation(cfg, generation).cleanup(generation)
+    def cleanup(
+        generation: UUID, request: Request, cfg: Settings = scope_dependency
+    ) -> dict[str, Any]:
+        scoped_generation(cfg, generation, request).cleanup(generation)
         return {"retired": generation}
 
     app.include_router(router)
+    from mgar_v3.memory.search_api import register as register_index_routes
+
+    register_index_routes(app, settings, authenticated)

@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
-from typing import Any, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 from uuid import UUID
 
-import psycopg
-from psycopg.rows import dict_row
 from pydantic import Field
 
 from mgar_v3.domain import DomainError, Model
@@ -24,6 +22,9 @@ from mgar_v3.memory.store import MemoryStore
 from mgar_v3.rag.embedding import Embedder
 from mgar_v3.settings import Settings
 
+if TYPE_CHECKING:
+    from mgar_v3.coordination.engine import Engine
+
 MemoryVersionStatus = Literal["current", "historical", "repository", "project", "stale"]
 RetrievalMode = Literal[
     "lexical_fallback",
@@ -31,6 +32,10 @@ RetrievalMode = Literal[
     "hybrid",
     "hybrid_reranked",
     "structured",
+    "bm25",
+    "dense",
+    "hybrid_rerank",
+    "unavailable",
 ]
 
 _TOP_K_MAX = 32
@@ -66,6 +71,7 @@ class Reranker(Protocol):
 
 
 class MemoryHit(Model):
+    record: MemoryRecord | None = Field(default=None, exclude=True)
     memory_id: UUID
     memory_kind: MemoryKind
     scope: MemoryScope
@@ -89,6 +95,8 @@ class MemoryHit(Model):
     lexical_rank: int | None = None
     dense_rank: int | None = None
     rrf_score: float = 0.0
+    source_mode: str = "unknown"
+    reranker_score: float | None = None
     source_version: int | None = None
     chunk_ordinal: int | None = None
     content_hash: str | None = None
@@ -99,6 +107,7 @@ class MemorySearchResult(Model):
     query: str
     commit: str | None
     retrieval_mode: RetrievalMode
+    requested_mode: str | None = None
     dense_model: str | None = None
     reranker_model: str | None = None
     degraded_reason: str | None = None
@@ -150,6 +159,7 @@ class MemoryRetriever:
         settings: Settings,
         store: MemoryStore | None = None,
         *,
+        engine: Engine | None = None,
         embedder: Embedder | None = None,
         reranker: Reranker | None = None,
         now: Callable[[], datetime] | None = None,
@@ -160,7 +170,7 @@ class MemoryRetriever:
             raise DomainError(
                 "MEMORY_PROVIDER_MISMATCH", "Use the generation-bound index provider.", 409
             )
-        self.index = IndexService(settings)
+        self.index = IndexService(settings, engine=engine)
         self._clock = now or (lambda: datetime.now(UTC))
 
     def search_memory(
@@ -170,7 +180,11 @@ class MemoryRetriever:
         scope: MemoryScope | None = None,
         commit: str | None = None,
         memory_kinds: Sequence[MemoryKind] | None = None,
-        current_only: bool = False,
+        current_only: bool = True,
+        mode: str | None = None,
+        execution_mode: str = "fixture",
+        include_unknown: bool = False,
+        candidate_k: int | None = None,
         wait_through_revision: int | None = None,
         timeout_seconds: float = 5,
         top_k: int = 8,
@@ -178,7 +192,6 @@ class MemoryRetriever:
     ) -> MemorySearchResult:
         """BM25 + optional dense RRF search inside the permission scope."""
 
-        query = _require_query(query)
         top_k = _bound(top_k)
         _require_scope(scope, commit)
         trace = self.index.search_engineering(
@@ -187,6 +200,10 @@ class MemoryRetriever:
             actor=self.store._actor(actor),
             kinds=memory_kinds,
             current_only=current_only,
+            mode=mode,
+            execution_mode=execution_mode,
+            include_unknown=include_unknown,
+            candidate_k=candidate_k,
             wait_through_revision=wait_through_revision,
             timeout_seconds=timeout_seconds,
             scope=scope,
@@ -197,30 +214,17 @@ class MemoryRetriever:
     def _result(
         self, trace: dict[str, Any], query: str, commit: str | None, actor: str | None
     ) -> MemorySearchResult:
-        records = []
-        rankings = {}
-        for ranked in trace["hits"]:
-            try:
-                record = self.store.get(ranked["memory_id"], actor=actor)
-            except DomainError as exc:
-                if exc.code != "MEMORY_NOT_FOUND":
-                    raise
-                continue
-            if record.status == "active":
-                records.append(record)
-                rankings[record.memory_id] = ranked
-        uris = self._source_uris(records)
         now = self._clock()
         hits = []
-        for record in records:
-            row = rankings[record.memory_id]
+        for row in trace["hits"]:
+            record = MemoryRecord.model_validate(row["record"])
             hit = self._hit(
                 record,
                 version=version_status(record, commit),
                 relevance=row["rrf_score"],
                 lexical_score=row["lexical_score"] or 0,
                 dense_score=row["dense_score"],
-                uris=uris.get(record.memory_id, []),
+                uris=row["source_uris"],
                 now=now,
             )
             hits.append(
@@ -231,9 +235,14 @@ class MemoryRetriever:
                         "rrf_score": row["rrf_score"],
                         "chunk_ordinal": row["ordinal"],
                         "source_version": row["version"],
+                        "record": record,
+                        "source_mode": row["source_mode"],
+                        "requires_reverification": hit.requires_reverification
+                        or row["source_mode"] == "unknown",
+                        "reranker_score": row.get("reranker_score"),
                         "snippet": row.get("snippet", ""),
                         "content_hash": row["content_hash"],
-                        "score": row["rrf_score"],
+                        "score": row["score"],
                     }
                 )
             )
@@ -241,9 +250,13 @@ class MemoryRetriever:
             query=query,
             commit=commit,
             hits=hits,
-            retrieval_mode=trace["mode"],
+            retrieval_mode=trace["actual_mode"],
+            requested_mode=trace["requested_mode"],
+            reranker_model=trace.get("reranker_model"),
             degraded_reason=trace["degraded_reason"],
-            dense_model=trace["embedding_signature"] if trace["mode"] == "hybrid" else None,
+            dense_model=trace["embedding_signature"]
+            if trace["mode"] in {"dense", "hybrid", "hybrid_rerank"}
+            else None,
             trace={k: v for k, v in trace.items() if k not in {"hits", "dense_chunk_ids"}},
         )
 
@@ -296,28 +309,6 @@ class MemoryRetriever:
             "", top_k, actor=self.store._actor(actor), commit=commit, structured=True
         )
         return self._result(trace, "", commit, actor)
-
-    def _source_uris(self, records: Sequence[MemoryRecord]) -> dict[UUID, list[str]]:
-        evidence_ids = sorted({item for record in records for item in record.evidence_ids})
-        if not evidence_ids:
-            return {}
-        with psycopg.connect(
-            self.settings.database_url.get_secret_value(), row_factory=dict_row
-        ) as conn:
-            rows = conn.execute(
-                "SELECT evidence_id::text AS evidence_id, source_uri FROM app.evidence "
-                "WHERE evidence_id = ANY(%s::uuid[]) ORDER BY source_uri",
-                ([str(item) for item in evidence_ids],),
-            ).fetchall()
-        mapping: dict[UUID, list[str]] = {}
-        for row in rows:
-            mapping.setdefault(UUID(row["evidence_id"]), []).append(str(row["source_uri"]))
-        return {
-            record.memory_id: sorted(
-                {uri for item in record.evidence_ids for uri in mapping.get(item, [])}
-            )
-            for record in records
-        }
 
     def _hit(
         self,
