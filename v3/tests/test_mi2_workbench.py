@@ -128,9 +128,9 @@ def test_workbench_terminal_receipt_is_atomic_scoped_and_revocable(settings, eng
         assert new["outcome"] == "success"
 
 
-def test_actual_excerpt_and_generation_gate_model_and_workbench_view(settings):
+def test_actual_excerpt_and_generation_gate_model_and_workbench_view(settings, engine):
     task, run = _task(settings)
-    index = IndexService(settings, Encoder())
+    index = IndexService(settings, Encoder(), engine=engine)
     (mid,) = seed(index, ["Runtime docs for a small build."])
     generation, _ = build(index)
     hit = index.search_engineering("runtime", commit=COMMIT_A)["hits"][0]
@@ -142,7 +142,7 @@ def test_actual_excerpt_and_generation_gate_model_and_workbench_view(settings):
             "chunk_hash": hit["content_hash"],
         }
     }
-    key = usage.retrieved(settings, run, refs, "runtime")[mid]
+    key = usage.retrieved(settings, run, refs, "runtime",engine=engine)[mid]
     note = {
         "memory_id": str(mid),
         "text": hit["snippet"][:600],
@@ -159,7 +159,7 @@ def test_actual_excerpt_and_generation_gate_model_and_workbench_view(settings):
 
     def preflight(item):
         request = {"messages": [{}, {"content": json.dumps({"relevant_memories": [item]})}]}
-        usage.sent_memories(settings, run, request)
+        usage.sent_memories(settings, run, request, engine=engine)
 
     preflight(note)
     for change in ({"text": "different"}, {"retrieval_event": "invalid"}):

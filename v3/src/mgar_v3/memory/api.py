@@ -84,12 +84,14 @@ def register(app: FastAPI, settings: Settings, authenticated: Callable[[Request]
     def search(
         q: Annotated[str, Query(min_length=1, max_length=2000)],
         top_k: Annotated[int, Query(ge=1, le=32)] = 8,
+        commit: Annotated[str | None, Query(pattern=r"^[0-9a-f]{40}$")] = None,
         wait_through_revision: Annotated[int | None, Query(ge=0)] = None,
         timeout_seconds: Annotated[float, Query(ge=0, le=30)] = 5,
         cfg: Settings = scope_dependency,
     ) -> dict[str, Any]:
         return IndexService(cfg).search_engineering(
-            q, top_k, wait_through_revision=wait_through_revision, timeout_seconds=timeout_seconds
+            q, top_k, commit=commit, current_only=commit is not None,
+            wait_through_revision=wait_through_revision, timeout_seconds=timeout_seconds
         )
 
     @router.get("/records/{memory_id}")

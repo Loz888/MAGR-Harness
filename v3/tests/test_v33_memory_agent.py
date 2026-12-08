@@ -42,11 +42,12 @@ from mgar_v3.settings import Settings
 
 @pytest.fixture(autouse=True)
 def fixture_extraction_and_index(settings, monkeypatch):
+    settings.memory_intelligence_enabled = True
     return install_model_fixtures(monkeypatch, settings)
 
 
-def _drain(settings):
-    index = IndexService(settings)
+def _drain(settings, engine):
+    index = IndexService(settings, engine=engine)
     for _ in range(100):
         if not index.run_once():
             return
@@ -89,7 +90,9 @@ def _seed(
     verification: str = "supported",
     evidence_ids: list[UUID] | None = None,
 ) -> Any:
-    store = _store(settings, spec.repository)
+    # These rows model records that existed before governed admission was enabled.
+    historical = settings.model_copy(update={"memory_intelligence_enabled": False})
+    store = _store(historical, spec.repository)
     draft = MemoryDraft(
         project_id=settings.project_id,
         repository=spec.repository,
@@ -200,7 +203,7 @@ def _invoke(
         prior_report=service.prior_report_text(spec),
         memory=service.memory,
     )
-    _drain(service.settings)
+    _drain(service.settings.model_copy(update={"repository": spec.repository}), service.engine)
     agent = RepoAnalysisAgent(runtime)
     graph = agent.build()
     graph.invoke(initial_state(spec), {"configurable": {"thread_id": str(spec.run_id)}})
@@ -229,10 +232,12 @@ def _first_run(
     first = service.create(_input("trace the startup path", request_id))
     service.execute(first.run_id)
     assert service.store.spec(first.run_id).run_status == "succeeded"
-    from mgar_v3.memory.consumer import process_one
+    from mgar_v3.memory.maintenance import recover_one
 
-    assert process_one(settings)
-    _drain(settings)
+    scoped = settings.model_copy(update={"repository": first.repository})
+    outcome = recover_one(engine, scoped)
+    assert outcome and outcome["status"] == "complete", outcome
+    _drain(scoped, engine)
     return service, first, _first_memory(settings, first)
 
 

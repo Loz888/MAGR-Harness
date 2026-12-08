@@ -65,6 +65,7 @@ class MemoryAdvisory(Model):
     subject_key: str
     commit: str | None = None
     version_status: str
+    source_version: int | None = None
     requires_reverification: bool
     downweighted: bool
     confidence: float
@@ -119,17 +120,35 @@ class AnalysisMemory:
         if self.settings.repository.lower() != repository:
             scoped = self.settings.model_copy(update={"repository": repository})
         store = MemoryStore(scoped)
-        view = (scoped, store, MemoryRetriever(scoped, store))
+        view = (scoped, store, MemoryRetriever(scoped, store, engine=self.engine))
         self._views[repository] = view
         return view
 
     # -- task start / planning -------------------------------------------
     def recall_task(self, spec: AnalysisSpec, *, top_k: int = 6) -> TaskMemory:
         _, store, retriever = self._view(spec)
-        query = spec.task.strip()
+        query = spec.task.strip()[:2000]
+        if not self.settings.memory_intelligence_enabled:
+            return TaskMemory(query=query, commit=spec.commit, retrieval_mode="disabled")
+        if spec.parent_run_id is not None and self.engine is not None:
+            with self.engine.transaction() as conn:
+                parent = conn.execute(
+                    "SELECT left(p.task,640) task FROM app.repo_analysis_runs a "
+                    "JOIN app.repo_analysis_runs p ON p.run_id=a.parent_run_id "
+                    "JOIN app.runs r ON r.run_id=a.run_id JOIN app.runs pr ON pr.run_id=p.run_id "
+                    "JOIN app.tickets t ON t.ticket_id=r.ticket_id "
+                    "JOIN app.tickets pt ON pt.ticket_id=pr.ticket_id "
+                    "WHERE t.thread_id=pt.thread_id AND a.run_id=%s AND p.run_id=%s AND "
+                    "a.repository=p.repository AND a.resolved_commit=p.resolved_commit "
+                    "AND a.execution_mode=p.execution_mode",
+                    (spec.run_id, spec.parent_run_id),
+                ).fetchone()
+            if parent:
+                query = (query[:1350] + " " + parent["task"]).strip()
         try:
             result = retriever.search_memory(
-                query, commit=spec.commit, current_only=True, top_k=min(32, top_k * 2)
+                query, commit=spec.commit, current_only=True, execution_mode=spec.execution_mode,
+                top_k=min(32, top_k * 2)
             )
         except DomainError as exc:
             return TaskMemory(
@@ -148,7 +167,7 @@ class AnalysisMemory:
             ):
                 continue
             try:
-                record = store.get(hit.memory_id)
+                record = hit.record or store.get(hit.memory_id)
             except DomainError:
                 excluded.append(
                     ExcludedMemory(
@@ -202,10 +221,13 @@ class AnalysisMemory:
     def recall_failures(
         self, spec: AnalysisSpec, *, error_code: str, tool: str, top_k: int = 3
     ) -> list[MemoryAdvisory]:
+        if not self.settings.memory_intelligence_enabled:
+            return []
         _, store, retriever = self._view(spec)
         query = f"{error_code} {tool} failure"
         result = retriever.search_memory(
-            query, commit=spec.commit, current_only=True, top_k=min(32, top_k * 3)
+            query, commit=spec.commit, current_only=True, execution_mode=spec.execution_mode,
+                top_k=min(32, top_k * 3)
         )
         events = self._record_hits(spec, query, result.hits, result.trace)
         advisories: list[MemoryAdvisory] = []
@@ -213,7 +235,7 @@ class AnalysisMemory:
             if self.engine is not None and hit.memory_id not in events:
                 continue
             try:
-                record = store.get(hit.memory_id)
+                record = hit.record or store.get(hit.memory_id)
             except DomainError:
                 continue
             if self._exclusion(hit, record) is not None:
@@ -245,7 +267,7 @@ class AnalysisMemory:
                 }
                 for hit in hits
             }
-            return retrieved(self.settings, spec.run_id, refs, query)
+            return retrieved(self.settings, spec.run_id, refs, query, engine=self.engine)
         return {}
 
     # -- working memory --------------------------------------------------
@@ -305,6 +327,7 @@ class AnalysisMemory:
             subject_key=record.subject_key,
             commit=record.commit,
             version_status=hit.version_status,
+            source_version=hit.source_version,
             requires_reverification=hit.requires_reverification,
             downweighted=downweighted,
             confidence=record.confidence,

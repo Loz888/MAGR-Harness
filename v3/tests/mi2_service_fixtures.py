@@ -67,5 +67,5 @@ def install_model_fixtures(monkeypatch, settings):
     def tick(scoped):
         return jobs.process_one(scoped, send=send)
 
-    monkeypatch.setattr("mgar_v3.memory.consumer.process_one", tick)
+    monkeypatch.setattr(extraction, "dispatch", send)
     return tick

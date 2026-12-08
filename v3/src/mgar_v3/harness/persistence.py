@@ -187,7 +187,9 @@ class DurableModel:
         )
         self.fault("model_before_dispatch", {"operation_id": request.operation_id})
         cancellation.ensure_active()
-        self.store.dispatch_operation(self.task_id, self.epoch, request.operation_id)
+        dispatched = self.store.dispatch_operation(self.task_id, self.epoch, request.operation_id)
+        if dispatched["intent"] != payload:
+            request = ModelRequest.model_validate(dispatched["intent"])
         self.fault("model_dispatched", {"operation_id": request.operation_id})
         observer = getattr(self.inner, "set_output_observer", None)
         if callable(observer):

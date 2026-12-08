@@ -7,6 +7,7 @@ import json
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
+import psycopg
 from psycopg.types.json import Jsonb
 
 from mgar_v3.context.compactor import estimate_tokens
@@ -26,66 +27,101 @@ Row = dict[str, Any]
 def _scope_allowed(store: HarnessStore, row: Row) -> bool:
     # Managed-member sessions share an operator principal. They need a separate
     # membership namespace before they can consume that principal's engineering notes.
-    return (
-        row["actor"] in store.engine.settings.allowed_actors
-        and not row["request"].get("product_membership_id")
-        and not row["request"].get("general_dispatch")
-        and row["experiment_id"] is None
-        and row["evaluation_profile"] is None
-    )
+    if (
+        row["actor"] not in store.engine.settings.allowed_actors
+        or row["request"].get("product_membership_id")
+        or row["experiment_id"] is not None
+        or row["evaluation_profile"] is not None
+    ):
+        return False
+    raw = row["request"].get("general_dispatch")
+    if raw:
+        from mgar_v3.general_agent.coding_executor_contract import CodingDispatch
+
+        try:
+            task = CodingDispatch.model_validate(raw).require_current(store.engine)
+        except (DomainError, ValueError):
+            return False
+        return (
+            task.owner_user_id is None
+            and task.membership_id is None
+            and task.project_id == row["workspace_id"]
+            and row["project_id"] == store.engine.settings.project_id
+        )
+    return True
 
 
-def _chunk(conn: Connection, row: Row, hit: Row) -> Row | None:
+def _chunks(conn: Connection, row: Row, refs: list[Row]) -> dict[str, Row]:
+    if not refs:
+        return {}
     namespace = ["engineering", row["project_id"], row["repository"].lower(), row["actor"]]
-    return conn.execute(
-        "SELECT m.summary_hash,c.content_hash,left(c.body,300) AS excerpt FROM "
-        "knowledge.memory_index_sources s JOIN knowledge.memory_records m USING(memory_id) "
-        "JOIN knowledge.memory_search_chunks c USING(memory_id) "
-        "JOIN knowledge.memory_index_generations g USING(generation_id) "
-        "WHERE s.namespace=%s AND s.namespace=g.namespace AND g.state='active' "
-        "AND (s.commit_sha IS NULL OR s.commit_sha=%s) AND c.generation_id=%s "
-        "AND c.memory_id=%s AND c.ordinal=%s AND c.content_hash=%s",
-        (
-            Jsonb(namespace),
-            row["registration"]["base_commit"],
-            hit["generation"],
-            hit["memory_id"],
-            hit["ordinal"],
-            hit["chunk_hash"],
-        ),
-    ).fetchone()
+    mode = "live" if row["request"].get("mode") == "live" else "fixture"
+    records = conn.execute(
+        "SELECT m.memory_id,m.summary_hash,c.content_hash,left(c.body,300) AS excerpt,"
+        "m.evidence_ids,m.artifact_hashes,m.commit_sha,d.version,s.source_mode,"
+        "ARRAY(SELECT DISTINCT e.source_uri FROM app.evidence e JOIN app.runs r USING(run_id) "
+        "JOIN app.tickets k USING(ticket_id) JOIN app.threads t USING(thread_id) "
+        "JOIN app.mandates a USING(mandate_id) WHERE m.evidence_ids ? e.evidence_id::text AND "
+        "(e.project_id,t.project_id,t.repository,a.actor)=(m.project_id,m.project_id,"
+        "m.repository,m.actor) ORDER BY e.source_uri) AS source_uris "
+        "FROM jsonb_to_recordset(%s) h(memory_id uuid,generation uuid,ordinal int,chunk_hash text) "
+        "JOIN knowledge.memory_search_chunks c ON (c.memory_id,c.generation_id,c.ordinal,"
+        "c.content_hash)=(h.memory_id,h.generation,h.ordinal,h.chunk_hash) "
+        "JOIN knowledge.memory_index_generations g ON g.generation_id=c.generation_id "
+        "JOIN knowledge.memory_search_documents d ON (d.generation_id,d.memory_id)="
+        "(c.generation_id,c.memory_id) JOIN knowledge.memory_index_sources s "
+        "ON (s.namespace,s.memory_id,s.version)=(g.namespace,c.memory_id,d.version) "
+        "JOIN knowledge.memory_records m ON m.memory_id=s.memory_id WHERE g.namespace=%s "
+        "AND g.state='active' AND s.source_mode=%s AND m.status='active' AND "
+        "(s.commit_sha IS NULL OR s.commit_sha=%s)",
+        (Jsonb(refs), Jsonb(namespace), mode, row["registration"]["base_commit"]),
+    ).fetchall()
+    return {str(item["memory_id"]): item for item in records}
 
 
 def references(store: HarnessStore, task: TaskBinding, budget: int) -> ModelMessage | None:
     row = store.guard(task.task_id, task.execution_epoch)
-    if not _scope_allowed(store, row) or budget < 64:
+    if (
+        not store.engine.settings.memory_intelligence_enabled
+        or budget < 64
+        or not _scope_allowed(store, row)
+    ):
         return None
     settings = store.engine.settings.model_copy(
         update={"repository": row["repository"].lower(), "local_actor": row["actor"]}
     )
-    index = IndexService(settings)
-    if not index.status()["generation_id"]:
-        return None
+    index = IndexService(settings, engine=store.engine)
     try:
+        if not index.status()["generation_id"]:
+            return None
         result = index.search_engineering(
-            task.objective, 8, commit=task.base_commit, current_only=True
+            task.objective,
+            8,
+            commit=task.base_commit,
+            current_only=True,
+            execution_mode="live" if row["request"].get("mode") == "live" else "fixture",
         )
-    except DomainError as exc:
+    except (DomainError, psycopg.Error, OSError) as exc:
         with store.engine.transaction() as conn:
-            store.engine._event(conn, task.run_id, "memory_retrieval_unavailable", reason=exc.code)
+            reason = exc.code if isinstance(exc, DomainError) else type(exc).__name__
+            store.engine._event(conn, task.run_id, "memory_retrieval_unavailable", reason=reason)
         return None
     selected: list[Row] = []
     message = None
     with store.engine.transaction() as conn:
         row = store._guard(conn, task.task_id, task.execution_epoch)
-        for hit in result["hits"]:
-            ref = {
+        refs = [
+            {
                 "memory_id": str(hit["memory_id"]),
                 "generation": result["generation_id"],
                 "ordinal": hit["ordinal"],
                 "chunk_hash": hit["content_hash"],
             }
-            chunk = _chunk(conn, row, ref)
+            for hit in result["hits"]
+        ]
+        chunks = _chunks(conn, row, refs)
+        for ref in refs:
+            chunk = chunks.get(ref["memory_id"])
             if chunk is None:
                 continue
             binding = {**ref, "query_hash": digest(task.objective)}
@@ -95,7 +131,7 @@ def references(store: HarnessStore, task: TaskBinding, budget: int) -> ModelMess
                 "run_id,stage,binding,event_key) VALUES(%s,%s,%s,%s,'retrieved',%s,%s) "
                 "ON CONFLICT(event_key) DO NOTHING",
                 (
-                    hit["memory_id"],
+                    UUID(ref["memory_id"]),
                     chunk["summary_hash"],
                     str(row["request"].get("product_session_id") or row["thread_id"]),
                     task.run_id,
@@ -106,7 +142,17 @@ def references(store: HarnessStore, task: TaskBinding, budget: int) -> ModelMess
             excerpt = chunk["excerpt"]
             if unsafe_memory_text(excerpt) or contains_memory_secret(excerpt):
                 continue
-            note = {**ref, "excerpt": excerpt, "retrieval_event": event_key}
+            note = {
+                **ref,
+                "excerpt": excerpt,
+                "retrieval_event": event_key,
+                "version": chunk["version"],
+                "commit": chunk["commit_sha"],
+                "source_mode": chunk["source_mode"],
+                "evidence_ids": chunk["evidence_ids"],
+                "source_uris": chunk["source_uris"],
+                "artifact_hashes": chunk["artifact_hashes"],
+            }
             trial = ModelMessage(
                 role="user",
                 name=MESSAGE_NAME,
@@ -122,7 +168,7 @@ def references(store: HarnessStore, task: TaskBinding, budget: int) -> ModelMess
                     ensure_ascii=False,
                 ),
             )
-            if estimate_tokens(trial) <= min(1024, budget):
+            if estimate_tokens(trial) <= min(settings.memory_context_tokens, budget):
                 selected.append(note)
                 message = trial
     return message
@@ -132,12 +178,33 @@ def check_dispatch(store: HarnessStore, conn: Connection, row: Row, intent: Row)
     for msg in intent.get("messages", []):
         if msg.get("name") != MESSAGE_NAME:
             continue
-        if not _scope_allowed(store, row) or msg["role"] != "user":
+        if (
+            not store.engine.settings.memory_intelligence_enabled
+            or not _scope_allowed(store, row) or msg["role"] != "user"
+        ):
             raise DomainError("MEMORY_SCOPE_DENIED", "Coding memory scope changed", 403)
-        for ref in json.loads(msg["content"])["records"]:
-            chunk = _chunk(conn, row, ref)
+        refs = json.loads(msg["content"])["records"]
+        chunks = _chunks(conn, row, refs)
+        for ref in refs:
+            chunk = chunks.get(ref["memory_id"])
             if chunk is None or chunk["excerpt"] != ref["excerpt"]:
                 raise DomainError("MEMORY_SOURCE_REVOKED", "Coding reference changed", 409)
+
+
+def effective_dispatch(store: HarnessStore, conn: Connection, row: Row, intent: Row) -> Row:
+    messages = intent.get("messages", [])
+    if not any(message.get("name") == MESSAGE_NAME for message in messages):
+        return intent
+    try:
+        with conn.transaction():
+            check_dispatch(store, conn, row, intent)
+    except (DomainError, psycopg.Error, OSError) as exc:
+        if isinstance(exc, DomainError) and exc.code not in {
+            "MEMORY_SOURCE_REVOKED", "MEMORY_SCOPE_DENIED",
+        }:
+            raise
+        return {**intent, "messages": [m for m in messages if m.get("name") != MESSAGE_NAME]}
+    return intent
 
 
 def record_delivery(conn: Connection, row: Row, op: Row, response: ModelResponse) -> None:
@@ -161,7 +228,7 @@ def record_delivery(conn: Connection, row: Row, op: Row, response: ModelResponse
                 "FROM knowledge.memory_usage_events WHERE run_id=%s AND memory_id=%s "
                 "AND event_key=%s AND stage='retrieved' ON CONFLICT(event_key) DO NOTHING",
                 (
-                    op["request_hash"],
+                    op.get("dispatched_request_hash") or op["request_hash"],
                     op["model_call_id"],
                     key,
                     Jsonb({"operation": op["operation_id"]}),
@@ -198,6 +265,10 @@ def record_delivery(conn: Connection, row: Row, op: Row, response: ModelResponse
 def capture_outcome(
     store: HarnessStore, conn: Connection, row: Row, status: str, result_hash: str, tree: str
 ) -> None:
+    # The parent GeneralTask verifier emits its own revision-bound completion.
+    # An internal Coding child cannot also count as an independent observation.
+    if row["request"].get("general_dispatch"):
+        return
     if status not in {"completed", "failed"} or not _scope_allowed(store, row):
         return
     conn.execute(
@@ -342,7 +413,7 @@ def assess_source(conn: Connection, row: Row, artifacts: Any) -> None:
         proof = receipt["content"].encode()[:length]
         if len(proof) != length or hashlib.sha256(proof).hexdigest() != artifact["artifact_hash"]:
             continue
-        artifacts.put(proof)
+        # The immutable, hash-checked tool receipt already archives these exact bytes.
         observed = claim["expected"].encode() in proof
         binding = {
             "source_event": str(row["source_event_id"]),

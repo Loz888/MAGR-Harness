@@ -25,13 +25,17 @@ def wait_for(check, timeout=30):
 
 
 def test_api_consumes_verdict_indexes_and_recovers_after_restart(settings, engine, monkeypatch):
+    settings.memory_intelligence_enabled = True
+    settings.memory_maintenance_interval = 0.1
+    settings.repository = "octo/example"
     install_model_fixtures(monkeypatch, settings)
     headers = {"X-MGAR-Token": settings.local_token.get_secret_value()}
     path = "/api/v3/memory/status?repository=octo/example"
 
     def client():
         return TestClient(
-            create_app(settings, engine), base_url="http://127.0.0.1", headers=headers
+            create_app(settings, engine), base_url="http://127.0.0.1:18080",
+            client=("127.0.0.1", 51420), headers=headers
         )
 
     with client() as web:
@@ -108,9 +112,16 @@ def test_api_consumes_verdict_indexes_and_recovers_after_restart(settings, engin
         )
         assert mid in {hit["memory_id"] for hit in search.json()["hits"]}
         source = first.json()["source"]["source_event_id"]
+        origin = "http://127.0.0.1:18080"
+        session = restarted.post(
+            "/api/v3/auth/setup", headers={"Origin": origin},
+            json={"username": "service-owner", "password": "isolated-service-test-owner"},
+        )
+        assert session.status_code == 201, session.text
         assert restarted.post(
             "/api/v3/memory/sources/" + source + "/revoke",
             params={"repository": "octo/example"},
+            headers={"Origin": origin, "X-CSRF-Token": session.json()["csrf_token"]},
             json={"reason": "fixture source withdrawn"},
         ).json()["revoked"]
         assert mid not in {
@@ -124,13 +135,14 @@ def test_api_consumes_verdict_indexes_and_recovers_after_restart(settings, engin
 def test_real_coding_loop_records_request_without_awarding_reuse(
     engine, settings, tmp_path, monkeypatch
 ):
+    settings.memory_intelligence_enabled = True
     encoder = Encoder()
     monkeypatch.setattr("mgar_v3.rag.bge.BGEClient", lambda _: encoder)
     model = _CountingModel()
     service = _service(engine, settings, model)
     request = _request(service, tmp_path)
     repo = service.list_projects()[0]["repository"]
-    index = IndexService(settings.model_copy(update={"repository": repo}))
+    index = IndexService(settings.model_copy(update={"repository": repo}), engine=engine)
     (mid,) = seed(index, ["Inspect source.py to find the documented default."])
     build(index)
     result = service.create_task(request)
@@ -191,7 +203,8 @@ def test_coding_step_has_evidence_even_when_task_level_verdict_is_success(
         episode = conn.execute(
             "SELECT memory_id FROM knowledge.memory_strategy_origins"
         ).fetchone()["memory_id"]
-    build(IndexService(scoped))
+    build(IndexService(scoped, engine=engine))
+    settings.memory_intelligence_enabled = True
     task = service.create_task(
         CodingTaskRequest(
             project_id=project["project_id"],
@@ -206,7 +219,10 @@ def test_coding_step_has_evidence_even_when_task_level_verdict_is_success(
             "SELECT * FROM knowledge.memory_source_events WHERE source_type='coding'"
         ).fetchone()
         assert event and event["outcome"] == "success"
-    assert jobs.process_one(scoped, send=send_fixture(lambda env: []))
+    from mgar_v3.memory.maintenance import recover_batch
+
+    result = recover_batch(engine, scoped.model_copy(update={"memory_intelligence_enabled": True}))
+    assert result["status"] == "ready", result
     with jobs.connect(scoped) as conn:
         stages = conn.execute(
             "SELECT stage,outcome,harness_action_id FROM knowledge.memory_usage_events "
@@ -229,3 +245,56 @@ def test_coding_step_has_evidence_even_when_task_level_verdict_is_success(
     assert stages[-1]["harness_action_id"] == stages[-2]["harness_action_id"]
     assert usage.lineage(scoped, episode)["verified_reuse_successes"] == 0
     assert usage.lineage(scoped, episode)["counterevidence_count"] == 1
+
+
+def test_revoked_coding_note_is_removed_before_dispatch(engine, settings, tmp_path, monkeypatch):
+    from mgar_v3.domain import digest
+    from mgar_v3.memory.coding import MESSAGE_NAME
+
+    settings.memory_intelligence_enabled = True
+    monkeypatch.setattr("mgar_v3.rag.bge.BGEClient", lambda _: Encoder())
+    class RecordingModel(_CountingModel):
+        def complete(self, req, cancellation):
+            delivered.append(req)
+            return super().complete(req, cancellation)
+
+    delivered = []
+    model = RecordingModel()
+    mid = None
+    removed = []
+
+    def revoke(stage, payload):
+        if stage != "model_before_dispatch" or removed:
+            return
+        with engine.transaction() as conn:
+            op = conn.execute(
+                "SELECT intent FROM app.harness_operations WHERE operation_id=%s",
+                (payload["operation_id"],),
+            ).fetchone()
+            assert any(m["name"] == MESSAGE_NAME for m in op["intent"]["messages"])
+            conn.execute(
+                "UPDATE knowledge.memory_records SET status='stale',stale_at=now(),"
+                "stale_reason='source changed before dispatch' WHERE memory_id=%s", (mid,),
+            )
+            removed.append(payload["operation_id"])
+
+    service = _service(engine, settings, model, revoke)
+    request = _request(service, tmp_path)
+    repo = service.list_projects()[0]["repository"]
+    index = IndexService(settings.model_copy(update={"repository": repo}), engine=engine)
+    (mid,) = seed(index, ["Inspect source.py with the repository documentation."])
+    build(index)
+    result = service.create_task(request)
+    assert result["status"] == "completed", result
+    assert removed and model.requests
+    assert all(m.name != MESSAGE_NAME for req in delivered for m in req.messages)
+    with engine.transaction() as conn:
+        op = conn.execute(
+            "SELECT intent,dispatched_request_hash FROM app.harness_operations WHERE "
+            "operation_id=%s", (removed[0],),
+        ).fetchone()
+        assert op["dispatched_request_hash"] == digest(op["intent"])
+        assert not conn.execute(
+            "SELECT 1 FROM knowledge.memory_usage_events WHERE memory_id=%s "
+            "AND stage='context_injected'", (mid,),
+        ).fetchone()

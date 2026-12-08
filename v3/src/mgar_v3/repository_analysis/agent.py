@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Protocol, TypedDict, cast
 from uuid import UUID
 
+import psycopg
 from langgraph.graph import END, START, StateGraph
 from pydantic import TypeAdapter
 
@@ -693,7 +694,7 @@ class RepoAnalysisAgent:
         if memory is not None:
             try:
                 value = memory.recall_task(spec).model_dump(mode="json")
-            except DomainError:
+            except (DomainError, psycopg.Error, OSError):
                 value = None
         self._recall_cache[key] = value
         return value
@@ -712,7 +713,7 @@ class RepoAnalysisAgent:
                     item.model_dump(mode="json")
                     for item in memory.recall_failures(spec, error_code=error_code, tool=tool)
                 ]
-            except DomainError:
+            except (DomainError, psycopg.Error, OSError):
                 value = []
         self._failure_cache[key] = value
         return value
@@ -828,6 +829,9 @@ class RepoAnalysisAgent:
             MemoryNote(
                 memory_id=str(item["memory_id"]),
                 retrieval_event=item.get("retrieval_event"),
+                source_commit=item.get("commit"),
+                source_version=item.get("source_version"),
+                artifact_hashes=list(item.get("artifact_hashes") or []),
                 text=str(item.get("text",""))[:600],
                 subject_key=str(item["subject_key"]),
                 version_status=str(item["version_status"]),
@@ -882,6 +886,9 @@ class RepoAnalysisAgent:
                 ),
             ),
             recent_window=recent_window,
+            memory_token_limit=getattr(
+                getattr(self._memory(), "settings", None), "memory_context_tokens", None
+            ),
         ).build(request)
         bundle.assert_current(revision)
         expert_advice = self._expert_advice(spec, revision)

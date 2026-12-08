@@ -903,10 +903,13 @@ class HarnessStore:
             ).fetchone()
             if not op or op["state"] != "prepared":
                 raise DomainError("RECOVERY_BLOCKED", "Operation is not safely dispatchable", 409)
+            effective = intent if intent is not None else op["intent"]
+            dispatch_hash = None
             if op["budget_kind"] == "model":
-                from mgar_v3.memory.coding import check_dispatch
+                from mgar_v3.memory.coding import effective_dispatch
 
-                check_dispatch(self, conn, row, intent if intent is not None else op["intent"])
+                effective = effective_dispatch(self, conn, row, effective)
+                dispatch_hash = digest(effective)
                 if row["managed_workspace_id"] is not None:
                     self._managed_model_authority(conn, row)
                 self._group_known(conn, row)
@@ -914,9 +917,9 @@ class HarnessStore:
                     self._check_product_model_dispatch(conn, row, op)
             result = conn.execute(
                 "UPDATE app.harness_operations SET state='dispatched',intent=%s,"
+                "dispatched_request_hash=%s,"
                 "execution_epoch=%s,updated_at=now() WHERE reservation_id=%s RETURNING *",
-                (Jsonb(intent if intent is not None else op["intent"]), epoch,
-                 op["reservation_id"]),
+                (Jsonb(effective), dispatch_hash, epoch, op["reservation_id"]),
             ).fetchone()
             assert result is not None
             return result

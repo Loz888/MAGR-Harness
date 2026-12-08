@@ -76,6 +76,9 @@ class MemoryHitLike(Protocol):
 
 class MemoryNote(Model):
     retrieval_event: str | None = None
+    source_commit: str | None = None
+    source_version: int | None = None
+    artifact_hashes: list[str] = Field(default_factory=list)
     text: str = Field(default="", max_length=600)
     memory_id: str
     subject_key: str
@@ -444,6 +447,7 @@ class ContextBuilder:
         max_tokens: int = 60000,
         recent_window: int = 4,
         counter: TokenCounter = estimate_tokens,
+        memory_token_limit: int | None = None,
         artifacts: ArtifactStore | None = None,
         clock: Callable[[], float] = perf_counter,
     ):
@@ -454,6 +458,7 @@ class ContextBuilder:
         if not 1 <= recent_window <= 32:
             raise DomainError("CONTEXT_BOUND", "Recent window must be 1 to 32", 400)
         self.max_tokens = max_tokens
+        self.memory_token_limit = memory_token_limit
         self.recent_window = recent_window
         self.counter = counter
         self.artifacts = artifacts
@@ -815,6 +820,8 @@ class ContextBuilder:
         flex = self.max_tokens - pinned
         plan_budget = int(flex * _PLAN_SHARE)
         memory_budget = int(flex * _MEMORY_SHARE)
+        if self.memory_token_limit is not None:
+            memory_budget = min(memory_budget, max(0, self.memory_token_limit))
         observation_budget = max(32, flex - plan_budget - memory_budget)
         loss_check_failures = 0
         reason: str | None = None

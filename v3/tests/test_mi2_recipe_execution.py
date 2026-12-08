@@ -203,6 +203,26 @@ def test_three_prebound_runs_require_scoped_owner_and_live_support(settings, eng
             assert review.status_code == 200, review.text
             assert review.json()["status"] == "accepted"
             assert review.json()["formal_id"]
+            def in_search():
+                query = client.post(
+                    "/api/v3/memory-intelligence/search", headers=headers,
+                    json={"query": FACT, "mode": "bm25", "kinds": ["procedural"],
+                          "commit": current["commit_sha"], "execution_mode": "fixture"},
+                )
+                assert query.status_code == 200, query.text
+                return any(hit["memory_id"] == review.json()["formal_id"]
+                           for hit in query.json()["hits"])
+
+            wait_for(in_search)
+            # The host refuses attaching a recipe to any task already executed.
+            from mgar_v3.domain import DomainError
+            from mgar_v3.repository_analysis.domain import RecipeSelection
+
+            with engine.transaction() as conn:
+                import pytest
+
+                with pytest.raises(DomainError, match="unavailable"):
+                    recipes.bind(conn, root, RecipeSelection.model_validate(binding))
             # A subsequent ordinary run can consume the same exact approved recipe.
             client.headers.update(headers)
             ordinary = execute(

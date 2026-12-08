@@ -10,6 +10,7 @@ from typing import Any, Protocol, TypeVar, cast
 from uuid import UUID
 
 import httpx
+import psycopg
 from pydantic import ValidationError
 
 from mgar_v3.context.policy import ContextPolicy, message_input_bound
@@ -234,6 +235,30 @@ class DeepSeekAnalysisModel:
             if existing is not None:
                 return existing
             deadline_check()
+            inspect_memory = getattr(ledger, "inspect_memory_request", None)
+            has_references = payload.get("relevant_memories") or payload.get("known_failures")
+            if callable(inspect_memory) and has_references:
+                try:
+                    inspect_memory(run_id, {"messages": messages})
+                except (DomainError, psycopg.Error, OSError) as exc:
+                    if isinstance(exc, DomainError) and exc.code not in {
+                        "MEMORY_SOURCE_REVOKED", "MEMORY_FAMILY_UNKNOWN",
+                    }:
+                        raise
+                    # Rebuild before estimating or reserving tokens. Keep business evidence
+                    # and the original permissions, task, approvals and execution history.
+                    payload = dict(json.loads(messages[1]["content"]))
+                    for section in (
+                        "relevant_memories", "prior_experience", "known_failures", "confirmed_facts"
+                    ):
+                        payload[section] = []
+                    payload["memory_recall"] = {
+                        "retrieval_mode": "unavailable", "advisory_count": 0
+                    }
+                    messages[1] = {
+                        "role": "user",
+                        "content": json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+                    }
             input_bound = message_input_bound(messages)
             maximum_output = self.config.max_output_tokens
             spec_reader = getattr(ledger, "spec", None)
