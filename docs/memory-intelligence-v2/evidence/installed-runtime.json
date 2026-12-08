@@ -1,0 +1,41 @@
+{
+  "wheel": {
+    "source_commit": "e73797bf87ece38703ed5876a390109abfadce27",
+    "package_version": "0.1.0",
+    "wheel_sha256": "62ad13b9213abbe028ad39de94287f5ee6874e551b7b376ceb84d656c8f303a5",
+    "wheel_files": 447,
+    "migration_count": 58,
+    "migration_last": "0080_optional_context_dispatch.sql",
+    "verified_assets": {
+      "config/bge-runtime/model-lock.json": "d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300",
+      "config/bge-runtime/reranker-lock.json": "a7ea7ce71ecd90421d02b2afa895a1ac78457e5c1e8b33fabca8cf636e64b706",
+      "web/memory_review.html": "be08e45c066eaf70bdd64daad694de4733b5bc7bcf4a310530d815a84c5757eb"
+    },
+    "evaluation_modules_present": false,
+    "mgar_memory_cli_exit": 0,
+    "source_checkout_on_import_path": false,
+    "installed_model_pin": "1427fd652930e4ba29e8149678df786c240d8825"
+  },
+  "inference": {
+    "dense_signature": "d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300",
+    "equal_query_signature": true,
+    "query_vectors": 1,
+    "document_vectors": 2,
+    "dimensions": 1024,
+    "norms": [
+      1.000000016713097,
+      1.0000000191956455,
+      1.0000000441063102
+    ],
+    "dense_seconds_including_start": 5.360322610002186,
+    "rerank_signature": "a7ea7ce71ecd90421d02b2afa895a1ac78457e5c1e8b33fabca8cf636e64b706",
+    "rerank_revision": "1427fd652930e4ba29e8149678df786c240d8825",
+    "rerank_scores": [
+      5.636358737945557,
+      -7.2649688720703125
+    ],
+    "rerank_seconds_including_start": 1.4834927759948187,
+    "generated_model_requests": 0
+  },
+  "private_evidence": ".local/wheel-e73797b/"
+}
