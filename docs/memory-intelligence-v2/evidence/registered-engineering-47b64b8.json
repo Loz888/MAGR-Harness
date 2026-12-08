@@ -1,0 +1,26 @@
+{
+  "git_commit": "47b64b8ee9385a8663659aba4446f8078dacaabb",
+  "task": "MI2",
+  "status": "PASS",
+  "reason": null,
+  "counts": {
+    "tests": 189,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "engineering_gate": "PASS",
+  "live_gate": "NOT_RUN",
+  "duration_seconds": 532.099,
+  "started_at": "2026-12-08T11:14:13.411911+00:00",
+  "finished_at": "2026-12-08T11:23:05.576005+00:00",
+  "source_sha256": "2a48dac4b03aeb2d4a59eff45ce512f66a7a0951d8b909c6d16a0c7c3d0ecd73",
+  "finished_source_sha256": "2a48dac4b03aeb2d4a59eff45ce512f66a7a0951d8b909c6d16a0c7c3d0ecd73",
+  "command_exit_code": 0,
+  "raw_directory": ".local/full-regression/checkout-47b64b8/docs/memory-intelligence-v2/evidence/.local/MI2/20261208T111413Z-e97bcd05",
+  "junit_sha256": "3fd4b4c82ae4cea03a8e0709583baca32d0f5cea57927610ea235486c9a88735",
+  "pytest_log_sha256": "a86cc39431ec60e5be3b84f74bb23d434e75ff6469e8a9490f9c3fbbcb81c0bd",
+  "lint": "PASS",
+  "mypy_checked_source_files": 368,
+  "generative_provider_requests": 0
+}
