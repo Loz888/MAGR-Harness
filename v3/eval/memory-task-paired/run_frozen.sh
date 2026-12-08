@@ -6,7 +6,9 @@ set -euo pipefail
 v3_root=$(pwd -P)
 [[ -f "$v3_root/pyproject.toml" && -f "$v3_root/eval/memory-task-paired/freeze.json" ]]
 repo_root=$(git rev-parse --show-toplevel)
-runtime_sha=$(git rev-parse HEAD)
+runtime_sha=${MI2_PAIRED_SOURCE_SHA:-$(git rev-parse HEAD)}
+[[ "$runtime_sha" =~ ^[0-9a-f]{40}$ ]]
+git cat-file -e "$runtime_sha^{commit}"
 runtime_copy=$(mktemp -d -t magr-paired-runtime-XXXXXXXX)
 trap 'rm -rf -- "$runtime_copy"' EXIT
 git -C "$repo_root" archive "$runtime_sha" v3/src v3/migrations v3/config v3/tests v3/web v3/pyproject.toml | tar -xf - -C "$runtime_copy"
