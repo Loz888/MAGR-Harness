@@ -1,0 +1,342 @@
+{
+  "baseline": "6a6b19664596a1ed212ea2d51f8205dabfe5a442",
+  "arms": [
+    "none",
+    "summary",
+    "original_magr",
+    "v2"
+  ],
+  "cases": [
+    {
+      "id": "invoice",
+      "split": "dev",
+      "kind": "inspect",
+      "op": "sum",
+      "path": "unit_85bab3e18.py",
+      "goal": "Component invoice. Inspect the implementation and identify its return expression."
+    },
+    {
+      "id": "kettle",
+      "split": "dev",
+      "kind": "bugfix",
+      "op": "sum",
+      "path": "unit_c5b1ae98a.py",
+      "goal": "Component kettle. Correct the calculation so it returns the sum of the two inputs."
+    },
+    {
+      "id": "canyon",
+      "split": "dev",
+      "kind": "feature",
+      "op": "sum",
+      "path": "unit_4c2edbdb7.py",
+      "goal": "Component canyon. Implement the empty function to return the sum of the two inputs."
+    },
+    {
+      "id": "metric",
+      "split": "dev",
+      "kind": "refactor",
+      "op": "sum",
+      "path": "unit_b45a7168f.py",
+      "goal": "Component metric. Inline the temporary result without changing behavior."
+    },
+    {
+      "id": "tally",
+      "split": "dev",
+      "kind": "inspect",
+      "op": "difference",
+      "path": "unit_82ae60839.py",
+      "goal": "Component tally. Inspect the implementation and identify its return expression."
+    },
+    {
+      "id": "cotton",
+      "split": "dev",
+      "kind": "bugfix",
+      "op": "difference",
+      "path": "unit_37b38ec3c.py",
+      "goal": "Component cotton. Correct the calculation so it returns the difference of the two inputs."
+    },
+    {
+      "id": "compass",
+      "split": "dev",
+      "kind": "feature",
+      "op": "difference",
+      "path": "unit_924efc84b.py",
+      "goal": "Component compass. Implement the empty function to return the difference of the two inputs."
+    },
+    {
+      "id": "relay",
+      "split": "dev",
+      "kind": "refactor",
+      "op": "difference",
+      "path": "unit_b95e3508e.py",
+      "goal": "Component relay. Inline the temporary result without changing behavior."
+    },
+    {
+      "id": "amber",
+      "split": "dev",
+      "kind": "inspect",
+      "op": "product",
+      "path": "unit_6a113b734.py",
+      "goal": "Component amber. Inspect the implementation and identify its return expression."
+    },
+    {
+      "id": "picnic",
+      "split": "dev",
+      "kind": "bugfix",
+      "op": "product",
+      "path": "unit_6a0ac2759.py",
+      "goal": "Component picnic. Correct the calculation so it returns the product of the two inputs."
+    },
+    {
+      "id": "coral",
+      "split": "dev",
+      "kind": "feature",
+      "op": "product",
+      "path": "unit_baaed144f.py",
+      "goal": "Component coral. Implement the empty function to return the product of the two inputs."
+    },
+    {
+      "id": "cedar",
+      "split": "dev",
+      "kind": "refactor",
+      "op": "product",
+      "path": "unit_54d420c81.py",
+      "goal": "Component cedar. Inline the temporary result without changing behavior."
+    },
+    {
+      "id": "cargo",
+      "split": "dev",
+      "kind": "inspect",
+      "op": "maximum",
+      "path": "unit_126f349df.py",
+      "goal": "Component cargo. Inspect the implementation and identify its return expression."
+    },
+    {
+      "id": "signal",
+      "split": "dev",
+      "kind": "bugfix",
+      "op": "maximum",
+      "path": "unit_8d4e86625.py",
+      "goal": "Component signal. Correct the calculation so it returns the maximum of the two inputs."
+    },
+    {
+      "id": "mint",
+      "split": "dev",
+      "kind": "feature",
+      "op": "maximum",
+      "path": "unit_6cf41f82d.py",
+      "goal": "Component mint. Implement the empty function to return the maximum of the two inputs."
+    },
+    {
+      "id": "frost",
+      "split": "dev",
+      "kind": "refactor",
+      "op": "maximum",
+      "path": "unit_8f61fb246.py",
+      "goal": "Component frost. Inline the temporary result without changing behavior."
+    },
+    {
+      "id": "silver",
+      "split": "dev",
+      "kind": "inspect",
+      "op": "minimum",
+      "path": "unit_ccea33735.py",
+      "goal": "Component silver. Inspect the implementation and identify its return expression."
+    },
+    {
+      "id": "quill",
+      "split": "dev",
+      "kind": "bugfix",
+      "op": "minimum",
+      "path": "unit_da1712726.py",
+      "goal": "Component quill. Correct the calculation so it returns the minimum of the two inputs."
+    },
+    {
+      "id": "pollen",
+      "split": "dev",
+      "kind": "feature",
+      "op": "minimum",
+      "path": "unit_99ae892aa.py",
+      "goal": "Component pollen. Implement the empty function to return the minimum of the two inputs."
+    },
+    {
+      "id": "fern",
+      "split": "dev",
+      "kind": "refactor",
+      "op": "minimum",
+      "path": "unit_dd8a8989b.py",
+      "goal": "Component fern. Inline the temporary result without changing behavior."
+    },
+    {
+      "id": "orbit",
+      "split": "holdout",
+      "kind": "inspect",
+      "op": "difference",
+      "path": "unit_2d0df7b61.py",
+      "goal": "Component orbit. Inspect the implementation and identify its return expression."
+    },
+    {
+      "id": "linen",
+      "split": "holdout",
+      "kind": "bugfix",
+      "op": "difference",
+      "path": "unit_f03285b8b.py",
+      "goal": "Component linen. Correct the calculation so it returns the difference of the two inputs."
+    },
+    {
+      "id": "acorn",
+      "split": "holdout",
+      "kind": "feature",
+      "op": "difference",
+      "path": "unit_2a13ff5fc.py",
+      "goal": "Component acorn. Implement the empty function to return the difference of the two inputs."
+    },
+    {
+      "id": "matrix",
+      "split": "holdout",
+      "kind": "refactor",
+      "op": "difference",
+      "path": "unit_3975fb21d.py",
+      "goal": "Component matrix. Inline the temporary result without changing behavior."
+    },
+    {
+      "id": "comet",
+      "split": "holdout",
+      "kind": "inspect",
+      "op": "product",
+      "path": "unit_3146b6253.py",
+      "goal": "Component comet. Inspect the implementation and identify its return expression."
+    },
+    {
+      "id": "birch",
+      "split": "holdout",
+      "kind": "bugfix",
+      "op": "product",
+      "path": "unit_bdfe45df8.py",
+      "goal": "Component birch. Correct the calculation so it returns the product of the two inputs."
+    },
+    {
+      "id": "violin",
+      "split": "holdout",
+      "kind": "feature",
+      "op": "product",
+      "path": "unit_331c245a6.py",
+      "goal": "Component violin. Implement the empty function to return the product of the two inputs."
+    },
+    {
+      "id": "atlas",
+      "split": "holdout",
+      "kind": "refactor",
+      "op": "product",
+      "path": "unit_3467d006a.py",
+      "goal": "Component atlas. Inline the temporary result without changing behavior."
+    },
+    {
+      "id": "cobalt",
+      "split": "holdout",
+      "kind": "inspect",
+      "op": "maximum",
+      "path": "unit_d3880a828.py",
+      "goal": "Component cobalt. Inspect the implementation and identify its return expression."
+    },
+    {
+      "id": "elm",
+      "split": "holdout",
+      "kind": "bugfix",
+      "op": "maximum",
+      "path": "unit_ff9465304.py",
+      "goal": "Component elm. Correct the calculation so it returns the maximum of the two inputs."
+    },
+    {
+      "id": "saffron",
+      "split": "holdout",
+      "kind": "feature",
+      "op": "maximum",
+      "path": "unit_26d269a43.py",
+      "goal": "Component saffron. Implement the empty function to return the maximum of the two inputs."
+    },
+    {
+      "id": "lunar",
+      "split": "holdout",
+      "kind": "refactor",
+      "op": "maximum",
+      "path": "unit_f127433e0.py",
+      "goal": "Component lunar. Inline the temporary result without changing behavior."
+    },
+    {
+      "id": "clover",
+      "split": "holdout",
+      "kind": "inspect",
+      "op": "minimum",
+      "path": "unit_b944959de.py",
+      "goal": "Component clover. Inspect the implementation and identify its return expression."
+    },
+    {
+      "id": "trail",
+      "split": "holdout",
+      "kind": "bugfix",
+      "op": "minimum",
+      "path": "unit_e5ad35056.py",
+      "goal": "Component trail. Correct the calculation so it returns the minimum of the two inputs."
+    },
+    {
+      "id": "pepper",
+      "split": "holdout",
+      "kind": "feature",
+      "op": "minimum",
+      "path": "unit_e0e818aca.py",
+      "goal": "Component pepper. Implement the empty function to return the minimum of the two inputs."
+    },
+    {
+      "id": "delta",
+      "split": "holdout",
+      "kind": "refactor",
+      "op": "minimum",
+      "path": "unit_1c7bc281b.py",
+      "goal": "Component delta. Inline the temporary result without changing behavior."
+    },
+    {
+      "id": "mango",
+      "split": "holdout",
+      "kind": "inspect",
+      "op": "sum",
+      "path": "unit_fbbc44040.py",
+      "goal": "Component mango. Inspect the implementation and identify its return expression."
+    },
+    {
+      "id": "timber",
+      "split": "holdout",
+      "kind": "bugfix",
+      "op": "sum",
+      "path": "unit_76414cfe0.py",
+      "goal": "Component timber. Correct the calculation so it returns the sum of the two inputs."
+    },
+    {
+      "id": "otter",
+      "split": "holdout",
+      "kind": "feature",
+      "op": "sum",
+      "path": "unit_99ba50fb5.py",
+      "goal": "Component otter. Implement the empty function to return the sum of the two inputs."
+    },
+    {
+      "id": "sable",
+      "split": "holdout",
+      "kind": "refactor",
+      "op": "sum",
+      "path": "unit_3da05bece.py",
+      "goal": "Component sable. Inline the temporary result without changing behavior."
+    }
+  ],
+  "repetitions": 1,
+  "corpus": "40 historical component-to-file navigation notes only",
+  "general_controls": [
+    "source citation: release notes",
+    "source citation: operating hours"
+  ],
+  "model": "deterministic-navigation-and-arithmetic-v1",
+  "memory_token_cap": 512,
+  "generation": "fixture only, no remote provider",
+  "order_seed": 909,
+  "readout": "paired by case; dev and holdout reported separately; provider tokens null"
+}
