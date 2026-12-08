@@ -22,5 +22,7 @@ export MGAR_V3_BGE_PYTHON="$v3_root/.local/bge-runtime/bin/python"
 export MGAR_V3_BGE_MODEL_PATH="$v3_root/.local/models/bge-m3"
 export MI2_PAIRED_RUNTIME_SHA="$runtime_sha"
 export MI2_PAIRED_OUTPUT="$output"
-"$v3_root/.local/evaluation-venv/bin/python" -m pytest -qs eval/memory-task-paired/run.py --basetemp="$runtime_copy/pytest-work" --junitxml="$output.xml" > "$output.log" 2>&1
+controller=eval/memory-task-paired/run.py
+if [[ "${2:-}" == "--run-app" ]]; then controller=eval/memory-task-paired/run_app.py; fi
+"$v3_root/.local/evaluation-venv/bin/python" -m pytest -qs "$controller" --basetemp="$runtime_copy/pytest-work" --junitxml="$output.xml" > "$output.log" 2>&1
 "$v3_root/.local/evaluation-venv/bin/python" eval/memory-task-paired/report.py "$output"

@@ -104,7 +104,11 @@ def evidence(directory):
             "known_model_calls": sum(
                 r["kind"] == "model" and r["call_status"] == "known" for r in receipts
             ),
-            "different_prepared_and_dispatched_requests": sum(
+            "dispatch_intent_digest_mismatches": sum(
+                r["kind"] == "model" and r["intent_sha256"] != r["dispatched_hash"]
+                for r in receipts
+            ),
+            "distinct_idempotency_and_dispatch_digests": sum(
                 r["kind"] == "model" and r["request_hash"] != r["dispatched_hash"] for r in receipts
             ),
             "task_or_dispatch_counter_mismatches": mismatch,
