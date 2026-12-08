@@ -40,6 +40,7 @@ def audit(run, data):
     }
     dataset = json.loads((data / "manifest.json").read_bytes())
     unknown_markers = defaultdict(int)
+    version_fields = defaultdict(int)
     groups = defaultdict(list)
     families = defaultdict(set)
     for case in cases.values():
@@ -73,7 +74,16 @@ def audit(run, data):
             ):
                 unauthorized.append(hit)
             if item["source_mode"] == "unknown":
-                unknown_markers[str(item.get("needs_reverification"))] += 1
+                unknown_markers[str(item.get("requires_reverification"))] += 1
+            if "requires_reverification" in item:
+                flag = item["requires_reverification"]
+                assert isinstance(flag, bool)
+                state = item["version_status"]
+                expected = item["source_mode"] == "unknown" or state in {"historical", "stale"}
+                assert flag == expected, (r["case"], hit, state, flag)
+                version_fields["present"] += 1
+            else:
+                version_fields["absent"] += 1
         assert unauthorized == r["unauthorized"]
         ranks = [i for i, hit in enumerate(hits, 1) if hit in c["qrels"]]
         relevant = len(c["qrels"])
@@ -140,6 +150,7 @@ def audit(run, data):
         },
         "metrics": result,
         "unknown_reverification_field_observations": dict(unknown_markers),
+        "public_version_fields": dict(version_fields),
     }
 
 

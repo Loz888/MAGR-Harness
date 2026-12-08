@@ -96,3 +96,17 @@ make typecheck
 `efc6658` 的隔离迁移已从 0063 恢复到 0080 并验证两代切换；`6d726c5` 的 runtime 和 full 发布包按冻结提交实际构建，分别核对 1089、1611 个文件。运行包没有 eval/tests，本轮契约、测试和两类实验入口均进入 full 包。`evidence/.local/release-6d726c5/packaging.json` 保存归档 SHA。
 
 `fe54f24` 的 1K 主质量实验已经独立复算 640 行。重排臂通过预定门，BM25、Dense 和普通 Hybrid 各自未达到全部指标。另有独立的 Top-10 真实运行。原始语料、来源及 unknown 显示字段的限制见[独立复核](RETRIEVAL-REVIEW.md)。100K 实测发现积压计数查询成本过高，新查询的实测与性能复验单列，以最终检索候选的回执结算。
+
+## 2026-12-08 · 修复复验及冻结检索结果
+
+在 `6d726c5` 的独立检出复跑完整注册工程门，167/167 通过，0 跳过，666.197 秒，前后源码指纹相同。见 `evidence/.local/registered/20261208T060457Z-7578ec94/result.json`。后续纳入真实 cross-encoder、语义近似建议、旧 runner 和续办整体注入预算的注册门在 `d8a6bfc` 冻结检出中单独执行。该检出的 lint 通过，mypy 通过 368 个源码文件。
+
+| 卡片 | 本轮改动与实测 |
+|---|---|
+| MI2-04、MI2-10 | `1257dee` 提供显式只读的同范围近似建议。对候选的正文和来源保持不可变。真实 BGE/PG 在单独检出和浏览器中均通过，见[治理回执](evidence/candidate-governance.json)。 |
+| MI2-07、MI2-08 | `e3e27ea` 及 `dcd6ebe` 修复续办请求中重复提示绕过预算。旧逻辑在 364 Token 配额下实测使用 585；修复后仍保留带证据的正文，辅助提示按剩余空间加入。库分析与恢复组合 9 项通过。 |
+| MI2-07 | 故障和操作纳入 Episodic、Procedural，架构事实用 Semantic，续办保留当前 Run 投影并选 Episodic。四种检索方案的 160 个冻结问题和任务实验的 40 个 Coding 目标在新旧规划器的 query、类型、Top-K、候选和上下文预算逐项相同。 |
+| MI2-09、MI2-11 | 历史 runner 允许缺少 Git commit，旧记忆桥接在业务 finish 触发 KeyError。`dcd6ebe` 修复后同一 Run 可幂等结束，且没有缺少身份的 Coding 来源。原失败与恢复专项 3/3，再跑四路检索、分析、Coding 和旧 runner 共 21/21。 |
+| MI2-12 | 在最终检索快照 `3896dbb` 从原始有序 ID 独立复算四臂 640 个 Top-5 请求。2361 个命中均有公开版本/复验标记，682 次 unknown 均需要复验。1K 持出仅 Hybrid+Reranker 达到全套预定目标。详见[独立复核](RETRIEVAL-REVIEW.md)。 |
+
+专项回执分别为 `governed/injection-budget-{1,2,3}.{log,xml}`、`governed/legacy-runner-1.xml` 与 `governed/planner-wire-1.xml`。旧 runner 的原失败位于 `full-regression/group-diagnosis-01.xml`。冻结的 1K、10K、100K、1M 规模统计、四策略运行及全仓失败重放继续分开汇总。真实生成模型调用仍为 0。

@@ -1,12 +1,12 @@
 {
-  "source_commit": "fe54f24189176b9cbf275a5901203ae69e5fb9b1",
+  "source_commit": "3896dbbd5c555ce1719ffff821a391e3d2172166",
   "cases": 160,
   "rows": 640,
   "sha256": {
-    "manifest.json": "e6063668201b3e21918dc7450a77590f39bf2145ef9bbbe28af1022974b09c26",
+    "manifest.json": "e23b529d99e4c963beb48a2875271bb0771457dfcdd3c8b7baedd6d0e021c70f",
     "cases.jsonl": "1ceae5d668919f7c8f8958a891b8bf3ff47fb48886a78f00721df6c9d8def40c",
-    "raw.jsonl": "9199aa9ea19aa67613000aa8b974ad202aa95df176c1723dc089ed36b118a709",
-    "metrics.json": "8aac81709ff74fbb44e7ad6648aebb4bd98282e36147cbc044cdf98af9fcbd9c"
+    "raw.jsonl": "ecd86fd82cc39fb7b782bf1d411d7dceddecbcc0fd69cae5ca9b53e89fc9259a",
+    "metrics.json": "7f90015071faa9fc03d3b5fc3691e64ad86415f5b918e5331afc06139c9c3c54"
   },
   "metrics": {
     "bm25:dev": {
@@ -123,6 +123,9 @@
     }
   },
   "unknown_reverification_field_observations": {
-    "None": 682
+    "True": 682
+  },
+  "public_version_fields": {
+    "present": 2361
   }
 }
