@@ -1,0 +1,40 @@
+# 四臂检索实验
+
+本实验在任务专用 WSL2 工作树和 PostgreSQL 16.12 中运行。问题、标签和外来命名空间的干扰记忆都来自可复核的合成材料。原始输出、数据库名、完整 trace 与机器报告位于本仓库的 `docs/memory-intelligence-v2/evidence/.local/`。本机 `v3/.local/experiment-retrieval-evidence` 记载此次输出的绝对路径。
+
+## 模型与问题
+
+Dense 使用官方 BAAI/bge-m3 固定版本 `5617a9f61b028005a4858fdac845db406aefb181`。索引签名为 `d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300`，正文与查询均为 1024 维归一化 FP32。重排使用联合编码 query 与 passage 的多语种交叉编码器 `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`，官方 revision 为 `1427fd652930e4ba29e8149678df786c240d8825`。本机运行锁定的 ONNX Runtime CPU 版本和官方 AVX2 INT8 ONNX，按未经 sigmoid 的单个 logit 排序。锁文件同时校验分词器、图文件、截断和推理设置。两条模型路径均在本地运行，生成式调用和费用均为零。[Reranker 固定版本](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1/tree/1427fd652930e4ba29e8149678df786c240d8825)
+
+160 个问题按 family 分开发集和持出集，每集 80 个。每集 24 个有答案 family 各有中文、英文及代码符号三种问法，另有 8 个独立的无答案问题。每种正例只有一个相关记忆 ID。版本、项目、仓库和 actor 干扰样本含高度近似的正文。逐条标签及完整语料分别以 SHA256 固化。Precision@5 的分母固定为 5，无答案误返回率的分母仅为无答案问题数。置信区间以 family 为重采样单位，使用 1000 次 bootstrap。
+
+四臂使用相同生产检索入口、语料、generation、可见版本以及每路 16 个候选和 Top-5。原始日志保留请求模式、实际模式、降级原因、每路排序、重排分、来源及命中身份。默认目标是 Recall@5 ≥ 0.80、Precision@5 ≥ 0.15、nDCG@5 ≥ 0.70、无答案误返回率 ≤ 0.25 和越权数 0。对开发集预注册的六个 logit 阈值，从高到低选择满足全部目标的首项。于 UTC 2026-12-08 05:28:37 冻结的阈值为 −2.0，开发集当时有答案召回 59/72，无答案误报 0/8。阈值锁和开发集扫描的文件指纹进入私有证据。本轮不对持出结果重新调参。
+
+## 规模和隔离
+
+1K 与 10K 含人工构造的领域证据以及冻结的代码语料。遇到旧隔离验收库中已有的正文时，先校验 BGE 签名、冻结索引清单、UTF-8 正文 SHA256、1024 维数、有限值与归一化长度，再复用相同投影的 FP32 向量。新正文调用真实 BGE；构建报告分开计数。每个规模有唯一的新 PG 数据库，由生产写入入口完成索引校验和原子激活。样例中带宿主 observation 的 fixture 来源与历史缺来源记录有不同标签，质量实验显式打开历史兼容读取。严格 fixture、live、未授权 actor 和禁止历史兼容的检查另行执行。
+
+100K 和 1M 用已校验 10K 库做模板。新增独立 synthetic revision UUID，并写入实际 PG 文档、词频 posting、1024 维向量以及 HNSW 索引。每批核对来源、投影 hash、分块位置、真实 token 数和向量逐元素相等，随后核对覆盖及整批清单。新增 revision 的投影来自基库，新增正文编码为零。这些测量考察历史版本同时可检索时的 PG 容量，区分记录总数、合格数、唯一投影数及唯一向量数。容量实验使用显式隔离的 building generation，活动指针继续服务已核验的基库。百万条全新正文的摄取成本、质量及生产激活仍需独立数据。
+
+并发按 1、5、10、50 运行。每个小规模单元预热一次，随后测量 max(10, 并发数) 次。每个历史容量单元预热一次，再实际发出一整波指定并发。QPS 分别计算所有完成数和成功数除以该波墙钟时间。统计包含等待真实模型 worker 的时间，冷启动与隔离模型服务量测另存。读取使用独立只读请求连接，写入经过宿主 Engine 事务；大型容量准备另有可恢复的评测装载事务。共享缓存保持自然热态，每份输出记录 PG 配置和源码文件指纹。Windows/WSL2、CPU、共用宿主资源和小规模单元样本数限制了对其他部署的推断。
+
+## 复现入口
+
+在实验工作树的 `v3/` 运行。环境需配置任务专用 PostgreSQL 和模型路径。`ARCHIVE` 指向本地受控语料及源 generation 清单，`ARCHIVE_ENV` 是原来源库的受保护连接配置，只读读取复用向量。`OUTPUT` 指向新建私有证据目录。下列命令中的目录名必须未被既有测量占用。恢复中断构建时，向对应 build/capacity 命令追加 `--resume`。
+
+```bash
+export PYTHONPATH=src
+PY=.local/evaluation-venv/bin/python
+"$PY" -m mgar_v3.rag.cross_encoder prepare
+"$PY" -m pytest -q tests/mi2_cross_encoder_acceptance.py tests/mi2_bge_acceptance.py
+"$PY" eval/memory-experiment/build.py --size 1000 --out "$OUTPUT/1k" --verified-archive "$ARCHIVE" --archive-env "$ARCHIVE_ENV"
+"$PY" eval/memory-experiment/build.py --size 10000 --out "$OUTPUT/10k" --verified-archive "$ARCHIVE" --archive-env "$ARCHIVE_ENV"
+"$PY" eval/memory-experiment/security_probe.py "$OUTPUT/1k" "$OUTPUT/1k-decoys"
+"$PY" eval/memory-experiment/score.py quality "$OUTPUT/1k" "$OUTPUT/quality" --split all
+"$PY" eval/memory-experiment/dense_compare.py "$OUTPUT/1k" "$OUTPUT/ann-comparison" --sample 12
+"$PY" eval/memory-experiment/capacity.py --base "$OUTPUT/10k" --out "$OUTPUT/100k" --size 100000
+"$PY" eval/memory-experiment/capacity.py --base "$OUTPUT/10k" --out "$OUTPUT/1m" --size 1000000
+for size in 1k 10k 100k 1m; do
+    "$PY" eval/memory-experiment/score.py performance "$OUTPUT/$size" "$OUTPUT/perf-$size" --split dev
+done
+```
