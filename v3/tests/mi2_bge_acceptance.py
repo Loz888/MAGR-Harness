@@ -4,6 +4,7 @@ import math
 import os
 import socket
 import struct
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
@@ -18,8 +19,15 @@ from mgar_v3.rag.domain import Search
 from mgar_v3.rag.embedding import FixtureEmbedding
 
 
-def test_offline_real_dense_and_single_process(settings):
+def test_offline_real_dense_and_single_process(settings, tmp_path, monkeypatch):
+    scratch = tmp_path / ("long-private-evaluation-worktree-" * 4)
+    scratch.mkdir(mode=0o700)
+    monkeypatch.setattr(tempfile, "tempdir", str(scratch))
     client = BGEClient(settings)
+    assert len(os.fsencode(client.directory / "worker.sock")) < 108
+    with monkeypatch.context() as other:
+        other.setattr(tempfile, "tempdir", str(scratch / "another-evaluation"))
+        assert BGEClient(settings).directory != client.directory
     texts = ["中文文档检索", "document search", "AnalysisMemory.record_working"]
     batch = client.encode_queries(texts)
     assert batch.signature == client.signature and not batch.truncated

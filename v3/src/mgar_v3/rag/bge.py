@@ -76,7 +76,13 @@ class BGEClient:
         key = hashlib.sha256(
             json.dumps([str(self.model), str(self.python), self.signature]).encode()
         ).hexdigest()[:24]
-        self.directory = Path(tempfile.gettempdir()) / f"mgar-bge-{os.getuid()}-{key}"
+        directory = Path(tempfile.gettempdir()) / f"mgar-bge-{os.getuid()}-{key}"
+        # Linux sockaddr_un reserves one byte of its 108-byte path for NUL.
+        # Preserve the original TMPDIR isolation when shortening the socket path.
+        if len(os.fsencode(directory / "worker.sock")) >= 108:
+            short_key = hashlib.sha256(os.fsencode(directory)).hexdigest()[:24]
+            directory = Path("/tmp") / f"mgar-bge-{os.getuid()}-{short_key}"
+        self.directory = directory
 
     def _socket(self) -> socket.socket:
         sock = socket.socket(socket.AF_UNIX)
