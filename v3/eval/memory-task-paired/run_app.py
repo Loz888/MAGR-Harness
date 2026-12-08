@@ -43,7 +43,7 @@ class Health(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     with HTTPServer(("127.0.0.1", {port}), Health) as server:
-        print("Listening on local port", server.server_port, flush=True)
+        print("Ready on port", server.server_port, flush=True)
         server.serve_forever()
 """
 
@@ -231,6 +231,20 @@ def run_arm(engine, settings, harness, project, spec, case, arm, notes, legacy, 
                 )
             }
             for r in evidence
+        ],
+        observed_lifecycle=[
+            {
+                k: r.get(k)
+                for k in (
+                    "ready",
+                    "stopped",
+                    "probe_detail",
+                    "cleanup_detail",
+                    "lifecycle",
+                    "tree_hash",
+                )
+            }
+            for r in native.get("service_receipts", [])
         ],
         native_service_receipt_count=len(native.get("service_receipts", [])),
         ga05_published=ok,
