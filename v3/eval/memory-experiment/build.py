@@ -249,8 +249,11 @@ class VerifiedCache:
     def __init__(self, s, archive, old_env):
         self.signature = BGEClient(s).signature
         self.cache = {}
-        self.counts = Counter()
+        self.counts = Counter(verified_cache_hits=0, real_new_passages=0)
         self.encoding_seconds = 0.0
+        if old_env is None:
+            # A fresh public-source-only build regenerates every document vector locally.
+            return
         prior = read(archive / "scope.json")["database"]
         if not prior.startswith("mi2_eval_") or len(prior) != 41:
             raise ValueError("Unexpected archive")
@@ -402,7 +405,11 @@ if __name__ == "__main__":
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--size", type=int, choices=[1000, 10000], required=True)
     p.add_argument("--verified-archive", type=Path, required=True)
-    p.add_argument("--archive-env", type=Path, required=True)
+    p.add_argument(
+        "--archive-env",
+        type=Path,
+        help="Reuse verified vectors. Omit for fresh BGE encoding of all inputs.",
+    )
     p.add_argument("--resume", action="store_true")
     a = p.parse_args()
     run(a.out.resolve(), a.size, a.verified_archive, a.archive_env, a.resume)
