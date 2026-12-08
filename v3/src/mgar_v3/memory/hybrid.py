@@ -1091,23 +1091,28 @@ class IndexService:
                 )
             # Re-check the same generation, live ACL, version, source mode and content
             # after the cross-encoder returns. Never hold a PG transaction during inference.
+            keys = [h["memory_id"] for h in result["hits"]]
             with self.connect() as c:
+                # Apply the bounded candidate IDs inside the source view as well:
+                # PG does not push a chunk-side ANY predicate across every UNION arm.
                 valid = c.execute(
                     "SELECT c.memory_id,c.ordinal,c.content_hash FROM "
                     "knowledge.memory_search_chunks c JOIN knowledge.memory_index_generations g "
-                    "USING(generation_id) "
-                    "JOIN knowledge.memory_index_sources s USING(memory_id) JOIN "
-                    "knowledge.memory_search_documents d "
-                    "USING(generation_id,memory_id) WHERE c.generation_id=%s AND "
-                    "g.namespace=s.namespace "
-                    "AND s.namespace=%s AND c.memory_id=ANY(%s) AND d.version=s.version "
-                    "AND g.state=ANY(%s)" + "".join(" AND " + cond for cond in conditions),
+                    "USING(generation_id) JOIN knowledge.memory_search_documents d "
+                    "USING(generation_id,memory_id) JOIN (SELECT s.memory_id,s.namespace,s.version "
+                    "FROM knowledge.memory_index_sources s WHERE s.memory_id=ANY(%s) AND "
+                    "s.namespace=%s"
+                    + "".join(" AND " + cond for cond in conditions)
+                    + " OFFSET 0) permitted ON permitted.memory_id=c.memory_id AND "
+                    "permitted.version=d.version AND permitted.namespace=g.namespace "
+                    "WHERE c.generation_id=%s AND c.memory_id=ANY(%s) AND g.state=ANY(%s)",
                     (
-                        result["generation_id"],
+                        keys,
                         Jsonb(ns),
-                        [h["memory_id"] for h in result["hits"]],
-                        ["active", "building"] if requested else ["active"],
                         *args,
+                        result["generation_id"],
+                        keys,
+                        ["active", "building"] if requested else ["active"],
                     ),
                 ).fetchall()
             permitted = {(h["memory_id"], h["ordinal"], h["content_hash"]) for h in valid}
