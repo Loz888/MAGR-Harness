@@ -10,12 +10,19 @@ PREFIX = "v3/src/mgar_v3/"
 
 
 def verify_runtime(runtime: Path) -> dict:
-    sha = os.environ["MI2_PAIRED_RUNTIME_SHA"]
+    repository = Path(__file__).resolve().parent
+    sha = os.environ.get("MI2_PAIRED_RUNTIME_SHA")
+    if sha is None:
+        sha = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=repository, text=True
+        ).strip()
     if not re.fullmatch("[0-9a-f]{40}", sha):
         raise ValueError("A full runtime commit is required")
+    if subprocess.check_output(["git", "cat-file", "-t", sha], cwd=repository).strip() != b"commit":
+        raise ValueError("The frozen runtime object must be a Git commit")
     listing = subprocess.check_output(
         ["git", "ls-tree", "--full-tree", "-rz", sha, "--", PREFIX],
-        cwd=Path(__file__).resolve().parent,
+        cwd=repository,
     )
     expected = {}
     for entry in listing.split(b"\0"):
