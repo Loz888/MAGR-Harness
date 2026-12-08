@@ -181,7 +181,7 @@ def _run(args: argparse.Namespace, index: IndexService) -> dict[str, Any]:
                 "inventory_hash": expected,
             }
         built = []
-        failures = []
+        failures: list[dict[str, Any]] = []
         retry_before = datetime.now(UTC)
         for scope in manifest["namespaces"] or [{"namespace": index.namespace}]:
             ns = scope["namespace"]

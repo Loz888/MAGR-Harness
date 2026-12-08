@@ -1329,20 +1329,35 @@ class IndexService:
         tokens = sorted(set(terms(query)))
         if not tokens:
             return []
-        return c.execute(
+        statement = (
             "WITH eligible AS MATERIALIZED (" + eligible + "), chunks AS MATERIALIZED ("
             "SELECT e.*,s.ordinal,s.content_hash,s.doc_length FROM eligible e JOIN "
             "knowledge.memory_search_chunks s USING(memory_id) WHERE s.generation_id=%s),"
-            "stats AS (SELECT count(*) n,avg(doc_length) avgdl FROM chunks), hits AS ("
+            # PG can inline this aggregate below the hit join when scoped estimates
+            # are small. Compute full-corpus N and average length once per query.
+            "stats AS MATERIALIZED (SELECT count(*) n,avg(doc_length) avgdl FROM chunks), hits AS ("
             "SELECT c.*,p.tf,p.term,count(*) OVER (PARTITION BY p.term) df FROM "
             "knowledge.memory_term_postings p JOIN chunks c USING(memory_id,ordinal) "
             "WHERE p.generation_id=%s AND p.term=ANY(%s)) SELECT memory_id,version,ordinal,"
             "content_hash,sum(ln(1+(n-df+0.5)/(df+0.5))*tf*2.2/"
             "(tf+1.2*(0.25+0.75*doc_length/nullif(avgdl,0))))::float8 score "
             "FROM hits CROSS JOIN stats GROUP BY memory_id,version,ordinal,content_hash "
-            "ORDER BY score DESC,memory_id,ordinal LIMIT %s",
-            (*params, gen, gen, tokens, candidate_k),
-        ).fetchall()
+            "ORDER BY score DESC,memory_id,ordinal LIMIT %s"
+        )
+        # Scope predicates traverse the authorized-source view. PostgreSQL can
+        # underestimate their cardinality and rescan the full permitted corpus
+        # for each term posting. Isolate the lexical plan from later ANN work.
+        previous = c.execute(
+            "SELECT current_setting('enable_nestloop') nestloop,current_setting('jit') jit"
+        ).fetchone()
+        assert previous
+        c.execute("SELECT set_config('enable_nestloop','off',true),set_config('jit','off',true)")
+        ranked = c.execute(statement, (*params, gen, gen, tokens, candidate_k)).fetchall()
+        c.execute(
+            "SELECT set_config('enable_nestloop',%s,true),set_config('jit',%s,true)",
+            (previous["nestloop"], previous["jit"]),
+        )
+        return ranked
 
     @staticmethod
     def _dense(
