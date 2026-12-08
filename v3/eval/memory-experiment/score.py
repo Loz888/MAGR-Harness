@@ -7,9 +7,9 @@ import os
 import platform
 import random
 import shutil
-import sys
 import statistics
 import subprocess
+import sys
 import threading
 import time
 from collections import Counter
