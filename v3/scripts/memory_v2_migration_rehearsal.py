@@ -26,6 +26,7 @@ from pydantic import SecretStr
 from mgar_v3.coordination.engine import Engine
 from mgar_v3.domain import DomainError, digest
 from mgar_v3.evidence.artifacts import ArtifactStore
+from mgar_v3.memory.hybrid import IndexService
 from mgar_v3.settings import ROOT, Settings
 from mgar_v3.store.migrate import migrate
 
@@ -415,6 +416,14 @@ def rehearsal() -> Path:
             _, owner, key, version, _ = personal[0]
             store.delete(owner, key, version)
             assert not store.recall(owner, query="bookmark")
+            index = IndexService(restored_settings, engine=restored_engine)
+            for _ in range(10):
+                if not index.run_once():
+                    break
+            with restored_engine.transaction() as conn:
+                assert not conn.execute(
+                    "SELECT 1 FROM knowledge.memory_search_chunks WHERE memory_id=%s", (key,)
+                ).fetchone()
             assert store.get(personal[1][1], personal[1][2]).memory_id == personal[1][2]
         finally:
             restored_engine.close()
