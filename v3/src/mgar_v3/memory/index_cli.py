@@ -13,6 +13,7 @@ from mgar_v3.coordination.engine import Engine
 from mgar_v3.domain import DomainError, digest
 from mgar_v3.evidence.artifacts import ArtifactStore
 from mgar_v3.memory.hybrid import CONFIG, IndexService
+from mgar_v3.memory.search_view import public_result
 from mgar_v3.settings import Settings
 
 
@@ -52,6 +53,7 @@ def register(commands: argparse._SubParsersAction[Any]) -> None:
             sub.add_argument("--timeout-seconds", default=30, type=float)
         if name == "search":
             sub.add_argument("--query", required=True)
+            sub.add_argument("--commit", help="Retrieve records for this Git commit")
             sub.add_argument("--wait-through-revision", type=int)
             sub.add_argument("--timeout-seconds", type=float, default=5)
             sub.add_argument("--top-k", default=8, type=int)
@@ -240,9 +242,10 @@ def _run(args: argparse.Namespace, index: IndexService) -> dict[str, Any]:
         raise DomainError(
             "MEMORY_EVALUATION_SCOPE", "An evaluation query requires a generation.", 422
         )
-    return index.search_engineering(
+    result = index.search_engineering(
         args.query,
         args.top_k,
+        commit=getattr(args, "commit", None),
         evaluation_generation=args.generation,
         mode=args.mode,
         execution_mode=args.execution_mode,
@@ -251,3 +254,4 @@ def _run(args: argparse.Namespace, index: IndexService) -> dict[str, Any]:
         wait_through_revision=args.wait_through_revision,
         timeout_seconds=args.timeout_seconds,
     )
+    return public_result(result, getattr(args, "commit", None))

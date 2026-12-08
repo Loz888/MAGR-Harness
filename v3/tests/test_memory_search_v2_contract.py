@@ -153,7 +153,12 @@ def test_scope_and_mode_filter_before_bounded_candidates(engine):
         )
     assert denied.value.code == "MEMORY_SOURCE_MODE_DENIED"
     visible = index.search_engineering("needle", execution_mode="live", include_unknown=True)
-    assert {r["memory_id"] for r in visible["hits"]} == {live, unknown}
+    from mgar_v3.memory.search_view import public_result
+
+    exposed = public_result(visible, None)
+    assert {r["memory_id"]: r["requires_reverification"] for r in exposed["hits"]} == {
+        live: False, unknown: True,
+    }
     assert (
         index.search_engineering(
             "choose actor=out-of-project recorded", top_k=1, execution_mode="host"

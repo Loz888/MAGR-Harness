@@ -9,6 +9,7 @@ from pydantic import Field
 
 from mgar_v3.domain import Model
 from mgar_v3.memory.hybrid import IndexService
+from mgar_v3.memory.search_view import public_result
 from mgar_v3.settings import Settings
 
 
@@ -34,7 +35,8 @@ def register(app: FastAPI, settings: Settings, authenticated: Callable[[Request]
 
     @router.post("/search")
     def search(body: SearchInput) -> dict[str, Any]:
-        return IndexService(settings).search_engineering(**body.model_dump())
+        result = IndexService(settings).search_engineering(**body.model_dump())
+        return public_result(result, body.commit)
 
     @router.post("/index/sync")
     def sync(body: SyncInput, request: Request) -> dict[str, Any]:

@@ -48,9 +48,11 @@ def register(
     @router.post("/candidates")
     async def propose(request: Request, svc: MemoryIntelligence = dep) -> dict[str, Any]:
         # Read bounded wire bytes to detect duplicate JSON keys.
-        wire = await request.body()
-        if len(wire) > 32768:
-            raise DomainError("MEMORY_INPUT_LIMIT", "Candidate exceeds 32 KiB", 413)
+        wire = bytearray()
+        async for chunk in request.stream():
+            if len(wire) + len(chunk) > 32768:
+                raise DomainError("MEMORY_INPUT_LIMIT", "Candidate exceeds 32 KiB", 413)
+            wire.extend(chunk)
         try:
             item = CandidateInput.model_validate(extraction.strict_json(wire.decode()))
         except (ValueError, RecursionError) as exc:
