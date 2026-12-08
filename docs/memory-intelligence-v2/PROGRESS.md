@@ -110,3 +110,11 @@ make typecheck
 | MI2-12 | 在最终检索快照 `3896dbb` 从原始有序 ID 独立复算四臂 640 个 Top-5 请求。2361 个命中均有公开版本/复验标记，682 次 unknown 均需要复验。1K 持出仅 Hybrid+Reranker 达到全套预定目标。详见[独立复核](RETRIEVAL-REVIEW.md)。 |
 
 专项回执分别为 `governed/injection-budget-{1,2,3}.{log,xml}`、`governed/legacy-runner-1.xml` 与 `governed/planner-wire-1.xml`。旧 runner 的原失败位于 `full-regression/group-diagnosis-01.xml`。冻结的 1K、10K、100K、1M 规模统计、四策略运行及全仓失败重放继续分开汇总。真实生成模型调用仍为 0。
+
+## 2026-12-08 · 个人数据恢复与旧设备回归
+
+隔离源库中预置两个账号、两个租户和 3 条个人偏好。将 0063 备份恢复至随机数据库，前向迁移并用真实 BGE 构建工程与个人代。恢复后分别从各账号读取并对照原始内容 SHA，4 次错误身份读取均拒绝；工程索引中的个人 ID 为 0。删除一个账号的记忆后立即无法召回，消费索引变更后对应分块消失，另一账号仍能读取。最终冻结于 `b737b7d`，恢复库内操作未改变源库。[迁移回执](evidence/migration-rehearsal.json)
+
+长路径独立检出首轮在 model-doctor 得到 BGE_UNAVAILABLE。Linux Unix socket 的路径上限为 107 字节，本次原地址为 113 字节。修复按原临时目录和锁定模型隔离工作进程并缩短地址；真实 BGE 和重排专项 6/6。后续个人清理演练曾因脚本将 actor 数组传成 tuple，被 PostgreSQL 拒绝。改为配置合同定义的 list 后完整备份、恢复、切换和清理重跑通过。失败见 `governed/personal-migration-{2,3}.log`，通过记录见 `governed/personal-migration-4.log`。
+
+`d8a6bfc` 扩大注册工程门首轮 189 项，187 通过、2 失败、0 跳过。Python 和 Go 的设备回执显示非特权容器无法读取临时测试工作区。该次启动测试进程时使用了 0077 umask。保留私有证据目录权限，按 runner 原有 0022 文件创建模式在同一冻结源码复验，两项均通过。原始 CAS 诊断和 JUnit 在 `registered/20261208T062926Z-5642ebe9/` 与 `governed/runner-umask-repair.xml`。完整目标在后续冻结检出中重跑。
