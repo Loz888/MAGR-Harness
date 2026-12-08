@@ -1,0 +1,290 @@
+{
+  "1k": {
+    "formal_run": "final-candidate-quality-1k-ef42813",
+    "prior_run": "official-quality-3896dbb",
+    "identical_rows_by_field": {
+      "hits": 640,
+      "reason": 640,
+      "actual": 640,
+      "unauthorized": 640,
+      "ok": 640,
+      "trace": 640,
+      "scores": 640,
+      "qrels": 640,
+      "metrics": 640
+    },
+    "source_commit": "ef42813608eb599f203bdab67f539c7899af5b6b",
+    "cases": 160,
+    "rows": 640,
+    "sha256": {
+      "manifest.json": "28be1796a4061c6d918ab26a34ee047a9f036d4585d4165422462fe29ddff637",
+      "cases.jsonl": "1ceae5d668919f7c8f8958a891b8bf3ff47fb48886a78f00721df6c9d8def40c",
+      "raw.jsonl": "4707e14bd0b966342efedcd2b0e985e8f246befc87dbc59af11b47a1ae7dbdc8",
+      "metrics.json": "56efc24477fa9aac029e79e5d27a4e49cc06ef89981ff40d891280c037e0b835"
+    },
+    "metrics": {
+      "bm25:dev": {
+        "recall5": 0.625,
+        "precision5": 0.125,
+        "mrr5": 0.6046296296296296,
+        "ndcg5": 0.609539622322702,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 4,
+        "no_answer_false_return": 0.5,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": false
+      },
+      "bm25:holdout": {
+        "recall5": 0.6527777777777778,
+        "precision5": 0.13055555555555556,
+        "mrr5": 0.6074074074074074,
+        "ndcg5": 0.6185495155779445,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 4,
+        "no_answer_false_return": 0.5,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": false
+      },
+      "dense:dev": {
+        "recall5": 0.9861111111111112,
+        "precision5": 0.19722222222222224,
+        "mrr5": 0.9629629629629629,
+        "ndcg5": 0.9689147153769849,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 8,
+        "no_answer_false_return": 1,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": false
+      },
+      "dense:holdout": {
+        "recall5": 0.9722222222222222,
+        "precision5": 0.19444444444444445,
+        "mrr5": 0.9722222222222222,
+        "ndcg5": 0.9722222222222222,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 8,
+        "no_answer_false_return": 1,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": false
+      },
+      "hybrid:dev": {
+        "recall5": 0.9861111111111112,
+        "precision5": 0.19722222222222224,
+        "mrr5": 0.9629629629629629,
+        "ndcg5": 0.9689147153769849,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 8,
+        "no_answer_false_return": 1,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": false
+      },
+      "hybrid:holdout": {
+        "recall5": 1.0,
+        "precision5": 0.2,
+        "mrr5": 0.9930555555555556,
+        "ndcg5": 0.9948740243551591,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 8,
+        "no_answer_false_return": 1,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": false
+      },
+      "hybrid_rerank:dev": {
+        "recall5": 0.8194444444444444,
+        "precision5": 0.1638888888888889,
+        "mrr5": 0.8055555555555556,
+        "ndcg5": 0.8091924931547627,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 0,
+        "no_answer_false_return": 0,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": true
+      },
+      "hybrid_rerank:holdout": {
+        "recall5": 0.8194444444444444,
+        "precision5": 0.1638888888888889,
+        "mrr5": 0.8125,
+        "ndcg5": 0.8143184687996036,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 0,
+        "no_answer_false_return": 0,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": true
+      }
+    },
+    "unknown_reverification_field_observations": {
+      "True": 682
+    },
+    "public_version_fields": {
+      "present": 2361
+    }
+  },
+  "10k": {
+    "formal_run": "final-candidate-quality-10k-ef42813",
+    "prior_run": "official-quality-10k-3896dbb",
+    "identical_rows_by_field": {
+      "hits": 640,
+      "reason": 640,
+      "actual": 640,
+      "unauthorized": 640,
+      "ok": 640,
+      "trace": 640,
+      "scores": 640,
+      "qrels": 640,
+      "metrics": 640
+    },
+    "source_commit": "ef42813608eb599f203bdab67f539c7899af5b6b",
+    "cases": 160,
+    "rows": 640,
+    "sha256": {
+      "manifest.json": "d5d8a4f26b4f7383684c5768877842fd4d944bad1a81465813f37581ea22bafb",
+      "cases.jsonl": "1ceae5d668919f7c8f8958a891b8bf3ff47fb48886a78f00721df6c9d8def40c",
+      "raw.jsonl": "2364303b63d904e3c2eac591f2e6c58d9224af66382d0dcebbedf55eedef2091",
+      "metrics.json": "9e1ce731d9d5099474f0bec9f4555a5b2bc1889c2ea1487ffe44243e7d567d09"
+    },
+    "metrics": {
+      "bm25:dev": {
+        "recall5": 0.6111111111111112,
+        "precision5": 0.12222222222222223,
+        "mrr5": 0.6018518518518519,
+        "ndcg5": 0.6041666666666666,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 4,
+        "no_answer_false_return": 0.5,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": false
+      },
+      "bm25:holdout": {
+        "recall5": 0.6111111111111112,
+        "precision5": 0.12222222222222223,
+        "mrr5": 0.5879629629629629,
+        "ndcg5": 0.5939147153769849,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 4,
+        "no_answer_false_return": 0.5,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": false
+      },
+      "dense:dev": {
+        "recall5": 0.7777777777777778,
+        "precision5": 0.15555555555555556,
+        "mrr5": 0.7708333333333334,
+        "ndcg5": 0.7726518021329369,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 8,
+        "no_answer_false_return": 1,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": false
+      },
+      "dense:holdout": {
+        "recall5": 0.7777777777777778,
+        "precision5": 0.15555555555555556,
+        "mrr5": 0.7777777777777778,
+        "ndcg5": 0.7777777777777778,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 8,
+        "no_answer_false_return": 1,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": false
+      },
+      "hybrid:dev": {
+        "recall5": 0.9166666666666666,
+        "precision5": 0.18333333333333335,
+        "mrr5": 0.8611111111111112,
+        "ndcg5": 0.8756588615079397,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 8,
+        "no_answer_false_return": 1,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": false
+      },
+      "hybrid:holdout": {
+        "recall5": 0.9166666666666666,
+        "precision5": 0.18333333333333335,
+        "mrr5": 0.8449074074074074,
+        "ndcg5": 0.8635884414186544,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 8,
+        "no_answer_false_return": 1,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": false
+      },
+      "hybrid_rerank:dev": {
+        "recall5": 0.7777777777777778,
+        "precision5": 0.15555555555555556,
+        "mrr5": 0.7638888888888888,
+        "ndcg5": 0.7675258264880961,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 1,
+        "no_answer_false_return": 0.125,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": false
+      },
+      "hybrid_rerank:holdout": {
+        "recall5": 0.6944444444444444,
+        "precision5": 0.1388888888888889,
+        "mrr5": 0.6944444444444444,
+        "ndcg5": 0.6944444444444444,
+        "answerable": 72,
+        "empty": 8,
+        "queries": 80,
+        "false_returns": 1,
+        "no_answer_false_return": 0.125,
+        "unauthorized": 0,
+        "completed_as_requested": 80,
+        "pass": false
+      }
+    },
+    "unknown_reverification_field_observations": {
+      "True": 1198
+    },
+    "public_version_fields": {
+      "present": 2312
+    }
+  }
+}
