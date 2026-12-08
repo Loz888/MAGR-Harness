@@ -16,7 +16,7 @@ from mgar_v3.rag.cross_encoder import CrossEncoderReranker
 GRID = (0, -0.5, -1, -1.5, -2, -2.5)
 
 
-def run(directory, output):
+def run(directory, output, dense_path="ann"):
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     questions = [json.loads(x) for x in (directory / "cases.jsonl").read_text().splitlines()]
     dev = [q for q in questions if q["split"] == "dev"]
@@ -52,10 +52,12 @@ def run(directory, output):
         }
         for commit in {q["commit"] for q in dev}
     }
+    frozen_source = source_digest()
     dump(
         output / "manifest.json",
         dict(
-            source_digest=source_digest(),
+            source_digest=frozen_source,
+            dense_path=dense_path,
             grid=GRID,
             generation=str(generation),
             corpus_sha256=manifest["corpus_sha256"],
@@ -75,6 +77,7 @@ def run(directory, output):
                 mode="hybrid",
                 kinds=["semantic", "episodic"],
                 candidate_k=16,
+                dense_path=dense_path,
                 execution_mode="fixture",
                 include_unknown=True,
                 commit=q["commit"],
@@ -82,6 +85,8 @@ def run(directory, output):
             )
             if raw["actual_mode"] != "hybrid" or str(raw["generation_id"]) != str(generation):
                 raise ValueError("Calibration did not use the expected hybrid generation")
+            if dense_path == "exact" and raw["dense_path"] != "exact":
+                raise ValueError("Requested exact cosine comparison was not executed")
             hits = raw["hits"]
             if any(str(h["memory_id"]) not in allowed[q["commit"]] for h in hits):
                 raise ValueError("Calibration returned a record outside the labeled scope")
@@ -121,6 +126,8 @@ def run(directory, output):
         out[str(cut)] = {**means, "pass": ok}
         if selected is None and ok:
             selected = cut
+    if source_digest() != frozen_source:
+        raise ValueError("Evaluation source changed during calibration")
     dump(output / "metrics.json", dict(metrics=out, selected=selected))
 
 
@@ -128,5 +135,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("directory", type=Path)
     p.add_argument("out", type=Path)
+    p.add_argument("--dense-path", choices=("ann", "exact"), default="ann")
     a = p.parse_args()
-    run(a.directory.resolve(), a.out.resolve())
+    run(a.directory.resolve(), a.out.resolve(), a.dense_path)
