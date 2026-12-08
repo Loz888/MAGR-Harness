@@ -84,6 +84,8 @@ async function show(id) {
   field('候选状态', current.status)
   if (current.formal_status) field('正式记忆状态', current.formal_status)
   field('审批记录', current.reviews)
+  byId('neighbors').disabled = !reviewable.has(current.status) || current.source_revoked
+  byId('suggestions').textContent = ''
   byId('approve').disabled = !['conflict', 'awaiting_approval'].includes(current.status)
   byId('reject').disabled = byId('reconsider').disabled = !reviewable.has(current.status)
 }
@@ -101,6 +103,29 @@ async function decide(choice) {
   await show(current.candidate_id)
   byId('status').textContent = '当前状态 ' + current.status
 }
+
+byId('neighbors').onclick = action(async () => {
+  const candidate = current
+  const data = await request(candidatesUrl + '/' + candidate.candidate_id + '?include_merge_suggestions=true')
+  if (current !== candidate) return
+  const {status, reason, items} = data.merge_suggestions
+  const area = byId('suggestions')
+  area.replaceChildren()
+  if (status === 'unavailable') area.textContent = '语义检索不可用 · ' + reason
+  else if (status === 'ineligible') area.textContent = '当前候选不符合建议条件'
+  else if (!items.length) area.textContent = '未找到达到相似度阈值的正式记忆'
+  else {
+    area.textContent = '可比较的正式记忆'
+    const list = document.createElement('ul')
+    for (const item of items) {
+      const entry = document.createElement('li')
+      entry.textContent = item.summary_excerpt + ' · ' + item.memory_id +
+        ' · 版本 ' + item.version + ' · 余弦相似度 ' + item.cosine_similarity.toFixed(3)
+      list.append(entry)
+    }
+    area.append(list)
+  }
+})
 
 byId('scope').onsubmit = action(() => load())
 byId('more').onclick = action(() => load(true))

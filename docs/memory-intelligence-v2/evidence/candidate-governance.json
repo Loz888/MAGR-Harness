@@ -80,6 +80,33 @@
       "time_s": 81.39,
       "junit_sha256": "d585467fb2c617b0abbdf7060668fcf84e8fbac347cbb16969d07595646442a9",
       "log_sha256": "e904df93fbca8339aa69247a9113ced028f7e1ab1d0a29db8d3ae11a75614a4c"
+    },
+    "merge-01": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 20.819,
+      "junit_sha256": "425f3e1034f3ef7f44f7212aed4f8ce7405cec324a4047b89857ab3947d0ca2a",
+      "log_sha256": "777258e3149d7b6b2a67c74fd9127a26500bb11078c0ff4c5a2d6404379d6b1a"
+    },
+    "merge-fixture": {
+      "tests": 15,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 74.544,
+      "junit_sha256": "04926a5d818610ca99b8a5b15afb6e81a95b7f922aab4ed622fc03a8c7345345",
+      "log_sha256": "57c55167686f01be7f7b1f7195663404db07f255ae11e1c54146f07e46b2c749"
+    },
+    "merge-browser": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 19.769,
+      "junit_sha256": "38b5c754f9e1873ace346e51e31967ac146fc712b650aded2818d4d42d76e438",
+      "log_sha256": "decebc0bc87f9ccb6189f0b3560f1acd9162bda3d272135e180015e2ff07c8bd"
     }
   },
   "candidate_latest_union_unique_test_ids": 53,
@@ -98,5 +125,33 @@
     "Controlled provider transport only.",
     "Snapshots predating the v2 source fence do not retroactively acquire valid execution epochs.",
     "Legacy source strategies predating migration 0079 retain unknown mode and cannot receive new cross-mode credit."
-  ]
+  ],
+  "semantic_merge_suggestions": {
+    "detail_parameter": "include_merge_suggestions=true",
+    "trigger": "explicit operator or browser request",
+    "eligible": "unexpired reviewable candidate bound to its source fingerprint",
+    "target": "accepted active governed memory in same actor, project, repo, source mode, commit and kind; current generation and memory version",
+    "minimum_cosine": 0.8,
+    "request_top_k": 12,
+    "candidate_k": 32,
+    "maximum_results": 3,
+    "real_model": "BAAI/bge-m3",
+    "positive_fixture_cosine": 0.9654064199086194,
+    "observed_positive_count": 1,
+    "boundaries_verified": [
+      "other repository",
+      "other mode",
+      "other commit",
+      "opposing structured value",
+      "exact text",
+      "stale target",
+      "expired proposal",
+      "unavailable index",
+      "unavailable encoder"
+    ],
+    "formal_state_review_audit_index_change_counts_unchanged": true,
+    "browser": "Chrome/158.0.8127.108 showed the matching record and cosine before a separately authorized Owner approval",
+    "actual_generative_provider_calls": 0,
+    "quality_threshold_calibration": "not measured; suggestions only"
+  }
 }

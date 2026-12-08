@@ -68,8 +68,15 @@ def register(
         return {"candidates": svc.listing(limit, offset)}
 
     @router.get("/candidates/{candidate_id}")
-    def detail(candidate_id: UUID, svc: MemoryIntelligence = dep) -> dict[str, Any]:
-        return svc.get(candidate_id)
+    def detail(
+        candidate_id: UUID, include_merge_suggestions: bool = False, svc: MemoryIntelligence = dep
+    ) -> dict[str, Any]:
+        row = svc.get(candidate_id)
+        if include_merge_suggestions:
+            from mgar_v3.memory.merge_suggestions import suggestions
+
+            row["merge_suggestions"] = suggestions(svc, row)
+        return row
 
     @router.post("/candidates/{candidate_id}/review", dependencies=[owner])
     def review(
