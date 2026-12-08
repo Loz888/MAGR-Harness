@@ -498,3 +498,28 @@ def test_governed_adoption_origin_counts_verified_reuse_without_legacy_promotion
             "SELECT 1 FROM knowledge.memory_jobs WHERE job_type='promote'"
         ).fetchone()
         assert not conn.execute("SELECT 1 FROM knowledge.memory_active_procedures").fetchone()
+
+
+def test_managed_source_requires_owner_before_first_candidate(settings, engine):
+    _, sid = source(settings)
+    settings.memory_intelligence_enabled = True
+    with TestClient(
+        create_app(settings, engine, run_background=False),
+        base_url=ORIGIN,
+        client=("127.0.0.1", 46581),
+    ) as client:
+        endpoint = f"/api/v3/memory/sources/{sid}/revoke"
+        body = {"reason": "Source no longer applicable"}
+        token = {"X-MGAR-Token": settings.local_token.get_secret_value(), "Origin": ORIGIN}
+        assert client.post(endpoint, headers=token, json=body).status_code == 403
+        with engine.transaction() as conn:
+            assert not conn.execute("SELECT 1 FROM knowledge.review_candidates").fetchone()
+            assert not conn.execute("SELECT 1 FROM knowledge.memory_source_revocations").fetchone()
+        cookie, csrf = owners(engine)
+        client.cookies.set("reposage_session", cookie)
+        assert (
+            client.post(
+                endpoint, headers={"Origin": ORIGIN, "X-CSRF-Token": csrf}, json=body
+            ).status_code
+            == 200
+        )

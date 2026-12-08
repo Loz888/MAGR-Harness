@@ -13,6 +13,7 @@ from pydantic import Field
 from mgar_v3.domain import DomainError, Model
 from mgar_v3.memory import jobs, usage
 from mgar_v3.memory.hybrid import IndexService
+from mgar_v3.memory.search_view import public_result
 from mgar_v3.memory.store import MemoryStore
 from mgar_v3.settings import Settings
 
@@ -89,10 +90,11 @@ def register(app: FastAPI, settings: Settings, authenticated: Callable[[Request]
         timeout_seconds: Annotated[float, Query(ge=0, le=30)] = 5,
         cfg: Settings = scope_dependency,
     ) -> dict[str, Any]:
-        return IndexService(cfg).search_engineering(
+        result = IndexService(cfg).search_engineering(
             q, top_k, commit=commit, current_only=commit is not None,
             wait_through_revision=wait_through_revision, timeout_seconds=timeout_seconds
         )
+        return public_result(result, commit)
 
     @router.get("/records/{memory_id}")
     def record(
@@ -147,9 +149,14 @@ def register(app: FastAPI, settings: Settings, authenticated: Callable[[Request]
                 (source_id, *jobs.scope(cfg)),
             ).fetchone():
                 raise DomainError("MEMORY_SOURCE_NOT_FOUND", "Unknown source in this scope", 404)
-            if conn.execute(
-                "SELECT 1 FROM knowledge.review_candidates WHERE source_event_id=%s",
-                (source_id,),
+            if cfg.memory_intelligence_enabled or conn.execute(
+                "SELECT 1 WHERE EXISTS(SELECT 1 FROM knowledge.review_candidates "
+                "WHERE source_event_id=%(source)s) OR EXISTS(SELECT 1 FROM "
+                "knowledge.memory_candidate_sources WHERE source_event_id=%(source)s) OR EXISTS("
+                "SELECT 1 FROM knowledge.memory_recipe_verdicts WHERE source_event_id=%(source)s) "
+                "OR EXISTS(SELECT 1 FROM knowledge.memory_observation_recovery "
+                "WHERE source_event_id=%(source)s)",
+                {"source": source_id},
             ).fetchone():
                 if request.headers.get("origin") not in cfg.web_allowed_origins:
                     raise DomainError("ORIGIN_DENIED", "Owner origin required", 403)

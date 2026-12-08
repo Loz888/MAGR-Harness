@@ -241,11 +241,21 @@ def test_three_prebound_runs_require_scoped_owner_and_live_support(settings, eng
                     "SELECT source_event_id FROM knowledge.memory_recipe_verdicts WHERE run_id=%s",
                     (runs[0],),
                 ).fetchone()["source_event_id"]
-                conn.execute(
-                    "INSERT INTO knowledge.memory_source_revocations(source_event_id,reason) "
-                    "VALUES(%s,'test source withdrawn')",
-                    (ev,),
-                )
+            # The operator can stop automatic processing, but a supporting source
+            # still belongs to the reviewed formal recipe.
+            settings.memory_intelligence_enabled = False
+            from mgar_v3.web_access import SESSION_COOKIE
+
+            owner_cookie = client.cookies.get(SESSION_COOKIE)
+            client.cookies.clear()
+            revoke = f"/api/v3/memory/sources/{ev}/revoke?repository=octo/example"
+            reason = {"reason": "Test source withdrawn"}
+            assert client.post(revoke, json=reason).status_code == 403
+            assert count() == 3
+            client.cookies.set(SESSION_COOKIE, owner_cookie)
+            accepted = client.post(revoke, headers=headers, json=reason)
+            assert accepted.status_code == 200, accepted.text
+            with engine.transaction() as conn:
                 assert not conn.execute(
                     "SELECT 1 FROM knowledge.memory_active_procedures WHERE memory_id=%s",
                     (review.json()["formal_id"],),
