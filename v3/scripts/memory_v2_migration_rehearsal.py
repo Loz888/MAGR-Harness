@@ -386,7 +386,7 @@ def rehearsal() -> Path:
         restored_settings = settings.model_copy(update={
             "database_url": SecretStr(dst_dsn), "artifact_root": restored_path,
             "project_id": SCOPE[0], "repository": SCOPE[1], "local_actor": SCOPE[2],
-            "allowed_actors": (SCOPE[2],), "memory_retrieval_mode": "hybrid",
+            "allowed_actors": [SCOPE[2]], "memory_retrieval_mode": "hybrid",
         })
         restored_engine = Engine(restored_settings, restored_cas)
         denied_reads = 0
