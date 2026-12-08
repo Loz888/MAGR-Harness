@@ -50,6 +50,7 @@ def aggregate(rows):
                 unauthorized=sum(len(r["unauthorized"]) for r in group),
                 false_returns5=sum(bool(r["ids"][:5]) for r in no),
                 false_returns10=sum(bool(r["ids"]) for r in no),
+                requested_mode_false_returns=sum(bool(r["ids"]) for r in no if r["ok"]),
                 errors=dict(Counter(r.get("reason") or "invalid" for r in group if not r["ok"])),
                 dense_paths=dict(Counter(r.get("dense_path") or "none" for r in group)),
             )
@@ -151,6 +152,10 @@ def run(source, target, workers, resume, inventory_only):
         candidate_k=16,
         requested_top_k=10,
         prior_top5_gate="separate direct top-5 requests",
+        failure_credit=(
+            "Unavailable, degraded and unauthorized requests score zero for positives. "
+            "Raw returned IDs and negative false returns remain observable."
+        ),
         measured_cutoffs=[5, 10],
         cutoff5="first five of this actual top-10 request",
         workers=workers,
@@ -251,13 +256,14 @@ def run(source, target, workers, resume, inventory_only):
                 actual=None,
                 reason=getattr(e, "code", None) or getattr(e, "sqlstate", None) or type(e).__name__,
             )
+        credited = row["ids"] if row["ok"] and not row["unauthorized"] else []
         row.update(
             seconds=time.monotonic() - start,
             grades={
                 k: v
                 for n in (5, 10)
                 if q["qrels"]
-                for k, v in grades(row["ids"], q["qrels"], n).items()
+                for k, v in grades(credited, q["qrels"], n).items()
             },
         )
         return row
