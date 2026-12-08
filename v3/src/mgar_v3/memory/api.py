@@ -49,27 +49,33 @@ def register(app: FastAPI, settings: Settings, authenticated: Callable[[Request]
 
     @router.get("/status")
     def status(request: Request, cfg: Settings = scope_dependency) -> dict[str, Any]:
-        with jobs.connect(cfg) as conn:
+        with request.app.state.engine.transaction() as conn:
             candidates = conn.execute(
-                "SELECT c.candidate_id,c.status,c.reason,p.memory_id,m.status lifecycle,"
-                "c.payload->>'proposed_kind' kind, CASE WHEN m.status='active' AND EXISTS("
+                "WITH latest AS ("
+                "SELECT candidate_id,status,array_to_string(issues,',') reason,formal_id memory_id,"
+                "kind,created_at,risk,revision,source_event_id FROM knowledge.review_candidates "
+                "WHERE (project_id,repository,actor)=(%s,%s,%s) UNION ALL "
+                "SELECT c.candidate_id,c.status,c.reason,p.memory_id,c.payload->>'proposed_kind',"
+                "s.created_at,NULL,NULL,s.source_event_id FROM knowledge.memory_candidates c JOIN "
+                "knowledge.memory_jobs j USING(job_id) JOIN knowledge.memory_source_events s "
+                "USING(source_event_id) LEFT JOIN "
+                "knowledge.memory_payloads_v2 p USING(candidate_id) "
+                "WHERE (s.project_id,s.repository,s.actor)=(%s,%s,%s) "
+                "ORDER BY created_at DESC,candidate_id LIMIT 50) "
+                "SELECT c.*,m.status lifecycle,CASE WHEN m.status='active' AND EXISTS("
                 "SELECT 1 FROM knowledge.memory_search_documents d JOIN "
                 "knowledge.memory_index_generations g USING(generation_id) JOIN "
                 "knowledge.memory_index_sources a ON a.memory_id=d.memory_id AND "
                 "a.namespace=g.namespace AND a.version=d.version WHERE g.state='active' AND "
-                "d.memory_id=m.memory_id) THEN 'indexed' ELSE 'pending' END index_state "
-                "FROM knowledge.memory_candidates c JOIN knowledge.memory_jobs j USING(job_id) "
-                "JOIN knowledge.memory_source_events s USING(source_event_id) LEFT JOIN "
-                "knowledge.memory_payloads_v2 p USING(candidate_id) LEFT JOIN "
-                "knowledge.memory_records m ON m.memory_id=p.memory_id WHERE "
-                "(s.project_id,s.repository,s.actor)=(%s,%s,%s) "
-                "ORDER BY s.created_at DESC,c.ordinal,c.candidate_id LIMIT 50",
-                jobs.scope(cfg),
+                "d.memory_id=c.memory_id) THEN 'indexed' ELSE 'pending' END index_state "
+                "FROM latest c LEFT JOIN knowledge.memory_records m USING(memory_id) "
+                "ORDER BY c.created_at DESC,c.candidate_id",
+                (*jobs.scope(cfg), *jobs.scope(cfg)),
             ).fetchall()
         return {
             "workers": request.app.state.memory_consumer.health,
             "repository": cfg.repository,
-            "index": IndexService(cfg).status(),
+            "index": IndexService(cfg, engine=request.app.state.engine).status(),
             "jobs": jobs.job_status(cfg),
             "recent_candidates": candidates,
         }
@@ -87,22 +93,33 @@ def register(app: FastAPI, settings: Settings, authenticated: Callable[[Request]
         )
 
     @router.get("/records/{memory_id}")
-    def record(memory_id: UUID, cfg: Settings = scope_dependency) -> dict[str, Any]:
+    def record(
+        memory_id: UUID, request: Request, cfg: Settings = scope_dependency
+    ) -> dict[str, Any]:
         item = MemoryStore(cfg).get(memory_id, include_inactive=True)
-        with jobs.connect(cfg) as conn:
-            source = conn.execute(
-                "SELECT s.source_type,s.source_hash,s.source_event_id FROM "
-                "knowledge.memory_payloads_v2 p JOIN knowledge.memory_source_events s "
-                "USING(source_event_id) WHERE memory_id=%s AND "
-                "(s.project_id,s.repository,s.actor)=(%s,%s,%s)",
-                (memory_id, *jobs.scope(cfg)),
-            ).fetchone()
+        with request.app.state.engine.transaction() as conn:
+            sources = conn.execute(
+                "SELECT s.source_type,s.source_hash,s.source_event_id,b.candidate_id "
+                "FROM (SELECT x.candidate_id,x.source_event_id FROM "
+                "knowledge.memory_candidate_sources x WHERE x.memory_id=%s UNION ALL "
+                "SELECT p.candidate_id,p.source_event_id FROM knowledge.memory_payloads_v2 p "
+                "WHERE p.memory_id=%s) b JOIN "
+                "knowledge.memory_source_events s USING(source_event_id) "
+                "WHERE (s.project_id,s.repository,s.actor)=(%s,%s,%s) "
+                "ORDER BY s.created_at,s.source_event_id LIMIT 100",
+                (memory_id, memory_id, *jobs.scope(cfg)),
+            ).fetchall()
             events = conn.execute(
                 "SELECT stage,recorded_at,request_hash,action_id,harness_action_id,outcome FROM "
                 "knowledge.memory_usage_events WHERE memory_id=%s ORDER BY usage_id DESC LIMIT 100",
                 (memory_id,),
             ).fetchall()
-        return {"record": item.model_dump(mode="json"), "source": source, "usage": events}
+        return {
+            "record": item.model_dump(mode="json"),
+            "source": sources[0] if sources else None,
+            "sources": sources,
+            "usage": events,
+        }
 
     @router.get("/records/{memory_id}/lineage")
     def lineage(memory_id: UUID, cfg: Settings = scope_dependency) -> dict[str, Any]:
@@ -113,14 +130,32 @@ def register(app: FastAPI, settings: Settings, authenticated: Callable[[Request]
         return MemoryStore(cfg).revoke(memory_id, body.reason)
 
     @router.post("/sources/{source_id}/revoke")
-    def revoke_source(source_id: UUID, body: RevokeInput, cfg: Settings = scope_dependency) -> Any:
-        with jobs.connect(cfg) as conn:
+    def revoke_source(
+        source_id: UUID, body: RevokeInput, request: Request, cfg: Settings = scope_dependency
+    ) -> Any:
+        from mgar_v3.memory.intelligence import assert_owner, sensitive
+        from mgar_v3.web_access import SESSION_COOKIE
+
+        if sensitive(body.reason):
+            raise DomainError("MEMORY_REASON_REJECTED", "Unsafe audit reason", 422)
+        with request.app.state.engine.transaction() as conn:
             if not conn.execute(
                 "SELECT 1 FROM knowledge.memory_source_events WHERE source_event_id=%s "
                 "AND (project_id,repository,actor)=(%s,%s,%s) FOR UPDATE",
                 (source_id, *jobs.scope(cfg)),
             ).fetchone():
                 raise DomainError("MEMORY_SOURCE_NOT_FOUND", "Unknown source in this scope", 404)
+            if conn.execute(
+                "SELECT 1 FROM knowledge.review_candidates WHERE source_event_id=%s",
+                (source_id,),
+            ).fetchone():
+                if request.headers.get("origin") not in cfg.web_allowed_origins:
+                    raise DomainError("ORIGIN_DENIED", "Owner origin required", 403)
+                assert_owner(
+                    conn,
+                    request.cookies.get(SESSION_COOKIE, ""),
+                    request.headers.get("X-CSRF-Token", ""),
+                )
             conn.execute(
                 "INSERT INTO knowledge.memory_source_revocations(source_event_id,reason) "
                 "VALUES(%s,%s) ON CONFLICT DO NOTHING",

@@ -225,6 +225,7 @@ class MemoryStore:
         self._authorize_draft(draft, actor)
         new_id = uuid4()
         with self._connection() as conn:
+            self._require_legacy_lifecycle(conn, memory_id)
             old_row = self._fetch(conn, memory_id)
             old = self._record(conn, old_row)
             self._authorize_record(old, actor)
@@ -253,6 +254,7 @@ class MemoryStore:
         with self._connection() as conn:
             record = self._record(conn, self._fetch(conn, memory_id))
             self._authorize_record(record, actor)
+            self._require_legacy_lifecycle(conn, memory_id)
             if record.status in _TERMINAL:
                 raise _transition_invalid(f"{record.status} memory cannot be revoked")
             updated = conn.execute(
@@ -273,6 +275,7 @@ class MemoryStore:
         with self._connection() as conn:
             record = self._record(conn, self._fetch(conn, memory_id))
             self._authorize_record(record, actor)
+            self._require_legacy_lifecycle(conn, memory_id)
             if record.status == "stale":
                 return record
             if record.status in _TERMINAL:
@@ -400,7 +403,19 @@ class MemoryStore:
             raise _not_found()
         return row
 
+    @staticmethod
+    def _require_legacy_lifecycle(conn: Connection, memory_id: UUID) -> None:
+        if conn.execute(
+            "SELECT 1 FROM knowledge.review_candidates WHERE formal_id=%s AND status='accepted'",
+            (memory_id,),
+        ).fetchone():
+            raise DomainError(
+                "MEMORY_OWNER_REQUIRED", "Use the governed lifecycle endpoint for this memory", 403
+            )
+
     def _direct_draft(self, conn: Connection, draft: MemoryDraft) -> MemoryDraft:
+        if self.settings.memory_intelligence_enabled:
+            raise DomainError("MEMORY_GOVERNANCE_REQUIRED","Use the governed candidate writer",403)
         self._check_references(conn, draft)
         if draft.memory_kind == "procedural":
             raise DomainError(

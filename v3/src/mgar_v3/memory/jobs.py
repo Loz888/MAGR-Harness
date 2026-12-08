@@ -325,6 +325,10 @@ def admit(
     result: extraction.Extraction,
     summaries: list[str],
 ) -> None:
+    if settings.memory_intelligence_enabled:
+        raise DomainError(
+            "MEMORY_GOVERNANCE_REQUIRED", "Use the Engine-governed candidate writer", 403
+        )
     seen: set[str] = set()
     for ordinal, proposal in enumerate(result.candidates):
         candidate_hash = digest(proposal.model_dump(mode="json"))
@@ -486,26 +490,18 @@ def _process_claimed(settings: Settings, job: Row, send: extraction.Send) -> boo
                 assess_source(conn, row, ArtifactStore(settings.artifact_root))
                 schedule_promotions(conn, settings, row["run_id"])
         if job["job_type"] == "promote":
-            from mgar_v3.memory.usage import promotion_input
-
-            env.update(promotion_input(settings, job))
+            raise DomainError(
+                "MEMORY_OWNER_REVIEW_REQUIRED",
+                "Submit the recipe to the pre-bound validation and Owner review workflow",
+                403,
+            )
         answer = result(job, settings, env, send)
         store = ArtifactStore(settings.artifact_root)
         summaries = [store.put(c.summary.encode()) for c in answer.candidates]
-        validation: Row = {}
-        if job["job_type"] == "promote":
-            from mgar_v3.memory.usage import validate_candidate
-
-            validation = validate_candidate(settings, job, env, answer)
         with connect(settings) as conn:
             owned(conn, job)
             row = source(conn, job, settings)
-            if job["job_type"] == "promote":
-                from mgar_v3.memory.usage import admit_promotion
-
-                admit_promotion(conn, settings, job, row, env, answer, validation)
-            else:
-                admit(conn, settings, job, row, env, answer, summaries)
+            admit(conn, settings, job, row, env, answer, summaries)
             conn.execute(
                 "UPDATE knowledge.memory_jobs SET status='completed',reason=NULL WHERE job_id=%s",
                 (job["job_id"],),

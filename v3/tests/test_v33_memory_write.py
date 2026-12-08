@@ -309,20 +309,19 @@ def test_a03_finding_becomes_a_scoped_candidate(
     assert failed.outcome == "failure"
 
 
-def test_semantic_knowledge_accepts_validated_sources(
+def test_semantic_knowledge_routes_validated_sources_to_owner_review(
     settings: Settings, artifacts: dict[str, str], writer: MemoryWriter
 ):
     candidate = _semantic_candidate(settings, artifacts)
     validation = writer.validate(candidate)
     assert validation.accepted is True
-    assert validation.requires_confirmation is False
-    assert validation.auto_confirmable
-    record = writer.write(candidate)
-    assert _count(settings) == 1
-    assert record.status == "active"
-    assert record.memory_kind == "semantic"
-    assert isinstance(record.detail, SemanticDetail)
-    assert record.detail.object_value == "event_id"
+    assert validation.requires_confirmation
+    assert not validation.auto_confirmable
+    for attestation in (None, _confirmation(candidate)):
+        with pytest.raises(DomainError) as exc:
+            writer.write(candidate, confirmation=attestation)
+        assert exc.value.code == "MEMORY_OWNER_REVIEW_REQUIRED"
+    assert _count(settings) == 0
 
 
 def test_procedural_recipe_cannot_activate_through_legacy_writer(
@@ -359,7 +358,7 @@ def test_procedural_recipe_cannot_activate_through_legacy_writer(
     assert _count(settings) == 0
 
 
-def test_high_risk_tag_does_not_impose_confirmation(
+def test_high_risk_cannot_be_activated_by_legacy_confirmation(
     settings: Settings, artifacts: dict[str, str], writer: MemoryWriter
 ):
     ticket_id, run_id = _scope(settings)
@@ -381,10 +380,12 @@ def test_high_risk_tag_does_not_impose_confirmation(
         provenance="human",
         high_risk=True,
     )
-    assert writer.validate(candidate).requires_confirmation is False
-    record = writer.write(candidate)
-    assert _count(settings) == 1
-    assert record.status == "active"
+    assert writer.validate(candidate).requires_confirmation
+    for attestation in (None, _confirmation(candidate)):
+        with pytest.raises(DomainError) as exc:
+            writer.write(candidate, confirmation=attestation)
+        assert exc.value.code == "MEMORY_OWNER_REVIEW_REQUIRED"
+    assert _count(settings) == 0
 
 
 def test_confirmation_must_be_external_and_digest_bound(

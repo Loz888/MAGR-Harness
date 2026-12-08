@@ -10,12 +10,11 @@ from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
 
+from mgar_v3.coordination.engine import Engine
 from mgar_v3.domain import DomainError, digest
 from mgar_v3.evidence.artifacts import ArtifactStore
 from mgar_v3.memory import extraction
 from mgar_v3.memory.jobs import Connection, Row, connect, scope
-from mgar_v3.memory.model import MemoryDraft, ProceduralDetail
-from mgar_v3.memory.store import MemoryStore
 from mgar_v3.settings import Settings
 
 # The built-in verifier can independently evaluate this read-only primitive.
@@ -136,13 +135,20 @@ def _event(
 
 
 def retrieved(
-    settings: Settings, run_id: UUID, bindings: dict[UUID, Row], query: str
+    settings: Settings,
+    run_id: UUID,
+    bindings: dict[UUID, Row],
+    query: str,
+    *,
+    engine: Engine | None = None,
 ) -> dict[UUID, str]:
     events: dict[UUID, str] = {}
     if not bindings:
         return events
     operation = str(uuid4())
-    with connect(settings) as conn:
+    if engine is None and settings.memory_intelligence_enabled:
+        raise DomainError("MEMORY_ENGINE_REQUIRED", "Retrieval receipt requires the task Engine")
+    with engine.transaction() if engine else connect(settings) as conn:
         run = run_scope(conn, run_id)
         for mid, ref in bindings.items():
             mem = _readable(conn, run, mid)
@@ -206,7 +212,13 @@ def readable_hit(conn: Connection, run: Row, run_id: UUID, note: Row) -> tuple[R
 
 
 def sent_memories(
-    settings: Settings, run_id: UUID, body: Row, *, call: UUID | None = None, decision: Any = None
+    settings: Settings,
+    run_id: UUID,
+    body: Row,
+    *,
+    call: UUID | None = None,
+    decision: Any = None,
+    engine: Engine | None = None,
 ) -> None:
     data = json.loads(body["messages"][1]["content"])
     notes = [*data.get("relevant_memories", []), *data.get("known_failures", [])]
@@ -215,7 +227,9 @@ def sent_memories(
     request = hashlib.sha256(
         json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
     ).hexdigest()
-    with connect(settings) as conn:
+    if engine is None and settings.memory_intelligence_enabled:
+        raise DomainError("MEMORY_ENGINE_REQUIRED", "Model receipt requires the task Engine")
+    with engine.transaction() if engine else connect(settings) as conn:
         run = run_scope(conn, run_id)
         for note in notes:
             mid = UUID(note["memory_id"])
@@ -652,60 +666,8 @@ def admit_promotion(
     answer: extraction.Extraction,
     validation: Row,
 ) -> None:
-    attempt = conn.execute(
-        "SELECT p.*,s.lineage_id FROM knowledge.memory_promotion_attempts p JOIN "
-        "knowledge.memory_strategies s USING(lineage_id) WHERE p.support_hash=%s FOR UPDATE OF s,p",
-        (job["input_hash"],),
-    ).fetchone()
-    if not attempt or _eligibility(conn, settings, attempt["lineage_id"])[1] != job["input_hash"]:
-        raise DomainError("PROMOTION_EVIDENCE_CHANGED", "Support set changed during generation")
-    candidate_hash = digest(answer.model_dump(mode="json"))
-    conn.execute(
-        "UPDATE knowledge.memory_promotion_attempts SET candidate=%s,candidate_hash=%s,"
-        "validation_receipts=%s WHERE attempt_id=%s",
-        (Jsonb(answer.model_dump()), candidate_hash, Jsonb(validation), attempt["attempt_id"]),
-    )
-    if validation["candidate_hash"] != candidate_hash or not validation.get("artifact"):
-        return
-    if conn.execute(
-        "SELECT 1 FROM knowledge.memory_promotion_attempts WHERE lineage_id=%s AND status='active'",
-        (attempt["lineage_id"],),
-    ).fetchone():
-        return
-    artifact = validation["artifact"]
-    conn.execute(
-        "INSERT INTO app.artifacts VALUES (%s,%s,now()) ON CONFLICT DO NOTHING",
-        (artifact, validation["byte_count"]),
-    )
-    draft = MemoryDraft(
-        memory_kind="procedural",
-        project_id=row["project_id"],
-        repository=row["repository"],
-        actor=row["actor"],
-        scope="commit",
-        commit=row["commit_sha"],
-        summary_hash=artifact,
-        subject_key="method:" + attempt["lineage_id"] + ":" + candidate_hash[:12],
-        detail=ProceduralDetail(task_key=attempt["lineage_id"], recipe_hash=artifact),
-        verification_status="supported",
-        artifact_hashes=[artifact],
-    )
-    child = uuid4()
-    MemoryStore(settings)._insert(conn, child, draft)
-    candidate = conn.execute(
-        "INSERT INTO knowledge.memory_candidates(job_id,ordinal,payload,status) "
-        "VALUES(%s,0,%s,'accepted') RETURNING candidate_id",
-        (job["job_id"], Jsonb(validation["payload"])),
-    ).fetchone()
-    assert candidate
-    conn.execute(
-        "INSERT INTO knowledge.memory_payloads_v2 VALUES (%s,%s,%s,%s)",
-        (child, candidate["candidate_id"], row["source_event_id"], Jsonb(validation["payload"])),
-    )
-    conn.execute(
-        "UPDATE knowledge.memory_promotion_attempts SET status='active',child_id=%s "
-        "WHERE attempt_id=%s",
-        (child, attempt["attempt_id"]),
+    raise DomainError(
+        "MEMORY_OWNER_REVIEW_REQUIRED", "Procedural activation requires exact Owner review", 403
     )
 
 

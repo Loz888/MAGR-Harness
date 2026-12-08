@@ -240,7 +240,7 @@ def _read(settings, rid, path, *, matched=True):
             )
 
 
-def _dispatch(settings, rid, episode, path):
+def _dispatch(settings, rid, episode, path, engine):
     with jobs.connect(settings) as conn:
         call_id = uuid4()
         conn.execute(
@@ -253,7 +253,7 @@ def _dispatch(settings, rid, episode, path):
 
     from mgar_v3.memory.hybrid import IndexService
 
-    index = IndexService(settings, Encoder())
+    index = IndexService(settings, Encoder(), engine=engine)
     if not index.status()["generation_id"]:
         build(index)
     trace = index.search_engineering("runtime", commit=COMMIT)
@@ -266,7 +266,7 @@ def _dispatch(settings, rid, episode, path):
             "chunk_hash": hit["content_hash"],
         }
     }
-    receipt = usage.retrieved(settings, rid, refs, "runtime")[episode]
+    receipt = usage.retrieved(settings, rid, refs, "runtime", engine=engine)[episode]
     body = {
         "messages": [
             {"role": "system", "content": "test"},
@@ -294,11 +294,11 @@ def _dispatch(settings, rid, episode, path):
             "memory_adoptions": [{"memory_id": str(episode), "tool_index": 0}],
         }
     )
-    usage.sent_memories(settings, rid, body, call=call_id, decision=decision)
+    usage.sent_memories(settings, rid, body, call=call_id, decision=decision, engine=engine)
 
 
 @pytest.mark.parametrize("path", ["README.md", "docs/runtime.md", "docs/compat.md"])
-def test_derive_independently_validated_method_and_propagate_revocation(settings, transport, path):
+def test_legacy_reuse_cannot_activate_procedure_without_owner(settings, transport, path, engine):
     first = _run(settings, "read original documentation")
     _read(settings, first, path)
     _verdict(settings, first)
@@ -309,7 +309,7 @@ def test_derive_independently_validated_method_and_propagate_revocation(settings
         ).fetchone()["memory_id"]
     for i in range(2):
         rid = _run(settings, f"independent compatibility check {i}")
-        _dispatch(settings, rid, episode, path)
+        _dispatch(settings, rid, episode, path, engine)
         _read(settings, rid, path)
         _verdict(settings, rid)
         assert jobs.process_one(settings, send=transport(lambda env: []))
@@ -317,40 +317,15 @@ def test_derive_independently_validated_method_and_propagate_revocation(settings
         with jobs.connect(settings) as conn:
             assert not conn.execute("SELECT * FROM knowledge.memory_active_procedures").fetchone()
 
-    def derive(env):
-        support = env["support_cases"]
-        return [
-            {
-                **_proposal(env),
-                "proposed_kind": "procedural",
-                "method": {
-                    "purpose": FACT,
-                    "preconditions": ["document_available", "pinned_version"],
-                    "steps": [
-                        {
-                            "step_id": "inspect",
-                            "action": "read_document",
-                            "argument": path,
-                            "expected_observation": "loaded",
-                            "source_event": support[0]["support_event"],
-                        },
-                        {
-                            "step_id": "verify",
-                            "action": "find_quote",
-                            "argument": FACT,
-                            "expected_observation": "found",
-                            "source_event": support[1]["support_event"],
-                        },
-                    ],
-                    "success_checks": ["found"],
-                    "stop_conditions": ["missing_quote", "missing_source"],
-                },
-            }
-        ]
+    def forbidden_dispatch(*args):
+        pytest.fail("Legacy promotion dispatched a model without a review-bound recipe")
 
-    assert jobs.process_one(settings, send=transport(derive), job_type="promote")
+    assert jobs.process_one(settings, send=forbidden_dispatch, job_type="promote")
     with jobs.connect(settings) as conn:
-        assert conn.execute("SELECT * FROM knowledge.memory_active_procedures").fetchone()
+        assert not conn.execute("SELECT * FROM knowledge.memory_active_procedures").fetchone()
+        assert conn.execute(
+            "SELECT reason FROM knowledge.memory_jobs WHERE job_type='promote'"
+        ).fetchone()["reason"] == "MEMORY_OWNER_REVIEW_REQUIRED"
         assert (
             conn.execute(
                 "SELECT status FROM knowledge.memory_records WHERE memory_id=%s", (episode,)
@@ -364,12 +339,9 @@ def test_derive_independently_validated_method_and_propagate_revocation(settings
             (rid,),
         )
         assert not conn.execute("SELECT * FROM knowledge.memory_active_procedures").fetchone()
-        assert (
-            conn.execute(
-                "SELECT status FROM knowledge.memory_records WHERE memory_kind='procedural'"
-            ).fetchone()["status"]
-            == "stale"
-        )
+        assert not conn.execute(
+            "SELECT * FROM knowledge.memory_records WHERE memory_kind='procedural'"
+        ).fetchone()
 
 
 @pytest.mark.parametrize(
@@ -483,7 +455,7 @@ def test_semantic_conflict_stays_quarantined_on_third_source(settings, transport
         )
 
 
-def test_retries_case_duplicates_retroactive_claim_and_counterexample(settings, transport):
+def test_retries_case_duplicates_retroactive_claim_and_counterexample(settings, transport, engine):
     path = "docs/runtime.md"
     first = _run(settings, "root")
     _read(settings, first, path)
@@ -503,7 +475,7 @@ def test_retries_case_duplicates_retroactive_claim_and_counterexample(settings, 
         rid = _run(settings, task, parent=parent)
         if late:
             _read(settings, rid, path, matched=matched)
-        _dispatch(settings, rid, episode, path)
+        _dispatch(settings, rid, episode, path, engine)
         if not late:
             _read(settings, rid, path, matched=matched)
         _verdict(settings, rid, "checked expected text", passed=True)
@@ -512,7 +484,7 @@ def test_retries_case_duplicates_retroactive_claim_and_counterexample(settings, 
     assert usage.lineage(settings, episode)["counterevidence_count"] == 1
     for task in ["second independent success", "third independent success"]:
         rid = _run(settings, task)
-        _dispatch(settings, rid, episode, path)
+        _dispatch(settings, rid, episode, path, engine)
         _read(settings, rid, path)
         _verdict(settings, rid)
         jobs.process_one(settings, send=transport(lambda env: []))

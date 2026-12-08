@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 
 import httpx
-from pydantic import Field, ValidationError
+from pydantic import Field
 
 from mgar_v3.domain import DomainError, Model, digest
 from mgar_v3.live import Authorization
@@ -49,7 +49,8 @@ class Method(Model):
 
 
 class Proposal(Model):
-    proposed_kind: Literal["episodic", "semantic", "procedural"]
+    proposed_kind: Literal["working", "episodic", "semantic", "procedural"]
+    subject_key: Annotated[str, Field(pattern=r"^[a-zA-Z0-9][\w./:#-]{0,119}$")] | None = None
     summary: Text
     facts: list[Fact] = Field(min_length=1, max_length=16)
     outcome: Literal["success", "failure", "inconclusive"]
@@ -60,7 +61,7 @@ class Proposal(Model):
 class Extraction(Model):
     schema_version: Literal["memory-extraction-v2"]
     source_event_hash: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
-    candidates: list[Proposal] = Field(max_length=16)
+    candidates: list[Proposal] = Field(max_length=8)
 
 
 class ModelProfile(Model):
@@ -191,17 +192,36 @@ def dispatch(settings: Settings, body: dict[str, Any]) -> Reply:
         )
 
 
+def strict_json(content: str) -> Any:
+    def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        value: dict[str, Any] = {}
+        for key, item in pairs:
+            if key in value:
+                raise ValueError("Duplicate JSON key")
+            value[key] = item
+        return value
+
+    def invalid(_: str) -> Any:
+        raise ValueError("Invalid nonfinite JSON value")
+
+    return json.loads(content, object_pairs_hook=unique, parse_constant=invalid)
+
+
 def parse_reply(content: str, source_hash: str) -> Extraction:
     if (
-        len(content.encode()) > 65536
+        len(content.encode()) > 32768
         or contains_memory_secret(content)
         or unsafe_memory_text(content)
     ):
         raise DomainError("MEMORY_UNSAFE_RESULT", "Output withheld", 422)
     try:
-        result = Extraction.model_validate_json(content)
-    except ValidationError as exc:
+        value = strict_json(content)
+        result = Extraction.model_validate(value, strict=True)
+    except (ValueError, RecursionError) as exc:
         raise DomainError("MEMORY_INVALID_RESULT", "Output schema failed", 422) from exc
+    decoded = json.dumps(result.model_dump(mode="json"), ensure_ascii=False)
+    if contains_memory_secret(decoded) or unsafe_memory_text(decoded):
+        raise DomainError("MEMORY_UNSAFE_RESULT", "Decoded output withheld", 422)
     if result.source_event_hash != source_hash:
         raise DomainError("MEMORY_SOURCE_MISMATCH", "Wrong source digest", 422)
     return result

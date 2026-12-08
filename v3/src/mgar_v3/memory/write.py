@@ -355,7 +355,9 @@ class MemoryWriter:
         if candidate.memory_kind == "procedural":
             issues.append(CandidateIssue(code="PROMOTION_REQUIRED",
                                          message="Procedures require isolated validation"))
-        requires_confirmation = False
+        requires_confirmation = candidate.high_risk or candidate.memory_kind == "semantic" or (
+            candidate.memory_kind != "procedural" and candidate.provenance in {"inferred", "human"}
+        )
         accepted = not issues
         return CandidateValidation(
             candidate_id=candidate.candidate_id,
@@ -375,11 +377,13 @@ class MemoryWriter:
         validation = self.validate(candidate, actor=actor)
         if not validation.accepted:
             codes = ",".join(sorted({issue.code for issue in validation.issues}))
-            raise DomainError(
-                "MEMORY_CANDIDATE_REJECTED", f"candidate rejected: {codes}", 422
-            )
+            raise DomainError("MEMORY_CANDIDATE_REJECTED", f"candidate rejected: {codes}", 422)
         if confirmation is not None:
             self._check_confirmation(candidate, confirmation)
+        if validation.requires_confirmation or self.settings.memory_intelligence_enabled:
+            raise DomainError(
+                "MEMORY_OWNER_REVIEW_REQUIRED", "Submit this proposal to governed review", 403
+            )
         draft = candidate.to_draft()
         # The legacy envelope is caller-authored. Reference existence establishes
         # attribution but cannot attest a natural-language success claim.
