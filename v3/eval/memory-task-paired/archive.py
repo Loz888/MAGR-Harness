@@ -232,7 +232,8 @@ def package(path):
     (path / "report.md").write_text(
         f"# {name}\n\n固定候选为 `{runtime}`。"
         f"计划 {len(cases)} 个任务。"
-        f"每题四种策略，各执行一次。本轮实际完成 {len(rows)} 个任务策略单元，通过 {len(rows) - len(failed)} 个。\n\n"
+        f"每题四种策略，各执行一次。本轮实际完成 {len(rows)} 个任务策略单元，"
+        f"通过 {len(rows) - len(failed)} 个。\n\n"
         "逐次结果见 raw.jsonl，原有 tasks.jsonl 的字节与哈希保留。"
         "逐条件配对、描述性区间、受控调用、工具预算和延迟见 metrics.json。"
         "真实生成模型调用与真实业务质量均未运行。\n\n"
