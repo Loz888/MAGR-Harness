@@ -1,7 +1,6 @@
 """PG, pgvector and the actual proposal HTTP boundary for advisory semantic matches."""
 
-import os
-
+import pytest
 from fastapi.testclient import TestClient
 from test_memory_candidate_governance import ORIGIN, PREFIX, binding, owners, proposed
 from test_mi2_admission import _run, _verdict
@@ -13,7 +12,8 @@ from mgar_v3.memory.intelligence import MemoryIntelligence
 from mgar_v3.memory.intelligence_models import LifecycleInput, ReviewInput
 
 
-def test_scoped_dense_suggestions_are_read_only(settings, engine, monkeypatch):
+@pytest.mark.parametrize("use_real", [False, True], ids=["fixture-encoder", "pinned-bge-m3"])
+def test_scoped_dense_suggestions_are_read_only(settings, engine, monkeypatch, use_real):
     from mi2_index_fixtures import Encoder
 
     class SameVector(Encoder):
@@ -22,7 +22,6 @@ def test_scoped_dense_suggestions_are_read_only(settings, engine, monkeypatch):
         def _encode(self, texts):
             return super()._encode(["same vector"] * len(texts))
 
-    use_real = os.environ.get("MGAR_TEST_REAL_BGE") == "1"
     index = IndexService(settings, None if use_real else SameVector(), engine=engine)
     monkeypatch.setattr(merge_suggestions, "IndexService", lambda *a, **k: index)
     svc = MemoryIntelligence(engine, settings)

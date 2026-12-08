@@ -2425,6 +2425,7 @@
     },
     "tests": [
       "tests/test_memory_candidate_governance.py",
+      "tests/test_memory_merge_suggestions.py",
       "tests/test_mi2_index.py"
     ],
     "timeout_seconds": 1800
@@ -2550,6 +2551,7 @@
       "tests/mi2_bge_acceptance.py",
       "tests/test_general_agent_ga10.py",
       "tests/test_memory_candidate_governance.py",
+      "tests/test_memory_merge_suggestions.py",
       "tests/test_memory_search_v2_contract.py",
       "tests/test_mi2_admission.py",
       "tests/test_mi2_contract.py",
