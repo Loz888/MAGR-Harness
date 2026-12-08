@@ -191,8 +191,8 @@ def test_doctor_distinguishes_credentials_sandbox_network_and_configuration(
         "sandbox": "SANDBOX_LOCK_MISSING",
         "network": "NETWORK_ACCESS_DENIED",
     }
-    monkeypatch.delenv("MGAR_V3_DATABASE_URL")
-    monkeypatch.delenv("MGAR_V3_LOCAL_TOKEN")
+    monkeypatch.delenv("MGAR_V3_DATABASE_URL", raising=False)
+    monkeypatch.delenv("MGAR_V3_LOCAL_TOKEN", raising=False)
     monkeypatch.setattr(Settings, "model_config", {**Settings.model_config, "env_file": None})
     assert main(["doctor"]) == 2
     output = json.loads(capsys.readouterr().out)
