@@ -69,6 +69,7 @@ class AnalysisState(TypedDict, total=False):
     epoch: int
     round: int
     decision_round: int
+    bound_recipe_read: bool
     history: list[dict[str, Any]]
     evidence: list[dict[str, Any]]
     pending_calls: list[dict[str, Any]]
@@ -540,6 +541,7 @@ class RepoAnalysisAgent:
             return {**state, "stop_reason": exc.code, "finished": True}
         current_round = int(state.get("round", 1))
         state = self._apply_inputs(state, epoch, current_round)
+        state["bound_recipe_read"] = False
         if (
             spec.limits.max_model_calls is not None
             and spec.model_calls_used >= spec.limits.max_model_calls
@@ -553,6 +555,11 @@ class RepoAnalysisAgent:
             self.runtime.store.deadline_check(spec)
         except DomainError as exc:
             return self._stop(state, exc.code)
+        recipe_reader = getattr(self.runtime.store, "recipe_read", None)
+        if current_round == 1 and not state.get("history") and callable(recipe_reader):
+            call = recipe_reader(spec)
+            if call is not None:
+                return {**state, "pending_calls": [call], "bound_recipe_read": True}
         system = self.runtime.system_prompt(spec)
         try:
             payload = self._prepared_payload(spec, state, current_round)
@@ -1084,7 +1091,8 @@ class RepoAnalysisAgent:
                     continue
             if spec.limits.automatic and argument_hash in seen_tools:
                 continue
-            step_key = f"tool:r{decision_round}:{index}"
+            step_key = ("memory-recipe:read-document:v1" if state.get("bound_recipe_read")
+                        else f"tool:r{decision_round}:{index}")
             try:
                 attempt = self.runtime.store.start_tool(
                     UUID(state["run_id"]), epoch, step_key, call.tool, _tool_args_hash(call)
@@ -1244,6 +1252,7 @@ class RepoAnalysisAgent:
             "evidence": evidence,
             "pending_calls": [],
             "known_failures": known_failures,
+            "bound_recipe_read": False,
             "seen_tools": seen_tools,
             "seen_results": seen_results[-1024:],
             "source_coverage": source_coverage,

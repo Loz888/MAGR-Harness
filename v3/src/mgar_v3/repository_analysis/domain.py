@@ -262,7 +262,14 @@ class AnalysisBudgetInput(Model):
         return digest(self.limits.model_dump(mode="json"))
 
 
+class RecipeSelection(Model):
+    candidate_id: UUID
+    candidate_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
+    validation_task: bool = Field(default=False, strict=True)
+
+
 class CreateAnalysisInput(Model):
+    recipe: RecipeSelection | None = None
     repository_url: Annotated[str, Field(min_length=1, max_length=400)]
     task: Annotated[str, Field(min_length=1, max_length=8000)]
     ref: str | None = None
@@ -546,6 +553,8 @@ def sha256_text(value: str) -> str:
 def request_digest(input_value: CreateAnalysisInput) -> str:
     return digest(
         {
+            **({"recipe": input_value.recipe.model_dump(mode="json")}
+               if input_value.recipe else {}),
             "repository_url": input_value.repository_url,
             "task": input_value.task,
             "ref": input_value.ref,
