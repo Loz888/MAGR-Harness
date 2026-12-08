@@ -1,0 +1,53 @@
+{
+  "commit": "85e424c14bed91be1610c87997bc47ea43835f2f",
+  "status": "PASS",
+  "unique_nodes": 3277,
+  "counts": {
+    "passed": 3277
+  },
+  "failed_or_skipped_nodes": [],
+  "source_unchanged": true,
+  "collection_sha256": "f11fac67e7179b8ef73f638ba219d9fc7ba736ae8f6a1d565ca02761bb69ca4b",
+  "junit": {
+    "isolated.xml": {
+      "cases": 19,
+      "counts": {
+        "passed": 19
+      },
+      "sha256": "b8642afe05e32e87b9c4751d22bc3038e59d681366cad4f7b696ddbc0ed010df"
+    },
+    "shard-1.xml": {
+      "cases": 1648,
+      "counts": {
+        "passed": 1648
+      },
+      "sha256": "659584cfe4885ef053fd3b8c0d0e62ef1dbdd54dd23065f4285d32eddc7f5154"
+    },
+    "shard-2.xml": {
+      "cases": 1610,
+      "counts": {
+        "passed": 1610
+      },
+      "sha256": "8df295dffb7472c0c8e78ee86b5a188bc54d278c7ccbcf492ffb02fe481e5945"
+    }
+  },
+  "summary_sha256": "67b8c60d2e82a337dce460bd8c2218e75f970c1a2f2953275ce55e9ac7ef893c",
+  "private_directory": "20261208T124033Z-quiet-complete-85e424c",
+  "git_blob_check": {
+    "commit": "85e424c14bed91be1610c87997bc47ea43835f2f",
+    "checked_files": 711,
+    "different_or_missing": [],
+    "source_manifest_sha256": "7a2b64a65e38add3e72dffc1348bebc3f3b77f25705b4d05ff06aa66cba4cea3",
+    "migrations_manifest_sha256": "c7d4d517b2e6438de7a3797541aea0dac3d51759cea323a89a5f1d610051c2bf"
+  },
+  "prior_targeted_controls": {
+    "junit_sha256": "d680f6a87551c75ff256cbb93b6cf91f56c4ebee94d9f02317d9282f9d091f47",
+    "exit": 0,
+    "nodes": {
+      "test_test_run_budget_exhaustion_stops_with_structured_feedback": "passed",
+      "test_pg_public_clarification_waits_then_continues_same_run_and_grant": "passed",
+      "test_timeout_kills_only_its_own_spawned_process_group": "passed"
+    }
+  },
+  "execution": "Started after prior whole-suite, four-arm quality, paired service and 168 controlled runs terminated; 19 serialized nodes followed by two disjoint bulk shards."
+}

@@ -1,11 +1,11 @@
 # Memory Intelligence v2 验收
 
-分支为 `experiment/memory-intelligence-v2`。**整体验收 FAIL**。注册工程门通过，全仓回归与跨规模质量仍有实测失败。代码、离线实验及迁移演练已交付，真实生成模型本轮停用。[完整任务书](IMPLEMENTATION_TASKBOOK.md) · [候选、证据哈希与发布包](evidence/candidate-acceptance.json)
+分支为 `experiment/memory-intelligence-v2`。**整体验收 FAIL**。注册工程门与完整回归均通过。1K 通过检索主门，大规模相关性与并发容量未达标。G3 和真实业务任务效果本轮关闭，G5 尚缺实际数据范围。[完整任务书](IMPLEMENTATION_TASKBOOK.md) · [当前候选、阶段与证据哈希](evidence/candidate-acceptance-85e424c.json)
 
 | 验收范围 | 当前状态 | 证据 |
 |---|---|---|
 | G1 注册工程门 | PASS | 固定产品 47b64b8，从 14 个工程卡选择合并出 189 个不同用例，189/189、零 skip。真实 PG 和本地模型路径已运行。源码指纹前后一致，lint 通过，mypy 检查 368 个源码文件。[本次回执](evidence/registered-engineering-47b64b8.json) |
-| 全仓回归 | FAIL | 47b64b8 原样完成 3,276/3,277，零 error/skip。进程组超时测试在内核回收子进程时两次读状态，此处已修复，整个模块定向 11/11。85e424c 在当前已结算的限时段为 17/19，两个失败的计时与 CAS 记录分别保留。[完整 JUnit](evidence/full-regression-47b64b8.json) · [进程状态竞态](evidence/reaped-child-regression.json) · [限时段](evidence/concurrent-limit-checks-85e424c.json) |
+| 全仓回归 | PASS | 85e424c，在其他实验结束后独立运行 3,277/3,277，零失败、零 error、零 skip。选中节点与三份真实 JUnit 逐一对应，711 个文件逐一匹配 Git。相同源树较早在同机负载下为 3,275/3,277。[当前完整复验](evidence/full-regression-quiet-85e424c.json) · [先前完整运行](evidence/full-regression-85e424c.json) |
 | G2 本地 BGE 与 reranker | PASS | 47b64b8 的干净安装与评测环境构建出字节相同的运行 wheel，校验 447 个包成员。在独立安装环境实际执行固定 1024 维 BGE 与本地交叉编码器。先前两次独立 1K 重建在 PG 中的 966 个分块向量字节一致。[本次安装态回执](evidence/installed-runtime-47b64b8.json) |
 | G3 真实生成模型 | NOT_RUN | 用户本轮明确不调用真实大模型。供应商请求 0、实际收费 0；供应商 Token 无观测。 |
 | G4 检索质量 | FAIL（跨规模） | 47b64b8 实跑 2,560 次四臂请求，160 个冻结问题，零越权。每档 72 个持出正例，重排臂依次命中 59、50、40、45 个；8 个无答案问题依次误返 0、1、1、1 个。1K 预注册门槛通过。后两档 @5 来自实际 Top-10 前缀。[当前复验](evidence/retrieval-quality-47b64b8.json) · [数据与方法](RETRIEVAL_SCALE_QUALITY.md) |
@@ -29,7 +29,7 @@
 | MI2-08 模型请求 | PASS（受控传输） | Coding 与库分析均有正文、来源和版本；缩减预算及派发前撤销后，任务和权限保留。 |
 | MI2-09 恢复 | PASS（工程） | 正常启动消费、独立恢复租约与索引、旧 epoch 拒绝、同一终态幂等；兼容没有 Git commit 的 runner。 |
 | MI2-10 API/UI/CLI | PASS（隔离库） | 真实路由、操作员 CLI 与 Owner 浏览器评审；近似建议经显式请求生成。 |
-| MI2-11 完整回归 | FAIL（全仓） | 47b64b8 注册工程 189/189，全仓 3,276/3,277。85e424c 修复了一次进程状态观察竞态，其限时段的两项失败单列留存。 |
+| MI2-11 完整回归 | PASS | 固定产品 47b64b8 注册工程 189/189。完整测试版本 85e424c 独立运行 3,277/3,277，零跳过。源代码、配置、运行预算与迁移对象可追溯。[完整复验](REGRESSION.md) |
 | MI2-12 对照 | FAIL（全规模质量）；真实任务效果 NOT_RUN | 四档四臂与四策略均在冻结条件下执行并完成独立复核。1K 主门通过，大规模质量和并发未达标；业务端无真实生成模型调用。 |
 | MI2-13 交付 | PASS（草稿 PR） | 独立分支已推送，运行、迁移与回滚、源包及 wheel、完整回归、质量和任务对照材料均已提交。[PR #2](https://github.com/Loz888/MAGR-Harness/pull/2) |
 
