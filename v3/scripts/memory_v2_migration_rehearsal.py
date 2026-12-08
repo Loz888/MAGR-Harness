@@ -21,8 +21,10 @@ import psycopg
 from psycopg import sql
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from psycopg.types.json import Jsonb
+from pydantic import SecretStr
 
-from mgar_v3.domain import digest
+from mgar_v3.coordination.engine import Engine
+from mgar_v3.domain import DomainError, digest
 from mgar_v3.evidence.artifacts import ArtifactStore
 from mgar_v3.settings import ROOT, Settings
 from mgar_v3.store.migrate import migrate
@@ -43,6 +45,23 @@ def seed(dsn: str, cas: ArtifactStore) -> tuple[UUID, UUID]:
     """Construct old ready KB and typed memory rows under all original SQL protections."""
     thread, mandate, ticket, run = (uuid4() for _ in range(4))
     with psycopg.connect(dsn) as c:
+        owners = [uuid4(), uuid4()]
+        for n, user in enumerate(owners):
+            c.execute(
+                "INSERT INTO app.web_accounts(user_id,username,password_hash,is_owner) "
+                "VALUES(%s,%s,'fixture-unusable',false)", (user, f"rehearsal-member-{n}"),
+            )
+        for tenant, user in ((SCOPE[0], owners[0]), (SCOPE[0], owners[1]), ("other", owners[0])):
+            mid = uuid4()
+            c.execute(
+                "INSERT INTO app.personal_memory_items(memory_id,tenant_id,user_id,kind,subject,"
+                "current_version) VALUES(%s,%s,%s,'preference','bookmarks',1)", (mid, tenant, user),
+            )
+            c.execute(
+                "INSERT INTO app.personal_memory_versions(memory_id,version,content,source,"
+                "recall_policy,status) VALUES(%s,1,%s,%s,'scope_only','active')",
+                (mid, f"Synthetic bookmark {mid}", Jsonb({"kind": "user_confirmed"})),
+            )
         c.execute(
             "INSERT INTO app.threads(thread_id,project_id,repository,external_key) "
             "VALUES(%s,%s,%s,'rehearsal')",
@@ -156,6 +175,12 @@ def state(dsn: str, cas: ArtifactStore) -> dict:
         return {
             "migrations": [v[0] for v in versions],
             "memory": records,
+            "personal": c.execute(
+                "SELECT i.tenant_id,i.user_id,i.memory_id,v.version,"
+                "encode(sha256(convert_to(v.content,'UTF8')),'hex') "
+                "FROM app.personal_memory_items i JOIN app.personal_memory_versions v "
+                "USING(memory_id) ORDER BY i.tenant_id,i.user_id,i.memory_id,v.version"
+            ).fetchall(),
             "knowledge_sources": [r[:3] for r in docs],
             "kb_vectors": c.execute(
                 "SELECT vector_dims(embedding),count(*) FROM "
@@ -266,10 +291,23 @@ def rehearsal() -> Path:
         cli("model-doctor")
         inv, manifest = cli("inventory", "--scope", "all-authorized")
         dry, _ = cli("backfill", "--manifest", manifest, "--dry-run")
-        assert dry["dry_run"] and inv["namespaces"][0]["eligible"] == 1
+        eligible = {tuple(s["namespace"]): s["eligible"] for s in inv["namespaces"]}
+        personal = [r for r in before["personal"] if r[0] == SCOPE[0]]
+        project_ns = ("engineering", *SCOPE)
+        assert dry["dry_run"] and eligible == {
+            project_ns: 1, **{("personal", r[0], str(r[1])): 1 for r in personal},
+        }
         built, _ = cli("index-build", "--manifest", manifest)
-        gen = built["generation_id"]
-        assert built["generations"][0]["previous_generation"] is None
+        generations = {tuple(g["namespace"]): g for g in built["generations"]}
+        assert generations.keys() == eligible.keys()
+        assert all(g["previous_generation"] is None for g in generations.values())
+        gen = generations[project_ns]["generation_id"]
+        for ns, entry in generations.items():
+            if ns[0] == "personal":
+                check, _ = cli("index-verify", "--generation", entry["generation_id"])
+                assert check["eligible"] == 1
+                cli("index-activate", "--generation", entry["generation_id"],
+                    "--expected-active", "none")
         verified, _ = cli("index-verify", "--generation", gen)
         assert verified["eligible"] == 1
         wrong, _ = cli("search", "--query", "cobalt", "--include-unknown")
@@ -291,8 +329,17 @@ def rehearsal() -> Path:
         hits, _ = cli("search", "--query", "cobalt", "--include-unknown")
         assert hits["generation_id"] == gen and hits["hits"] == preview["hits"]
         built2, _ = cli("index-build", "--manifest", manifest)
-        gen2 = built2["generation_id"]
-        assert built2["generations"][0]["previous_generation"] == gen
+        next_gens = {tuple(g["namespace"]): g for g in built2["generations"]}
+        gen2 = next_gens[project_ns]["generation_id"]
+        assert next_gens[project_ns]["previous_generation"] == gen
+        for ns, entry in next_gens.items():
+            if ns[0] == "personal":
+                old_gen = generations[ns]["generation_id"]
+                assert old_gen == entry["previous_generation"]
+                cli("index-verify", "--generation", entry["generation_id"])
+                cli("index-activate", "--generation", entry["generation_id"],
+                    "--expected-active", old_gen)
+                cli("cleanup-index", "--generation", old_gen)
         cli("index-verify", "--generation", gen2)
         cli("index-activate", "--generation", gen2, "--expected-active", gen)
         cli("cleanup-index", "--generation", gen)
@@ -318,6 +365,7 @@ def rehearsal() -> Path:
             and after["knowledge_sources"] == before["knowledge_sources"]
         )
         assert [r[:3] for r in after["memory"]] == [r[:3] for r in before["memory"]]
+        assert after["personal"] == before["personal"]
         assert any(
             kind == "working" and status == "revoked" for _, kind, _, status in after["memory"]
         )
@@ -334,6 +382,42 @@ def rehearsal() -> Path:
                 "SELECT status,count(*) FROM knowledge.snapshots GROUP BY 1 ORDER BY 1"
             ).fetchall()
             assert history == [("ready", 1), ("retired", 2)]
+        restored_settings = settings.model_copy(update={
+            "database_url": SecretStr(dst_dsn), "artifact_root": restored_path,
+            "project_id": SCOPE[0], "repository": SCOPE[1], "local_actor": SCOPE[2],
+            "allowed_actors": (SCOPE[2],), "memory_retrieval_mode": "hybrid",
+        })
+        restored_engine = Engine(restored_settings, restored_cas)
+        denied_reads = 0
+        try:
+            store = restored_engine.personal_memory
+            for _, owner, mid, _, content_hash in personal:
+                exported = store.get(owner, mid)
+                assert exported.user_id == owner and exported.tenant_id == SCOPE[0]
+                assert hashlib.sha256(exported.content.encode()).hexdigest() == content_hash
+                assert [r.memory_id for r in store.recall(owner, query="bookmark")] == [mid]
+                for _, _, other_id, _, _ in before["personal"]:
+                    if other_id != mid:
+                        try:
+                            store.get(owner, other_id)
+                        except DomainError as exc:
+                            assert exc.status == 404
+                            denied_reads += 1
+                        else:
+                            raise AssertionError("Owner read another account or tenant record")
+            with restored_engine.transaction() as conn:
+                assert not conn.execute(
+                    "SELECT 1 FROM knowledge.memory_search_chunks c "
+                    "JOIN knowledge.memory_index_generations g USING(generation_id) "
+                    "WHERE g.namespace->>0='engineering' AND c.memory_id=ANY(%s)",
+                    ([r[2] for r in before["personal"]],),
+                ).fetchone()
+            _, owner, key, version, _ = personal[0]
+            store.delete(owner, key, version)
+            assert not store.recall(owner, query="bookmark")
+            assert store.get(personal[1][1], personal[1][2]).memory_id == personal[1][2]
+        finally:
+            restored_engine.close()
         write(
             evidence / "rehearsal.json",
             {
@@ -349,6 +433,14 @@ def rehearsal() -> Path:
                 "active_generation": gen2,
                 "signature": verified["signature"],
                 "documents": 1,
+                "personal": {
+                    "backup_and_restore_rows": len(before["personal"]),
+                    "tenant_scoped_generations": len(personal),
+                    "cross_account_or_tenant_reads_denied": denied_reads,
+                    "owner_scoped_exports_verified": len(personal),
+                    "engineering_index_personal_hits": 0,
+                    "delete_isolation": "PASS",
+                },
                 "kb_replacement": new["replacement_id"],
                 "retirements": done,
                 "source_intact": True,
