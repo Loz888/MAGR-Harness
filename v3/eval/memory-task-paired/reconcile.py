@@ -28,6 +28,9 @@ def evidence(directory):
             "operation-budget-receipts.jsonl",
         )
     ]
+    initial = directory / "manifest-at-execution.json"
+    if initial.exists():
+        paths.append(initial)
     xml = directory.with_suffix(".xml")
     paths.extend([xml, directory.with_suffix(".log")])
     junit = ElementTree.parse(xml).getroot().find("testsuite")

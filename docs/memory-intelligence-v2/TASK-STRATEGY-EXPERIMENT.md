@@ -53,3 +53,5 @@ run_app 单独的冻结协议为 `v3/eval/memory-task-paired/run_app_freeze.json
 ```sh
 MI2_PAIRED_SOURCE_SHA=ef42813608eb599f203bdab67f539c7899af5b6b eval/memory-task-paired/run_frozen.sh service-recheck --run-app
 ```
+
+独立证据目录中的 `manifest-at-execution.json` 保留运行时的原始 manifest 字节。归档后的 `manifest.json` 增加复验命令、配置哈希和两份原始文件的校验值。`raw.jsonl` 与 `tasks.jsonl` 共享同一份只读结果；`cases.jsonl`、`metrics.json`、`failures.md`、`acceptance.json`、`report.md` 分别给出冻结任务、区间与分母、失败、分拆门和复现说明。

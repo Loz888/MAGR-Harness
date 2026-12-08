@@ -7,7 +7,7 @@
   "encoder_signature": "d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300",
   "index_eligible": 40,
   "raw_sha256": {
-    ".local/task-run-app-ef42813-02/manifest.json": "c9b055f8f51e10fcff8aeaec11ca272c4d0bee1e5d6a9fb52ac736e25b34cc9d",
+    ".local/task-run-app-ef42813-02/manifest.json": "fdcf86fbfc925048466c961fac05196475d3c551b5f425b7370f9d6d69a276f1",
     ".local/task-run-app-ef42813-02/tasks.jsonl": "798e7dda53cac0b82ff23d0d8ed44d29e01612a6318fe1d8af30da83408ff90f",
     ".local/task-run-app-ef42813-02/summary.json": "d863a6155ced8433c65476a2578b20f95447f942dbe2cdf3d0e555c99125e5f3",
     ".local/task-run-app-ef42813-02/operation-budget-receipts.jsonl": "9d4c72b1a1a16269ad6a73b85f9feb5672eeeed903900db2c90f8e252c6ee226",
@@ -16,7 +16,22 @@
     ".local/task-run-app-ef42813-01/dev-diagnosis.json": "f4e6ab2e1c806252124cf57d574c9a7196b2e68bf919b656bf2d31021b5eb1e8",
     ".local/task-run-app-ef42813-01/tasks.jsonl": "42025ac5bf2701e288f32ef60d489498a4af920951994e19f501811226f1e1bb",
     ".local/task-run-app-ef42813-01.xml": "da4f692bc2ea83e1a3168eb204984bb3c283891dfea6e571c408a20b7256bb02",
-    ".local/task-run-app-ef42813-01.log": "4bdcd766b788b8483f3c2d004375355d6724779175a415df34f5c4952fe03d0b"
+    ".local/task-run-app-ef42813-01.log": "4bdcd766b788b8483f3c2d004375355d6724779175a415df34f5c4952fe03d0b",
+    ".local/task-run-app-ef42813-01/manifest-at-execution.json": "956830778b7b086068e2eee0966d2f084f5f7a4e1a54a61bbb493525af55f769",
+    ".local/task-run-app-ef42813-01/manifest.json": "43610b1b9f7d2656fcf171d8461f1f456953a4ea408816d34dfb67b5b0514b6b",
+    ".local/task-run-app-ef42813-01/cases.jsonl": "ea1dc1f3459b77d6ccc0f7ca67e36bfef69b5636f666c5bd84c475a02894834d",
+    ".local/task-run-app-ef42813-01/raw.jsonl": "42025ac5bf2701e288f32ef60d489498a4af920951994e19f501811226f1e1bb",
+    ".local/task-run-app-ef42813-01/metrics.json": "9eef66bc8a235db18fdc5f16e7924a563210b72786ec60645d933cef5b7eda54",
+    ".local/task-run-app-ef42813-01/acceptance.json": "84338d31ac079a826743d307989b4f6ab45843f0a5e5a5c9396054477a34b842",
+    ".local/task-run-app-ef42813-01/failures.md": "4628b583fd9895bf0c4dacb37b143cd4cc5d87775bd9b99baebc2b7a67242f56",
+    ".local/task-run-app-ef42813-01/report.md": "97355946d0743454e3e6e34806b45f240eedad2aa42573e70c769af14e43dc5e",
+    ".local/task-run-app-ef42813-02/manifest-at-execution.json": "c9b055f8f51e10fcff8aeaec11ca272c4d0bee1e5d6a9fb52ac736e25b34cc9d",
+    ".local/task-run-app-ef42813-02/cases.jsonl": "ea1dc1f3459b77d6ccc0f7ca67e36bfef69b5636f666c5bd84c475a02894834d",
+    ".local/task-run-app-ef42813-02/raw.jsonl": "798e7dda53cac0b82ff23d0d8ed44d29e01612a6318fe1d8af30da83408ff90f",
+    ".local/task-run-app-ef42813-02/metrics.json": "3e7ebb6a8b3e8fbc3b61504977f6754f78f07ab20cfb7e398f84d5a429b493e8",
+    ".local/task-run-app-ef42813-02/acceptance.json": "b89002dc64c5a31cf9cd340858aa3f69d48b4058a8fb4cd518cd3b33d2055cd2",
+    ".local/task-run-app-ef42813-02/failures.md": "4eb2bb9b20870d5442989cf84d37d7379f2dc22e4453c72dd574fd4436efa599",
+    ".local/task-run-app-ef42813-02/report.md": "304773df7689730a4c97629fc80f26f0ce5aa70104a526c08c5ccc620e63ec46"
   },
   "registered_junit_testcases": 1,
   "development_diagnosis": {

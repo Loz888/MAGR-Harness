@@ -27,11 +27,12 @@
     "skipped": 0
   },
   "raw_sha256": {
-    "manifest.json": "972a9f83907a303b762bdb63caca1556affa08f008b06381c48401daf50d95fe",
+    "manifest.json": "95dd384dfc23646ad23abdeffa94ed26f948ff0f49f660a04dcdea1a91379738",
     "completion.json": "b99ae3d2667480aa491e38ea50e1f9691c029d3e61e69054e23df1ebaf74b1db",
     "tasks.jsonl": "f6fc717c156f769c7f026dd94975f6309ca6d9959fa26ee53cacd3adb01ffdf9",
     "summary.json": "c73dee7a3f7c4a3c26c9d3f97982d34ff3b52a61989ff51f37e2ecf3c09c65a9",
     "operation-budget-receipts.jsonl": "588f0fed4ef175263f33a8ed9b2efea4ddff4df3bbfb0605f4c4eb5be17e99cf",
+    "manifest-at-execution.json": "972a9f83907a303b762bdb63caca1556affa08f008b06381c48401daf50d95fe",
     "task-pair-frozen-01.xml": "5cfdbaa3ac4b5530b252d6cdb59ee383206315790fd3a1b05c4e716cd09fa26b",
     "task-pair-frozen-01.log": "786354422013b7514ce478610f6a4eda4afb086d839fe4929dd6ddd5289fb7e2"
   },
