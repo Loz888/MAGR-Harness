@@ -73,7 +73,14 @@ def quality(out, results):
     answers = []
     with (results / "retrieval-results.jsonl").open("x", buffering=1) as rows:
         for q in questions:
-            opts = {**q["scope"], "evaluation_generation": gen, "top_k": 20}
+            opts = {
+                **q["scope"],
+                "evaluation_generation": gen,
+                "top_k": 20,
+                "kinds": ["episodic", "semantic", "procedural"],
+                "candidate_k": 100,
+                "include_unknown": True,
+            }
             ranks = {"A": old[q["id"]]}
             details = {}
 
@@ -208,7 +215,14 @@ def performance(out, results):
         service.trace.row = row
         begin = time.perf_counter()
         res = service.search_engineering(
-            q["query"], top_k=8, evaluation_generation=requested, **q["scope"]
+            q["query"],
+            top_k=8,
+            evaluation_generation=requested,
+            mode="hybrid",
+            kinds=["episodic", "semantic", "procedural"],
+            candidate_k=100,
+            include_unknown=True,
+            **q["scope"],
         )
         if res["generation_id"] != str(gen):
             raise ValueError("Active generation changed during measurement")

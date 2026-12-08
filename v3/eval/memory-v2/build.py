@@ -9,6 +9,7 @@ import resource
 import subprocess
 import tarfile
 import time
+from contextlib import closing
 from pathlib import Path
 from uuid import uuid4
 
@@ -18,6 +19,8 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from pydantic import SecretStr
 
+from mgar_v3.coordination.engine import Engine
+from mgar_v3.evidence.artifacts import ArtifactStore
 from mgar_v3.memory.hybrid import IndexService
 from mgar_v3.settings import ROOT, Settings
 from mgar_v3.store.migrate import migrate
@@ -35,6 +38,8 @@ def environment(out):
             "database_url": SecretStr(dsn),
             "artifact_root": out / "cas",
             "local_actor": "mi2eval",
+            # This historical, isolated corpus predates execution-mode receipts.
+            "memory_allow_unknown_sources": True,
             "allowed_actors": ["mi2eval"],
             "project_id": "mi2bench",
             "repository": "eval/memory",
@@ -105,7 +110,12 @@ def setup(out, count):
 
 
 def build(out):
-    service = IndexService(environment(out))
+    settings = environment(out)
+    with closing(Engine(settings, ArtifactStore(settings.artifact_root))) as engine:
+        _build(out, IndexService(settings, engine=engine))
+
+
+def _build(out, service):
     started = time.monotonic()
     gen = service.create()
     dump(out / "generation.json", {"generation": str(gen)})

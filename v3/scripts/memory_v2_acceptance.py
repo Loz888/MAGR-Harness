@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -27,6 +28,8 @@ import redis
 from psycopg.conninfo import conninfo_to_dict
 from verify import source_fingerprint
 
+from mgar_v3.coordination.engine import Engine
+from mgar_v3.evidence.artifacts import ArtifactStore
 from mgar_v3.memory.hybrid import IndexService
 from mgar_v3.settings import ROOT, Settings
 from mgar_v3.store.migrate import migrate
@@ -238,9 +241,10 @@ def run(corpora, quality, perf, out):
                     raise RuntimeError(f"{group} corpus integrity failure")
             scoped = environment(directory)
             migrate(scoped.database_url.get_secret_value())
-            manifest = IndexService(scoped).verify(
-                UUID(load(directory / "generation.json")["generation"])
-            )
+            with closing(Engine(scoped, ArtifactStore(scoped.artifact_root))) as engine:
+                manifest = IndexService(scoped, engine=engine).verify(
+                    UUID(load(directory / "generation.json")["generation"])
+                )
             if manifest["eligible"] != count or manifest["signature"] != doctor["signature"]:
                 raise RuntimeError(f"{group} incomplete or encoder mismatch")
             if (
