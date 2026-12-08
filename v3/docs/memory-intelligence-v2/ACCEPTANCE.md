@@ -1,5 +1,7 @@
 # MAGR Memory Intelligence v2 验收
 
+本页存档旧实验分支的结果。高风险 Owner 审批、当前候选和四臂检索的结果见[本轮验收](../../../docs/memory-intelligence-v2/ACCEPTANCE.md)。
+
 最终综合验收于北京时间 2026-12-08 00:10 完成。应用候选为 `ef6cf3e36f41f85727002936952f4b8b6bbb12c3`，公开基线为 `6a6b19664596a1ed212ea2d51f8205dabfe5a442`。所有权、费用、检索质量、真实数据切换分别验收。下面的运行目录均相对 `v3/evidence/.local/`。
 
 |门|结果|依据|

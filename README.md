@@ -17,6 +17,8 @@ MAGR-Harness 是一个独立的研发 Agent 项目，帮助使用者提出任务
 
 GA13 候选 `175cabc` 的本地独立工程复验通过，RC 发布仍 **BLOCKED**；专用账户真实 Coding、Data、Office 和跨领域端到端为 **NOT_RUN**，真实任务集与门槛待冻结。历史 H12 冻结质量矩阵开发集和持出集各 11/12，属于该实验候选；较新的能力实验及其限制另行记录。上述结果不代表当前源码已完成新的全量验证。[当前状态与来源](v3/docs/CURRENT_STATUS.md) · [实验解读](v3/docs/EVALUATION_SUMMARY.md)
 
+项目长期记忆 v2 支持按证据接纳低风险提案、Owner 审阅高风险提案，以及按权限和版本检索。自动接入需要显式开启。安装和回滚见[运行手册](docs/memory-intelligence-v2/OPERATIONS.md)，当前候选的实测范围见[验收记录](docs/memory-intelligence-v2/ACCEPTANCE.md)。
+
 ## 与 Super-Agent 的关系
 
 [Magr-super-agent](https://github.com/Loz888/Magr-super-agent) 关注同一研发问题跨消息与事件的接续；Harness 关注单次任务执行、验证与恢复。历史交接和已接收契约有固定版本，尚未找到两个当前公开基线完成联合部署验收的记录。[版本与验证范围](v3/docs/CURRENT_STATUS.md#与-super-agent-的关系)

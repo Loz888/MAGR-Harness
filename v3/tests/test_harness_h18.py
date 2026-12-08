@@ -105,10 +105,11 @@ def test_http_readiness_tracks_the_release_manifest_across_upgrade(
 
 def test_source_release_hashes_are_reproducible_and_omit_local_data(tmp_path):
     archives = [tmp_path / "one.tar.gz", tmp_path / "two.tar.gz"]
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     for output in archives:
         result = subprocess.run(
             [sys.executable, str(ROOT / "scripts/build_harness_release.py"),
-             "--output", str(output)],
+             "--revision", revision, "--output", str(output)],
             cwd=ROOT, capture_output=True, text=True, check=True,
         )
         metadata = json.loads(result.stdout)
@@ -118,8 +119,10 @@ def test_source_release_hashes_are_reproducible_and_omit_local_data(tmp_path):
         manifest = json.load(bundle.extractfile("magr-harness/RELEASE.json"))
         expected_files = {
             "uv.lock", "pyproject.toml", "deploy/compose.yaml", "scripts/bootstrap.py",
+            "docs/memory-intelligence-v2/evidence/audit_quality.py",
         }
         assert expected_files <= set(manifest["files"])
+        assert not any(".local" in Path(name).parts for name in manifest["files"])
         assert not {".env", ".local", "evidence"} & {
             Path(name).parts[0] for name in manifest["files"]
         }
@@ -138,6 +141,14 @@ def test_runtime_release_retains_service_dependencies_and_omits_offline_evaluato
         manifest = json.load(bundle.extractfile("magr-harness/RELEASE.json"))
         names = set(manifest["files"])
         assert manifest["profile"] == "runtime"
+        docs = "docs/memory-intelligence-v2/"
+        assert docs + "IMPLEMENTATION_TASKBOOK.md" in names
+        assert docs + "evidence/audit_quality.py" not in names
+        assert docs + "TASKBOOK.md" not in names
+        expected_guide = subprocess.check_output(
+            ["git", "show", f"{manifest['commit']}:{docs}OPERATIONS.md"], cwd=ROOT,
+        )
+        assert bundle.extractfile("magr-harness/" + docs + "OPERATIONS.md").read() == expected_guide
         assert {
             "web/index.html", "scripts/build_r03_sandbox.py",
             "src/mgar_v3/benchmark/store.py", "src/mgar_v3/evaluation/store.py",

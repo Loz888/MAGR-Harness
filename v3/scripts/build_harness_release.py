@@ -60,12 +60,19 @@ def build_release(
             *(p for p in RELEASE_PATHS if p not in {"tests", "eval", "scripts"}),
             *(f"scripts/{name}.py" for name in RUNTIME_SCRIPTS),
         )
-    contract = "docs/memory-intelligence-v2/IMPLEMENTATION_TASKBOOK.md"
-    contract_data = (
-        git("show", f"{commit}:{contract}")
-        if profile == "full" and git("ls-tree", "--name-only", commit, "--", contract).strip()
-        else None
-    )
+    memory_docs = "docs/memory-intelligence-v2/"
+    listed = git("ls-tree", "-r", "--name-only", "-z", commit, "--", memory_docs)
+    current_docs = []
+    for name in listed.decode().split("\0"):
+        if not name:
+            continue
+        relative = Path(name.removeprefix(memory_docs))
+        if len(relative.parts) == 1 and relative.suffix == ".md":
+            current_docs.append(name)
+        elif len(relative.parts) == 2 and relative.parts[0] == "evidence":
+            if relative.suffix == ".json" or (profile == "full" and relative.suffix == ".py"):
+                current_docs.append(name)
+    has_current_contract = memory_docs + "IMPLEMENTATION_TASKBOOK.md" in current_docs
     raw = git("archive", "--format=tar", f"--prefix={PREFIX}/", tree, *paths)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as file:
@@ -77,6 +84,8 @@ def build_release(
                   tarfile.open(mode="w|", fileobj=compressed) as bundle):
                 for entry in source:
                     name = entry.name.removeprefix(PREFIX + "/")
+                    if has_current_contract and name.startswith(memory_docs):
+                        continue
                     if profile == "runtime":
                         # Omitting empty directories also prevents implicit namespace imports.
                         if entry.isdir():
@@ -97,12 +106,13 @@ def build_release(
                         bundle.addfile(entry, BytesIO(data))
                     else:
                         bundle.addfile(entry)
-                if contract_data is not None and contract not in items:
-                    entry = tarfile.TarInfo(f"{PREFIX}/{contract}")
+                for name in current_docs if has_current_contract else ():
+                    data = git("show", f"{commit}:{name}")
+                    entry = tarfile.TarInfo(f"{PREFIX}/{name}")
                     entry.mtime = epoch
-                    entry.size = len(contract_data)
-                    bundle.addfile(entry, BytesIO(contract_data))
-                    items[contract] = hashlib.sha256(contract_data).hexdigest()
+                    entry.size = len(data)
+                    bundle.addfile(entry, BytesIO(data))
+                    items[name] = hashlib.sha256(data).hexdigest()
                 manifest = json.dumps({
                     "schema": "magr-harness-release-v1", "commit": commit, "files": items,
                     **({"profile": "runtime"} if profile == "runtime" else {}),
