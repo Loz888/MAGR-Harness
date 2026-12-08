@@ -1,4 +1,4 @@
-"""Legacy automatic promotion remains fenced. The v2 HTTP lifecycle is in test_mi2_recipe_execution."""
+"""Preserve the controlled model fixture and verify the legacy promotion fence."""
 
 import json
 

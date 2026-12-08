@@ -117,8 +117,8 @@ def execute(root: Path, task: str, registry: dict, evidence_root: Path | None = 
         "git_commit": revision.stdout.strip() if revision.returncode == 0 else None,
         "source_sha256": frozen_source,
         "finished_source_sha256": final_source,
-        "log_path": str((directory / "command.log").relative_to(root)),
-        "attempt_path": str(directory.relative_to(root)),
+        "log_path": os.path.relpath(directory / "command.log", root),
+        "attempt_path": os.path.relpath(directory, root),
     }
     (directory / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     (directory.parent / "acceptance.json").write_text(json.dumps(result, indent=2) + "\n")
@@ -131,7 +131,9 @@ def main() -> int:
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     registry = json.loads((root / "config/verification.json").read_text())
-    evidence_root = root / "evidence/.local" if args.task.startswith("MI2-") else None
+    evidence_root = None
+    if args.task == "MI2" or args.task.startswith("MI2-"):
+        evidence_root = root.parent / "docs/memory-intelligence-v2/evidence/.local"
     result = execute(root, args.task, registry, evidence_root)
     print(json.dumps(result, indent=2))
     return result["exit_code"]

@@ -55,7 +55,7 @@ class MemoryConsumer:
         state["state"] = "stopped"
 
     def _recover(self) -> bool:
-        item = recover_one(self.engine, self.settings)
+        item = recover_one(self.engine, self.settings, all_repositories=True)
         if item and item["status"] != "complete":
             raise DomainError(
                 item["reason"] or "MEMORY_RECOVERY_FAILED", "Source recovery incomplete"

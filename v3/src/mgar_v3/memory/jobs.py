@@ -421,6 +421,8 @@ def process_one(
     job_type: str | None = None,
     job_id: UUID | None = None,
 ) -> bool:
+    if settings.memory_intelligence_enabled:
+        raise DomainError("MEMORY_GOVERNANCE_REQUIRED", "Use governed recovery for this scope", 403)
     job = claim(settings, job_type, job_id=job_id)
     if job is None:
         return False
@@ -514,6 +516,7 @@ def _process_claimed(settings: Settings, job: Row, send: extraction.Send) -> boo
             "MEMORY_MODEL_AUTHORIZATION_INVALID",
             "MEMORY_COST_UNKNOWN",
             "MEMORY_BUDGET_EXHAUSTED",
+            "MEMORY_OWNER_REVIEW_REQUIRED",
         }
         with connect(settings) as conn:
             conn.execute(

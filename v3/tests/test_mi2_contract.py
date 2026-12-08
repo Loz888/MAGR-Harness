@@ -8,14 +8,17 @@ from mgar_v3.store.migrate import migration_manifest
 
 
 def test_taskbook_registry_and_release_model():
-    contract = ROOT / "docs/memory-intelligence-v2/TASKBOOK.md"
+    contract = ROOT.parent / "docs/memory-intelligence-v2/IMPLEMENTATION_TASKBOOK.md"
     assert hashlib.sha256(contract.read_bytes()).hexdigest() == (
-        "c613941408da6fd902ff78602f188999d3035220a1f91ccc7ab98eec9e76bb82"
+        "ae8906984478b828ddd21889febf70fe65a52137cb1bb3e1df65331ccf14d416"
     )
     registry = json.loads((ROOT / "config/verification.json").read_bytes())
     for card in range(14):
         spec = registry[f"MI2-{card:02}"]
         assert spec["tests"] and all((ROOT / node).is_file() for node in spec["tests"])
+    assert set(registry["MI2"]["tests"]) == {
+        target for i in range(14) for target in registry[f"MI2-{i:02}"]["tests"]
+    }
     migrations = migration_manifest(ROOT / "migrations")
     ids = [key.split("_")[0] for key in migrations if key >= "0064_"]
     assert len(ids) == len(set(ids))

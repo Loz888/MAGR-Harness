@@ -12,25 +12,28 @@ from mgar_v3.settings import Settings
 _UNKNOWN = {"MEMORY_MODEL_DISPATCH_UNKNOWN", "MEMORY_MODEL_USAGE_UNKNOWN", "MEMORY_MODEL_UNKNOWN"}
 
 
-def recover_one(engine: Engine, settings: Settings) -> dict[str, Any] | None:
+def recover_one(
+    engine: Engine, settings: Settings, *, all_repositories: bool = False
+) -> dict[str, Any] | None:
     from mgar_v3.memory.intelligence import MemoryIntelligence
 
     lease = uuid4()
-    scope = (settings.project_id, settings.repository.lower(), settings.local_actor)
+    repository = None if all_repositories else settings.repository.lower()
     with engine.transaction() as conn:
         selected = conn.execute(
-            "SELECT s.source_event_id FROM knowledge.memory_source_events s "
+            "SELECT s.source_event_id,s.repository FROM knowledge.memory_source_events s "
             "LEFT JOIN knowledge.memory_observation_recovery j USING(source_event_id) "
-            "WHERE (s.project_id,s.repository,s.actor)=(%s,%s,%s) AND "
+            "WHERE (s.project_id,s.actor)=(%s,%s) AND (%s::text IS NULL OR s.repository=%s) AND "
             "(j.source_event_id IS NULL OR (j.state IN ('claimed','failed') "
             "AND j.next_attempt_at<=clock_timestamp())) "
             "ORDER BY COALESCE(j.next_attempt_at,s.created_at),s.source_event_id "
             "LIMIT 1 FOR UPDATE OF s SKIP LOCKED",
-            scope,
+            (settings.project_id, settings.local_actor, repository, repository),
         ).fetchone()
         if not selected:
             return None
         source_id = selected["source_event_id"]
+        settings = settings.model_copy(update={"repository": selected["repository"]})
         conn.execute(
             "INSERT INTO knowledge.memory_observation_recovery(source_event_id,attempt,state,"
             "lease_id,next_attempt_at) VALUES(%s,1,'claimed',%s,now()+interval '5 minutes') "
@@ -78,6 +81,16 @@ def recover_one(engine: Engine, settings: Settings) -> dict[str, Any] | None:
         state = "blocked" if (reason in _UNKNOWN or "UNKNOWN" in reason) else "failed"
     with engine.transaction() as conn:
         fence(conn)
+        if state == "complete":
+            conn.execute(
+                "UPDATE knowledge.memory_jobs j SET status='completed', "
+                "reason='MEMORY_GOVERNED_OBSERVATION' FROM knowledge.memory_source_events s "
+                "WHERE j.source_event_id=s.source_event_id AND s.source_event_id=%s "
+                "AND j.job_type='extract' AND j.input_hash=s.source_hash AND j.status='queued' "
+                "AND NOT EXISTS(SELECT 1 FROM knowledge.memory_model_calls c "
+                "WHERE c.job_id=j.job_id)",
+                (source_id,),
+            )
         conn.execute(
             "UPDATE knowledge.memory_observation_recovery SET state=%s,reason=%s,updated_at=now(),"
             "next_attempt_at=now()+make_interval(secs=>least(3600,30*attempt)::int) "
