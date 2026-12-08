@@ -104,3 +104,9 @@ PY=.local/evaluation-venv/bin/python
 .local/evaluation-venv/bin/python eval/memory-experiment/calibrate.py "$data/final-100k" "$output/dev-100k-exact" --dense-path exact
 .local/evaluation-venv/bin/python ../docs/memory-intelligence-v2/evidence/audit_cutoffs.py "$data/final-100k" "$output/dev-100k-exact"
 ```
+
+100K、1M 的独立复核入口按冻结语料重建每个 commit 可见的记录集合，逐条检查授权、来源标志和去重，并从返回顺序重新计算八个策略/划分单元的 @5 与 @10。对两档历史原件各 640 个请求复核通过。对新实验目录使用同一命令，以实际目录替换变量。
+
+```sh
+python3 docs/memory-intelligence-v2/evidence/audit_scoped_quality.py "$result_dir" "$data_dir"
+```
