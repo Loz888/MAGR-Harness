@@ -1,5 +1,35 @@
 # 全仓历史回归
 
+## 固定候选首次完整运行
+
+`fe18d55b79d2976c3cd633267e87d3137c01a861` 的整仓运行结果是 **FAIL**。07:08:57–08:20:07 UTC 共 71 分 10 秒，3,275 个唯一 pytest node ID 中 3,271 通过、4 失败、0 设置错误、0 跳过。两个普通分片和一个独占集合互不重叠。独占集合包括 Go 冷编译、服务退出和交互式 CLI 的紧时限检查。711 个源码、配置、迁移和测试文件在执行前后的 SHA-256 均一致。原件位于 `evidence/.local/full-regression/20261208T070857Z-final-fe18d55/`。
+
+| JUnit 原件 | 执行 | 通过 | 失败 | 限定条件 |
+|---|---:|---:|---:|---|
+| `isolated.xml` | 18 | 15 | 3 | 单个 pytest 进程。宿主 20 个 CPU，1 分钟平均负载的采样中位数为 11.11。 |
+| `shard-1.xml` | 1,509 | 1,508 | 1 | 普通分片同时运行，负载采样中位数为 4.82。 |
+| `shard-2.xml` | 1,748 | 1,748 | 0 | 与第一分片使用不同的测试库与 Redis 逻辑库。 |
+
+## 同机公共基线对照
+
+对正式失败的 4 个节点采用相同的 pytest 选择器、Python 锁、镜像摘要、私有夹具和原始断言，在同一宿主串行对照。每次新建独占 PostgreSQL 和 Redis，保留独立的测试库、沙箱工作区和日志。宿主 1 分钟负载中位数在公共基线为 2.88，在候选为 2.74。表中耗时计入 pytest 设置与销毁。
+
+| 用例 | 正式候选原始现象 | 公共基线 `6a6b196` | 同窗口候选 `fe18d55` |
+|---|---|---:|---:|
+| `test_real_go_feature_distinguishes_declared_api_absence_from_environment_failure[missing]` | 原行为真实通过。目标编译器收到 SIGKILL 后退出 1，未产生所需的具体缺失 API 诊断。 | PASS，23.711 s | PASS，21.428 s |
+| `test_pg_known_lifecycle_cleanup_survives_restart_without_duplicate_start` | 正常退出证据未在 1 秒观察窗口成立，修复额度耗尽。 | PASS，35.240 s | PASS，37.113 s |
+| `test_pg_ready_and_cleanup_are_independent_final_tree_requirements[False]` | 服务 Ready，生命周期门拒绝将未及时验证的退出计为 graceful。 | PASS，25.561 s | PASS，26.175 s |
+| `test_lease_expiry_stops_a_running_command` | 2 秒绝对租约在命令启动前到期，执行控制器拒绝启动，测试未进入运行中撤销阶段。 | PASS，4.002 s | PASS，4.227 s |
+
+四个节点在两个版本的相同低负载条件下均通过。执行时限、进程回收断言和缺失 API 的识别条件均保持原值。由同一固定候选的两份真实执行记录逐项对照，3,275 个节点各有通过记录。完整运行仍保留原来的 4 个失败。
+
+JUnit、负载采样和节点哈希的本地目录从 `evidence/.local/full-regression/` 起算。
+
+- `20261208T082023Z-public-6a6b196-replay/` 与 `20261208T082202Z-matched-fe18d55-replay/` 记录两个版本的独立对照。
+- `baseline-comparison-nodes.json` 记录所选节点及测试源哈希。两个版本的 9 个相关文件哈希一致，覆盖 uv.lock、R03 Dockerfile、命令授权、进程控制和原始用例，见 `timed-module-signatures.json`。
+- `final-go-declaration-diagnostics/` 留存未改写的行为、目标回执及两份原始编译日志。
+- `20261208T082346Z-measured-cleanup-probe/` 与 `lifecycle-control-timing.jsonl` 记录隔离诊断。原测试输入、Docker 控制器和一秒截止时间保持原值。发送 SIGTERM 用时 384.3 ms，首次看到原进程以 0 退出、端口可复用时累计 784.8 ms。随后的再次确认和容器清理另行完成。
+
 ## 执行范围
 
 全仓首轮冻结于 `efc665884cf6ec56370fa48adaee714050513346`。隔离评测树用 Python 3.12 和项目的 `uv.lock`，通过 `pytest --collect-only -q -o addopts= tests` 收集 3,268 个唯一 node ID。按文件分给三个进程，各执行 1,090、1,089、1,089 项。正式首轮原件保存在本地 `evidence/.local/full-regression/20261208T055034Z-candidate-efc6658/`。此前的诊断运行及后续定向复跑单独保存。
