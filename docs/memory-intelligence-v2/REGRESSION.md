@@ -135,3 +135,5 @@ uv run --offline --frozen --group dev pytest --basetemp "$(mktemp -d /tmp/magr-p
 固定候选 `47b64b8ee9385a8663659aba4446f8078dacaabb` 的三个分片分别为 19/19、1,648/1,648、1,609/1,610。全仓 3,276/3,277，零 error、零 skip。独立重算每个 node ID，711 个源码、测试、配置和迁移文件逐一匹配 Git。原 Go OOM 和服务退出两项均通过。[完整 JUnit 对账](evidence/full-regression-47b64b8.json)
 
 唯一失败发生在 H12 源准备的进程组超时测试。子进程在“存在”和“读状态”之间被内核回收。修复只读一次 procfs，要求它已消失或为 Z 状态，同时检查无关进程继续存活。原模块 11/11 通过。新候选 `85e424c` 的收集与三个分片选择均与上一轮逐字节一致，原失败仍计入上述完整运行。[原故障和定向回执](evidence/reaped-child-regression.json)
+
+`85e424c14bed91be1610c87997bc47ea43835f2f` 首轮的两个普通分片为 1,648/1,648 与 1,610/1,610，进程组状态用例在整套测试中通过。独占测试进程内的 19 个用例串行执行，与同机其他实验有部分重叠。该段 17/19。总计 3,275/3,277，零 error、零 skip。两次真实限时失败及其本次 JUnit 完整保留。[整套按节点核对](evidence/full-regression-85e424c.json) · [限时回执](evidence/concurrent-limit-checks-85e424c.json)
