@@ -1,0 +1,48 @@
+thumbnail-profile|Thumbnail exports preserve the sRGB color profile.|Which color space survives thumbnail export?|缩略图导出后保持哪种色彩空间？
+calendar-span|Agenda slots use a half-open interval whose end timestamp is excluded.|Does a meeting own its finishing instant?|日程在结束时间点仍然占用会议室吗？
+freight-rounding|Freight weights are rounded upward to the next half kilogram.|How is a parcel charged when it weighs a fraction over half a kilo?|运费计算怎样处理不足半公斤的尾数？
+archive-label|The archive envelope label carries the shelf and box numbers.|Which two coordinates locate a stored archive envelope?|调阅档案袋凭哪两个位置编号？
+shelf-census|A shelf census excludes books marked as checked out.|Are borrowed books included when counting volumes on a shelf?|清点架上藏书时是否包括借出的书？
+ferry-pass|A bicycle requires a separate cycle supplement on the harbor ferry.|Does bringing a bike on the ferry require another fare?|骑车乘轮渡还需要哪种附加票？
+plot-units|Rainfall gauges report accumulated millimetres since local midnight.|When does the rainfall accumulation clock start each day?|每日降水量从哪个时刻开始累计？
+brew-timer|The tea steeping timer begins after water covers the leaves.|At what point should the tea infusion timer start?|冲茶计时是何时启动的？
+invoice-reversal|Invoice reversals retain the original invoice number as their reference.|What identifies the source of a reversed invoice?|红冲记录如何关联原发票？
+census-age|Age for the annual census is measured at the reference date in September.|What date controls age classification for the annual headcount?|年度人口调查依据哪个日期划分年龄？
+binder-spine|Binder labels show the fiscal year followed by the department code.|What order do identifiers use on a binder spine?|文件夹脊上的年份和部门按什么次序排？
+drain-slope|The roof drainage inspection records slope as millimetres per metre.|In what units is the roof drain gradient logged?|屋面排水坡度检查用什么单位？
+pollen-band|The pollen summary records the maximum of the hourly readings.|Is the daily pollen summary an average or an extreme reading?|花粉日报怎样汇总逐小时的读数？
+lamp-warranty|The desk lamp warranty begins on the delivery date.|Which date starts the desk lamp coverage period?|台灯质保从哪个日期开始？
+bag-tag|Baggage reconciliation matches the final six digits of the tag number.|Which part of a luggage tag is used to reconcile bags?|核对行李时取标签编号哪部分？
+water-meter|The water meter reading excludes the red fractional dial.|Which dial is omitted from the submitted water reading?|上报水表时不用填写哪个表盘？
+poster-trim|The print shop leaves a three millimetre bleed outside the poster trim line.|How much is left outside the cut edge of a poster?|海报裁切线外的出血留多少？
+menu-dates|The canteen menu is published for a Monday-to-Sunday week.|Which days bound a published week at the canteen?|食堂菜单的一周从哪天到哪天？
+trail-marker|A double blue trail marker signals an upcoming change of direction.|What does a pair of blue trail blazes tell a walker?|步道的两个蓝色标记表示什么？
+lab-vial|Sample vials in the color calibration room use amber glass.|What material shields the color standards in storage?|校色室样品瓶使用什么材料？
+dock-clock|Dock appointment times are stored in the terminal's local time zone.|Which time zone is used for scheduled dock arrivals?|码头预约时间使用哪个时区？
+garden-bed|Community garden plots reserve their outside row for pollinator flowers.|What grows in the boundary row of each allotment?|社区菜园地块最外围种什么？
+courier-proof|The return courier receipt must include the collection timestamp.|Which timestamp is mandatory on a return pickup receipt?|退件取件回执必须记录哪个时间？
+piano-tuning|The recital piano tuning sheet references concert A at 442 hertz.|What reference pitch is on the recital piano tuning sheet?|独奏会钢琴调律单规定的标准音频率是多少？
+wallet-balance|Gift voucher balances are displayed before tax is calculated.|At what stage is a gift voucher balance shown?|礼券余额在计税流程的哪个环节展示？
+yarn-batch|The knitting order records the dye lot before matching skeins.|Which identifier keeps yarn skeins the same shade?|匹配毛线颜色前要核对哪种批号？
+satchel-size|The locker gauge measures the widest part of a closed satchel.|Which measurement determines whether a satchel fits a locker?|如何测量挎包能否放入储物柜？
+map-north|The walking map arrows align with true north.|Which north reference do the walking map arrows follow?|步行地图箭头对应哪一种北方？
+stage-cue|Lighting cues are numbered in performance order, starting at one.|How is the first theater lighting cue numbered?|剧场灯光提示从几号开始编号？
+laundry-slip|The laundry slip records the number of garments before washing.|Which garment count belongs on the intake laundry slip?|洗衣登记单填清洗前还是清洗后的件数？
+photo-date|Catalog photographs use the capture date when it is known.|Which date is used when cataloguing a photograph?|照片编目时优先用哪一天？
+route-fare|A route transfer remains valid for ninety minutes after first boarding.|When does the connecting bus fare expire?|首次登车后换乘资格保持多久？
+bridge-gauge|The bridge clearance sign reports vertical distance above normal water level.|Which water level anchors the marked bridge clearance?|桥梁限高标志以何种水位为基准？
+lunch-count|Lunch reservations count confirmed guests only.|Who is included in the lunch reservation tally?|午餐预订人数包括候补人员吗？
+museum-card|A museum audio guide is returned to the entrance desk.|Where is the borrowed gallery audio unit returned?|博物馆语音导览器归还到哪里？
+watercolor-page|Watercolor sample sheets label pigment codes on the reverse side.|Where is a paint swatch's pigment code written?|水彩样页的颜料编号写在哪一面？
+tram-bell|The tram departure bell sounds after all doors are closed.|What event precedes the tram departure bell?|有轨电车发车铃响前先发生什么？
+wind-chart|Wind diagrams label the direction the air comes from.|Does a wind rose label the origin or destination of the air?|风向图标示来向还是去向？
+seed-storage|Seed envelopes are filed by harvest year and then plant variety.|Which field takes precedence in the seed envelope archive?|种子信封归档先按年份还是品种？
+mosaic-joint|The mosaic tile plan leaves a two millimetre grout joint.|How wide are the spaces between the mosaic tiles?|马赛克铺装图预留多宽的填缝？
+fountain-shift|The fountain maintenance log records pump hours before refilling the basin.|What must be logged before topping up the fountain basin?|补充喷泉水池前要登记哪项数据？
+bread-weight|The bakery weight ticket uses the cooled loaf weight.|Is bread weighed before cooling on the bakery ticket?|烘焙称重单采用什么时候的面包重量？
+oar-length|Club oars are measured from the handle end to the blade tip.|What end points define the rowing club's oar measurement?|划艇俱乐部如何确定桨长的两个端点？
+lecture-room|The lecture hall seating chart omits positions reserved for camera equipment.|Which occupied positions are excluded from lecture seating counts?|讲座座位图不统计留给什么设备的位置？
+proof-sheet|The editor circles the final image selection with a green pencil.|How does the editor mark selected images on the proof sheet?|校样上用什么工具标出最终入选照片？
+parcel-seal|A parcel seal number must be copied before breaking the seal.|What is written down before a parcel seal is opened?|开启包裹封签前须抄录什么？
+bird-count|A birdwatch list records the highest simultaneous count for each species.|How are repeated sightings aggregated in the bird survey?|鸟类调查中同物种反复出现如何汇总数量？
+movie-reel|The cinema reel box lists the running time without the intermission.|Does the cinema reel duration include the interval?|电影胶片盒所列时长包括中场休息吗？

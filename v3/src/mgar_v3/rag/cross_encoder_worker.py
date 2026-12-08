@@ -44,7 +44,7 @@ class Reranker:
             raise ValueError("RERANKER_INPUT_INVALID")
         if any(not isinstance(d, str) or not d.strip() for d in documents):
             raise ValueError("RERANKER_INPUT_INVALID")
-        values = []
+        values: list[float] = []
         for i in range(0, len(documents), self.lock["batch_size"]):
             encoded = self.tokenizer.encode_batch(
                 [(query, d) for d in documents[i : i + self.lock["batch_size"]]],

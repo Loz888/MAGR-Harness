@@ -27,6 +27,7 @@ PIN = json.loads(LOCK.read_bytes())
 
 class _Process:
     def __init__(self, python: Path, directory: Path):
+        self.pid = os.getpid()
         self.python = python
         self.directory = directory
         self.process: subprocess.Popen[bytes] | None = None
@@ -34,7 +35,7 @@ class _Process:
         atexit.register(self.close)
 
     def close(self) -> None:
-        if self.process:
+        if self.process and self.pid == os.getpid():
             self.process.kill()
             self.process.communicate()
             self.process = None
@@ -67,7 +68,10 @@ class _Process:
                 ready.register(self.process.stdout, selectors.EVENT_READ)
                 if not ready.select(120):
                     raise TimeoutError
-            return json.loads(self.process.stdout.readline(65536))
+            response = json.loads(self.process.stdout.readline(65536))
+            if not isinstance(response, dict):
+                raise ValueError("Invalid reranker reply")
+            return response
         except (OSError, ValueError) as exc:
             self.close()
             raise DomainError(
