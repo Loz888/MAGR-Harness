@@ -34,7 +34,7 @@ def audit(run, data):
     ]
     assert families[0].isdisjoint(families[1])
     allowed = {}
-    for commit in {q["commit"] for q in cases.values()}:
+    for commit in sorted({q["commit"] for q in cases.values()}, key=lambda value: value or ""):
         ids = {
             row["id"]
             for row in corpus
