@@ -3,8 +3,11 @@
 import argparse
 import json
 from pathlib import Path
+from uuid import UUID
 
-from build import dump, environment, read, source_digest
+from build import dump, environment, read, sha, source_digest
+from psycopg.conninfo import make_conninfo
+from pydantic import SecretStr
 from score import ranks
 
 from mgar_v3.memory.hybrid import IndexService
@@ -18,14 +21,45 @@ def run(directory, output):
     questions = [json.loads(x) for x in (directory / "cases.jsonl").read_text().splitlines()]
     dev = [q for q in questions if q["split"] == "dev"]
     s = environment(directory)
+    manifest = read(directory / "manifest.json")
+    if any(
+        sha((directory / name).read_bytes()) != manifest[key]
+        for name, key in (("cases.jsonl", "cases_sha256"), ("corpus.json", "corpus_sha256"))
+    ):
+        raise ValueError("Frozen calibration questions or corpus changed")
+    generation = UUID(read(directory / "build.json")["generation"])
+    # Capacity fixtures keep the historical stress generation separate from the active pointer.
+    requested_generation = generation if manifest.get("capacity_only") else None
+    s = s.model_copy(
+        update={
+            "database_url": SecretStr(
+                make_conninfo(
+                    s.database_url.get_secret_value(), options="-c statement_timeout=30000"
+                )
+            )
+        }
+    )
     index = IndexService(s)
     ranker = CrossEncoderReranker(s)
-    manifest = read(directory / "manifest.json")
+    corpus = read(directory / "corpus.json")
+    allowed = {
+        commit: {
+            doc["id"]
+            for doc in corpus
+            if (doc["project"], doc["repo"], doc["actor"])
+            == (s.project_id, s.repository, s.local_actor)
+            and doc["commit"] in (None, commit)
+        }
+        for commit in {q["commit"] for q in dev}
+    }
     dump(
         output / "manifest.json",
         dict(
             source_digest=source_digest(),
             grid=GRID,
+            generation=str(generation),
+            corpus_sha256=manifest["corpus_sha256"],
+            statement_timeout_ms=30000,
             partition="dev",
             qrels=manifest["cases_sha256"],
             reranker=ranker.signature,
@@ -44,10 +78,13 @@ def run(directory, output):
                 execution_mode="fixture",
                 include_unknown=True,
                 commit=q["commit"],
+                evaluation_generation=requested_generation,
             )
-            if raw["actual_mode"] != "hybrid":
-                raise ValueError("Hybrid retrieval degraded")
+            if raw["actual_mode"] != "hybrid" or str(raw["generation_id"]) != str(generation):
+                raise ValueError("Calibration did not use the expected hybrid generation")
             hits = raw["hits"]
+            if any(str(h["memory_id"]) not in allowed[q["commit"]] for h in hits):
+                raise ValueError("Calibration returned a record outside the labeled scope")
             scores = ranker.rerank(q["query"], [h["snippet"] for h in hits])
             ordered = sorted(
                 zip(hits, scores, strict=True),
@@ -56,6 +93,7 @@ def run(directory, output):
             row = {
                 "id": q["id"],
                 "qrels": q["qrels"],
+                "dense_path": raw.get("dense_path"),
                 "scores": [(str(h["memory_id"]), float(s)) for h, s in ordered],
             }
             rows.append(row)
