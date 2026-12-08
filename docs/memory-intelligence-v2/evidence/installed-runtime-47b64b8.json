@@ -1,0 +1,55 @@
+{
+  "source_commit": "47b64b8ee9385a8663659aba4446f8078dacaabb",
+  "wheel_sha256": "c51c77fe5050285f04b197b7bf08f54f35189bb25efd45c294831a4fb720583c",
+  "files": 447,
+  "migrations_verified": 58,
+  "cli_exit": 0,
+  "import_isolated": true,
+  "dense_signature": "d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300",
+  "query_signature": "d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300",
+  "l2_norms": [
+    1.0000000697710174,
+    1.0000000462705447,
+    1.0000000023949003
+  ],
+  "dimensions": [
+    1024,
+    1024,
+    1024
+  ],
+  "encoding_seconds": 4.030554652999854,
+  "reranker_signature": "a7ea7ce71ecd90421d02b2afa895a1ac78457e5c1e8b33fabca8cf636e64b706",
+  "reranker_scores": [
+    4.085293769836426,
+    -7.90841817855835
+  ],
+  "reranker_seconds": 1.1079989059944637,
+  "generative_calls": 0,
+  "paid_cost_usd": 0,
+  "private_directory": ".local/wheel-47b64b8",
+  "identical_wheel_from_clean_and_evaluation_checkout": true,
+  "archive_record_hashes_verified": true,
+  "all_non_metadata_files_compared_with_git": true,
+  "first_probe_status": "settings validation failed because no database URL was supplied",
+  "second_probe_database_access": false,
+  "bge": {
+    "model_id": "BAAI/bge-m3",
+    "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+    "files": {
+      "Constant_7_attr__value": "cdf16f72c5d07b36484056e601ed9687f78477e5d85cee85a34f2406b7fb5906",
+      "model.onnx": "f84251230831afb359ab26d9fd37d5936d4d9bb5d1d5410e66442f630f24435b",
+      "model.onnx_data": "1eebfb28493f67bba03ce0ef64bfdc7fc5a3bd9d7493f818bb1d78cd798416b4",
+      "tokenizer.json": "6710678b12670bc442b99edc952c4d996ae309a7020c1fa0096dd245c2faf790"
+    },
+    "execution_provider": "CPUExecutionProvider"
+  },
+  "reranker": {
+    "model_id": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+    "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+    "files": {
+      "ranker.onnx": "6c2513767fb63d008a4377bef7a7a3555433d9436342bb53e35a3a72ffc52d4b",
+      "tokenizer.json": "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626"
+    },
+    "execution_provider": "CPUExecutionProvider"
+  }
+}

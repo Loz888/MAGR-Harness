@@ -1,6 +1,6 @@
 # 全仓历史回归
 
-## 最终低负载全仓复验
+## 旧候选 fe18d55 的低负载全仓复验
 
 同一固定候选 `fe18d55b79d2976c3cd633267e87d3137c01a861` 的最后一次完整结果为 **FAIL，3,274 / 3,275 通过**，1 失败、0 设置错误、0 跳过。此前的源码、用例、锁文件和资源限制保持一致。08:24:54–09:42:04 UTC，耗时约 77 分 10 秒。20 核宿主的 1 分钟负载采样中位数为 4.67，范围 1.88–6.53。
 
@@ -52,6 +52,38 @@ JUnit、负载采样和节点哈希的本地目录从 `evidence/.local/full-regr
 - `baseline-comparison-nodes.json` 记录所选节点及测试源哈希。两个版本的 9 个相关文件哈希一致，覆盖 uv.lock、R03 Dockerfile、命令授权、进程控制和原始用例，见 `timed-module-signatures.json`。
 - `final-go-declaration-diagnostics/` 留存未改写的行为、目标回执及两份原始编译日志。
 - `20261208T082346Z-measured-cleanup-probe/` 与 `lifecycle-control-timing.jsonl` 记录隔离诊断。原测试输入、Docker 控制器和一秒截止时间保持原值。发送 SIGTERM 用时 384.3 ms，首次看到原进程以 0 退出、端口可复用时累计 784.8 ms。随后的再次确认和容器清理另行完成。
+
+## 重放固定候选的全仓选择
+
+`47b64b8` 的[选择清单](evidence/regression-selection-47b64b8.json)列出了独占节点和两个普通分片的模块顺序。三份 pytest 参数文件可由这份清单生成。在使用同一 Python 锁、已还原历史评测输入的 `v3/` 目录执行以下命令。使用独立冻结工作树时，把下方 selection 指向交付分支的清单。输出目录由 mktemp 分配。文件中的 `--deselect` 排除了已在独占段执行的节点。
+
+```sh
+lists=$(mktemp -d -t mi2-regression-XXXXXXXX)
+selection=../docs/memory-intelligence-v2/evidence/regression-selection-47b64b8.json
+.local/evaluation-venv/bin/python - "$lists" "$selection" <<'PYTHON'
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+manifest = json.loads(Path(sys.argv[2]).read_bytes())
+output = Path(sys.argv[1])
+listing = subprocess.check_output(
+    [sys.executable, "-m", "pytest", "--collect-only", "-q", "-o", "addopts=", "tests"], text=True
+)
+nodes = [n for n in listing.splitlines() if n.startswith("tests/") and "::" in n]
+assert len(nodes) == len(set(nodes)) == manifest["unique_collected"]
+assert hashlib.sha256(("\n".join(sorted(nodes)) + "\n").encode()).hexdigest() == manifest["sorted_collection_sha256"]
+isolated = manifest["isolated"]
+(output / "isolated").write_text("\n".join(isolated) + "\n")
+for number, modules in enumerate(manifest["modules_per_bulk_shard"], 1):
+    deselect = ["--deselect=" + n for n in isolated if n.split("::", 1)[0] in modules]
+    (output / f"shard-{number}").write_text("\n".join([*modules, *deselect]) + "\n")
+PYTHON
+```
+
+在本次测试独占的 PG/Redis 上先用 `python -m pytest @"$lists/isolated" --junitxml="$lists/isolated.xml"`。结束后再运行两个普通分片，将参数文件和 JUnit 名称分别改为 `shard-1` 与 `shard-2`。使用锁定环境的 Python，在两个分片进程分别设置本实例独占的 Redis 逻辑库。每个 pytest 会话会按现有 fixture 新建独立的随机 PostgreSQL 测试库。合计时以三个 JUnit 的唯一节点和选择清单交叉核对。
 
 ## 执行范围
 
