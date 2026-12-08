@@ -1,5 +1,28 @@
 # 全仓历史回归
 
+## 最终低负载全仓复验
+
+同一固定候选 `fe18d55b79d2976c3cd633267e87d3137c01a861` 的最后一次完整结果为 **FAIL，3,274 / 3,275 通过**，1 失败、0 设置错误、0 跳过。此前的源码、用例、锁文件和资源限制保持一致。08:24:54–09:42:04 UTC，耗时约 77 分 10 秒。20 核宿主的 1 分钟负载采样中位数为 4.67，范围 1.88–6.53。
+
+上次失败的四项在本轮独占阶段全部通过。每个 node ID 只计算一次，分片内复核结果如下。原始清单、JUnit、周期负载及未变的源码哈希位于 `evidence/.local/full-regression/20261208T082454Z-bounded-lowload-fe18d55/`。
+
+| 运行段 | 执行 | 通过 | 失败 |
+|---|---:|---:|---:|
+| 独占段 `isolated.xml` | 19 | 19 | 0 |
+| 普通分片 `shard-1.xml` | 1,704 | 1,703 | 1 |
+| 普通分片 `shard-2.xml` | 1,552 | 1,552 | 0 |
+
+唯一失败来自 `tests/test_h12_r08_native_baseline.py::test_real_go_passing_error_named_tests_are_not_infrastructure_failures`。此测试要求对名含 Error 的真实通过用例生成行为回执。原行为阶段的 Go 编译器输出 `compile: signal: killed`，进程退出 1。同一测试中的目标阶段退出 0。该验证器的默认容器内存额度为 256 MiB。现有回执中没有对应容器的 OOM 事件，具体杀进程者尚未确认。原始 CAS 输出和两份回执在 `evidence/.local/full-regression/lowload-go-native-diagnostics/`。相同候选的上一次完整运行中，该节点已通过，用时 23.125 秒。
+
+该节点随后在同机独占数据库及缓存中对照。原公开基线 `6a6b196` 通过，JUnit 耗时 22.617 秒。候选 `fe18d55` 也通过，耗时 22.709 秒。原件分别在 `20261208T094217Z-public-6a6b196-bounded-controls/` 和 `20261208T094248Z-matched-fe18d55-bounded-controls/`，均位于 `evidence/.local/full-regression/`。两次结果对应原节点的额外诊断，保留本次完整运行的失败判定。若要进一步判定 SIGKILL 是否由内存限制造成，需要采集对应容器的 cgroup OOM 计数及容器 ID，再与编译进程的时间匹配。
+
+在已配置私有 H12 镜像锁及独立 PostgreSQL/Redis 的评测树内，可单独运行这个节点。
+
+```bash
+cd v3
+.local/evaluation-venv/bin/python -m pytest -q --basetemp "$(mktemp -d /tmp/magr-go-native-XXXXXX)" tests/test_h12_r08_native_baseline.py::test_real_go_passing_error_named_tests_are_not_infrastructure_failures
+```
+
 ## 固定候选首次完整运行
 
 `fe18d55b79d2976c3cd633267e87d3137c01a861` 的整仓运行结果是 **FAIL**。07:08:57–08:20:07 UTC 共 71 分 10 秒，3,275 个唯一 pytest node ID 中 3,271 通过、4 失败、0 设置错误、0 跳过。两个普通分片和一个独占集合互不重叠。独占集合包括 Go 冷编译、服务退出和交互式 CLI 的紧时限检查。711 个源码、配置、迁移和测试文件在执行前后的 SHA-256 均一致。原件位于 `evidence/.local/full-regression/20261208T070857Z-final-fe18d55/`。
