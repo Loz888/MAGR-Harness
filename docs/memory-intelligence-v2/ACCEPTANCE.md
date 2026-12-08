@@ -1,6 +1,6 @@
 # Memory Intelligence v2 验收
 
-当前执行依据为[完整任务书](IMPLEMENTATION_TASKBOOK.md)。分支为 `experiment/memory-intelligence-v2`。本文件按可验证的结果更新。
+分支为 `experiment/memory-intelligence-v2`。**整体验收 FAIL**。注册工程门通过，全仓回归与跨规模质量仍有实测失败。代码、离线实验及迁移演练已交付，真实生成模型本轮停用。[完整任务书](IMPLEMENTATION_TASKBOOK.md) · [候选、证据哈希与发布包](evidence/candidate-acceptance.json)
 
 | 验收范围 | 当前状态 | 证据 |
 |---|---|---|
