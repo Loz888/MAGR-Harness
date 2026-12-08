@@ -128,6 +128,7 @@ def references(store: HarnessStore, task: TaskBinding, budget: int) -> ModelMess
                 continue
             binding = {**ref, "query_hash": digest(task.objective)}
             event_key = digest([str(task.run_id), "retrieved", binding])
+            binding.update(context_token_limit=memory_limit, actual_mode=result["actual_mode"])
             conn.execute(
                 "INSERT INTO knowledge.memory_usage_events(memory_id,content_hash,family_id,"
                 "run_id,stage,binding,event_key) VALUES(%s,%s,%s,%s,'retrieved',%s,%s) "

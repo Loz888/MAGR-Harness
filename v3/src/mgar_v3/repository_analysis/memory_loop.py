@@ -262,6 +262,8 @@ class AnalysisMemory:
                     "chunk_hash": hit.content_hash,
                     "source_revision": trace["source_revision"],
                     "indexed_revision": trace["indexed_revision"],
+                    "context_token_limit": trace.get("planner", {}).get("context_tokens"),
+                    "actual_mode": trace.get("actual_mode"),
                     "lexical_rank": hit.lexical_rank,
                     "dense_rank": hit.dense_rank,
                 }

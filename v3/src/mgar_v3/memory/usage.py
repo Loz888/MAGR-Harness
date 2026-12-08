@@ -161,6 +161,33 @@ def _event(
     return key
 
 
+def _bound_chunks(conn: Connection, run: Row, refs: list[Row]) -> list[Row]:
+    """Resolve exact chunks against the run's current readable view in one statement."""
+    if not refs:
+        return []
+    return conn.execute(
+        "SELECT h.position,m.memory_id,m.summary_hash,left(c.body,600) AS excerpt "
+        "FROM jsonb_to_recordset(%s) AS h(position int,memory_id uuid,generation uuid,"
+        "ordinal int,chunk_hash text,version bigint) "
+        "JOIN knowledge.memory_search_chunks c ON (c.memory_id,c.generation_id,c.ordinal,"
+        "c.content_hash)=(h.memory_id,h.generation,h.ordinal,h.chunk_hash) "
+        "JOIN knowledge.memory_index_generations g USING(generation_id) "
+        "JOIN knowledge.memory_search_documents d ON (d.generation_id,d.memory_id,d.version)="
+        "(c.generation_id,c.memory_id,h.version) "
+        "JOIN knowledge.memory_index_sources s ON (s.namespace,s.memory_id,s.version)="
+        "(g.namespace,d.memory_id,d.version) "
+        "JOIN knowledge.memory_records m ON m.memory_id=s.memory_id "
+        "WHERE g.state='active' AND g.namespace=jsonb_build_array('engineering',%s::text,"
+        "%s::text,%s::text) AND s.namespace=jsonb_build_array('engineering',m.project_id,"
+        "m.repository,m.actor) AND s.source_mode=%s AND m.status='active' "
+        "AND (m.commit_sha IS NULL OR m.commit_sha=%s) AND m.memory_kind<>'working' "
+        "AND (m.memory_kind<>'procedural' OR m.memory_id IN "
+        "(SELECT memory_id FROM knowledge.memory_active_procedures))",
+        (Jsonb(refs), run["project_id"], run["repository"], run["actor"],
+         run["execution_mode"], run["resolved_commit"]),
+    ).fetchall()
+
+
 def retrieved(
     settings: Settings,
     run_id: UUID,
@@ -173,71 +200,49 @@ def retrieved(
     if not bindings:
         return events
     operation = str(uuid4())
+    query_hash = digest(query)
     if engine is None and settings.memory_intelligence_enabled:
         raise DomainError("MEMORY_ENGINE_REQUIRED", "Retrieval receipt requires the task Engine")
     with engine.transaction() if engine else connect(settings) as conn:
         run = run_scope(conn, run_id)
-        for mid, ref in bindings.items():
-            mem = _readable(conn, run, mid)
-            if not mem:
-                continue
-            chunk = conn.execute(
-                "SELECT left(c.body,600) AS excerpt FROM knowledge.memory_search_chunks c "
-                "JOIN knowledge.memory_search_documents d USING(generation_id,memory_id) "
-                "JOIN knowledge.memory_index_generations g USING(generation_id) "
-                "WHERE c.generation_id=%s AND c.memory_id=%s AND c.ordinal=%s AND "
-                "c.content_hash=%s AND d.version=%s AND g.state='active' AND "
-                "g.namespace=jsonb_build_array('engineering',%s::text,%s::text,%s::text)",
-                (
-                    ref["generation"],
-                    mid,
-                    ref["ordinal"],
-                    ref["chunk_hash"],
-                    ref["version"],
-                    run["project_id"],
-                    run["repository"],
-                    run["actor"],
-                ),
-            ).fetchone()
-            if chunk:
-                events[mid] = _event(
-                    conn,
-                    run_id,
-                    run,
-                    mem,
-                    "retrieved",
-                    binding={
-                        **ref,
-                        "retrieval_id": operation,
-                        "query_hash": digest(query),
-                        "excerpt_hash": digest(chunk["excerpt"]),
-                    },
-                )
+        refs = [{**ref, "memory_id": str(mid)} for mid, ref in bindings.items()]
+        for mem in _bound_chunks(conn, run, refs):
+            mid = mem["memory_id"]
+            events[mid] = _event(
+                conn, run_id, run, mem, "retrieved",
+                binding={
+                    **bindings[mid],
+                    "retrieval_id": operation,
+                    "query_hash": query_hash,
+                    "excerpt_hash": digest(mem["excerpt"]),
+                },
+            )
     return events
 
 
-def readable_hit(conn: Connection, run: Row, run_id: UUID, note: Row) -> tuple[Row, Row] | None:
-    mid = UUID(note["memory_id"])
-    mem = _readable(conn, run, mid)
-    if mem is None or not note.get("retrieval_event"):
-        return None
-    prior = conn.execute(
-        "SELECT u.*,left(c.body,600) AS excerpt FROM knowledge.memory_usage_events u "
-        "JOIN knowledge.memory_index_generations g ON "
-        "g.generation_id::text=u.binding->>'generation' AND g.state='active' "
-        "JOIN knowledge.memory_search_chunks c ON c.generation_id=g.generation_id "
-        "AND c.memory_id=u.memory_id AND c.ordinal=(u.binding->>'ordinal')::int "
-        "AND c.content_hash=u.binding->>'chunk_hash' JOIN knowledge.memory_search_documents d "
-        "ON d.memory_id=c.memory_id AND d.generation_id=c.generation_id "
-        "AND d.version=(u.binding->>'version')::bigint JOIN knowledge.memory_index_sources s ON "
-        "(s.namespace,s.memory_id,s.version)=(g.namespace,d.memory_id,d.version) "
-        "WHERE u.run_id=%s AND u.memory_id=%s "
-        "AND u.stage='retrieved' AND u.event_key=%s AND u.content_hash=%s",
-        (run_id, mid, note["retrieval_event"], mem["summary_hash"]),
-    ).fetchone()
-    if prior is None or note.get("text", "") != prior["excerpt"]:
-        return None
-    return mem, prior
+def visible_notes(conn: Connection, run: Row, run_id: UUID, notes: list[Row]) -> list[Row]:
+    if not notes:
+        return []
+    receipts = conn.execute(
+        "SELECT event_key,memory_id,content_hash,binding FROM knowledge.memory_usage_events "
+        "WHERE run_id=%s AND stage='retrieved' AND event_key=ANY(%s::text[])",
+        (run_id, [n.get("retrieval_event") for n in notes]),
+    ).fetchall()
+    by_key = {r["event_key"]: r for r in receipts}
+    refs = []
+    for position, note in enumerate(notes):
+        prior = by_key.get(note.get("retrieval_event"))
+        if prior and str(prior["memory_id"]) == str(note.get("memory_id")):
+            refs.append({**prior["binding"], "memory_id": str(prior["memory_id"]),
+                         "position": position})
+    visible = set()
+    for row in _bound_chunks(conn, run, refs):
+        position = row["position"]
+        note = notes[position]
+        prior = by_key[note["retrieval_event"]]
+        if row["summary_hash"] == prior["content_hash"] and row["excerpt"] == note.get("text", ""):
+            visible.add(position)
+    return [note for position, note in enumerate(notes) if position in visible]
 
 
 def sent_memories(
@@ -260,18 +265,16 @@ def sent_memories(
         raise DomainError("MEMORY_ENGINE_REQUIRED", "Model receipt requires the task Engine")
     with engine.transaction() if engine else connect(settings) as conn:
         run = run_scope(conn, run_id)
+        if not call:
+            if (
+                run["actor"] not in settings.allowed_actors
+                or run["project_id"] != settings.project_id
+                or len(visible_notes(conn, run, run_id, notes)) != len(notes)
+            ):
+                raise DomainError("MEMORY_SOURCE_REVOKED", "Model context authorization changed")
+            return
         for note in notes:
             mid = UUID(note["memory_id"])
-            if not call:
-                if (
-                    not readable_hit(conn, run, run_id, note)
-                    or run["actor"] not in settings.allowed_actors
-                    or run["project_id"] != settings.project_id
-                ):
-                    raise DomainError(
-                        "MEMORY_SOURCE_REVOKED", "Model context authorization changed"
-                    )
-                continue
             # This callback is invoked once the provider received the bytes. Its
             # historical receipt survives a subsequent revocation or generation drain.
             prior = conn.execute(

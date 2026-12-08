@@ -8,7 +8,7 @@ from uuid import UUID
 from mgar_v3.domain import DomainError
 from mgar_v3.evidence.artifacts import ArtifactStore
 from mgar_v3.memory.jobs import Connection, Row, connect
-from mgar_v3.memory.usage import readable_hit, run_scope
+from mgar_v3.memory.usage import run_scope, visible_notes
 from mgar_v3.settings import Settings
 
 
@@ -75,9 +75,7 @@ def visible_snapshot(settings: Settings, task: Row, snapshot: Row) -> Row:
         with connect(settings) as conn:
             run = run_scope(conn, rid)
             if run["project_id"] == settings.project_id and run["actor"] in settings.allowed_actors:
-                for item in snapshot.get("advisories", []):
-                    if readable_hit(conn, run, rid, item):
-                        rows.append(item)
+                rows = visible_notes(conn, run, rid, snapshot.get("advisories", []))
     # Reconstruct all presentation fields from the still-visible revisions.
     return {
         **snapshot,

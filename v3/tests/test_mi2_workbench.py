@@ -157,6 +157,22 @@ def test_actual_excerpt_and_generation_gate_model_and_workbench_view(settings, e
     context = {"task_id": task, "audit_run_id": run}
     assert visible_snapshot(settings, context, snapshot)["advisories"] == [note]
 
+    with engine.transaction() as conn:
+        scope = usage.run_scope(conn, run)
+        reads = []
+
+        class Counted:
+            def execute(self, sql, parameters):
+                reads.append(sql)
+                return conn.execute(sql, parameters)
+
+        assert usage.visible_notes(Counted(), scope, run, [note]) == [note]
+        first_count = len(reads)
+        reads.clear()
+        mixed = [note, {**note, "text": "altered"}, {**note, "memory_id": str(uuid4())}, note]
+        assert usage.visible_notes(Counted(), scope, run, mixed) == [note, note]
+        assert len(reads) == first_count == 2
+
     def preflight(item):
         request = {"messages": [{}, {"content": json.dumps({"relevant_memories": [item]})}]}
         usage.sent_memories(settings, run, request, engine=engine)
