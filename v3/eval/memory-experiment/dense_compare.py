@@ -11,7 +11,7 @@ from build import dump, environment, read, sha, source_digest
 from mgar_v3.memory.hybrid import IndexService
 
 
-def compare(directory, result, sample_count):
+def compare(directory, result, sample_count, current_commits=False):
     result.mkdir(parents=True, mode=0o700, exist_ok=False)
     settings = environment(directory)
     service = IndexService(settings)
@@ -43,7 +43,7 @@ def compare(directory, result, sample_count):
                     candidate_k=16,
                     kinds=["semantic", "episodic"],
                     commit=query["commit"],
-                    current_only=not capacity,
+                    current_only=current_commits or not capacity,
                     evaluation_generation=UUID(generation) if capacity else None,
                 )
                 if response["generation_id"] != generation or response["actual_mode"] != "dense":
@@ -80,6 +80,8 @@ def compare(directory, result, sample_count):
             sum(r["overlap"] for r in true_ann) / denominator if denominator else None
         ),
         candidate_k=16,
+        current_only=current_commits or not capacity,
+        driver_sha256=sha(Path(__file__).read_bytes()),
         generative_calls=0,
     )
     dump(result / "comparison.json", summary)
@@ -90,5 +92,10 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--sample", type=int, default=12)
+    parser.add_argument(
+        "--current-commits",
+        action="store_true",
+        help="Use each original frozen commit even in the historical revision capacity tiers.",
+    )
     arguments = parser.parse_args()
-    compare(arguments.directory, arguments.out, arguments.sample)
+    compare(arguments.directory, arguments.out, arguments.sample, arguments.current_commits)
