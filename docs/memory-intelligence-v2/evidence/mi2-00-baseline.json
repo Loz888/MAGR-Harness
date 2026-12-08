@@ -1,0 +1,117 @@
+{
+  "scope": "unmodified remote source baseline and separate offline dependency preflight",
+  "observed_utc": "2026-12-08T05:07:03.042907+00:00",
+  "source_sha": "6a6b19664596a1ed212ea2d51f8205dabfe5a442",
+  "branch": "experiment/memory-intelligence-v2",
+  "remote_target_sha": "6a6b19664596a1ed212ea2d51f8205dabfe5a442",
+  "remote_main_sha": "6a6b19664596a1ed212ea2d51f8205dabfe5a442",
+  "local_main_sha": "d703fc71f0feeaa4e45b997eecf4081d38f73d30",
+  "previous_local_experiment_sha": "38a78d1e1625f42b508d37331a0b8ff4c794acc1",
+  "specification": {
+    "required_path": "docs/memory-intelligence-v2/IMPLEMENTATION_TASKBOOK.md",
+    "requested_download": "MAGR-Memory-Intelligence-v2-完整实施任务书.md",
+    "desktop_previous_spec_sha256": "c613941408da6fd902ff78602f188999d3035220a1f91ccc7ab98eec9e76bb82",
+    "matching_prior_branch_copy_sha256": "c613941408da6fd902ff78602f188999d3035220a1f91ccc7ab98eec9e76bb82",
+    "zip_directories_inspected": 79,
+    "initial_search_status": "BLOCKED",
+    "status": "PASS",
+    "received_filename": "MAGR-Memory-Intelligence-v2-完整实施任务书.md",
+    "bytes": 46450,
+    "lines": 716,
+    "sha256": "ae8906984478b828ddd21889febf70fe65a52137cb1bb3e1df65331ccf14d416"
+  },
+  "env": {
+    "python": "3.12.16",
+    "postgresql": "16.12",
+    "pgvector": "0.8.1",
+    "redis": "7.4.7",
+    "compose_project": "magr-mi2-experiment-baseline",
+    "uv_lock_sha256": "56579416e1652e02a17706e72be15ee5d24762c45d6e27b25618312eddbb6583"
+  },
+  "checks": {
+    "lint": "PASS",
+    "typecheck": {
+      "status": "PASS",
+      "source_files": 341
+    },
+    "pytest_first": {
+      "tests": 61,
+      "errors": 51,
+      "failures": 0,
+      "skipped": 0,
+      "passed": 10,
+      "duration_seconds": 3.445
+    },
+    "pytest_after_fix": {
+      "tests": 61,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "passed": 61,
+      "duration_seconds": 84.017
+    },
+    "unique_tests": 61,
+    "first_failure": "Settings.local_token missing in new isolated environment; added local-only test token.",
+    "files": [
+      "tests/test_v33_memory_schema.py",
+      "tests/test_v33_memory_write.py",
+      "tests/test_v33_memory_retrieval.py",
+      "tests/test_v33_memory_agent.py",
+      "tests/test_v33_context_compaction.py",
+      "tests/test_general_agent_ga10.py"
+    ]
+  },
+  "standalone_bge_probe": {
+    "scope": "local dependency preflight",
+    "observed_utc": "2026-12-08T05:05:51.354672+00:00",
+    "adapter_source": "38a78d1e1625f42b508d37331a0b8ff4c794acc1",
+    "model": "BAAI/bge-m3",
+    "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+    "verified_files_sha256": {
+      "Constant_7_attr__value": "cdf16f72c5d07b36484056e601ed9687f78477e5d85cee85a34f2406b7fb5906",
+      "model.onnx": "f84251230831afb359ab26d9fd37d5936d4d9bb5d1d5410e66442f630f24435b",
+      "model.onnx_data": "1eebfb28493f67bba03ce0ef64bfdc7fc5a3bd9d7493f818bb1d78cd798416b4",
+      "tokenizer.json": "6710678b12670bc442b99edc952c4d996ae309a7020c1fa0096dd245c2faf790"
+    },
+    "local_device": [
+      "CPUExecutionProvider"
+    ],
+    "load_and_hash_seconds": 20.544002444003127,
+    "model_lock_sha256": "d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300",
+    "generated": [
+      {
+        "kind": "query",
+        "input": "记忆何时过期？",
+        "n_tokens": 9,
+        "dimension": 1024,
+        "l2_norm": 0.999999988730139,
+        "seconds": 0.07152294000115944
+      },
+      {
+        "kind": "passage",
+        "input": "Temporary memory expires after the task finishes.",
+        "n_tokens": 14,
+        "dimension": 1024,
+        "l2_norm": 0.9999999915132164,
+        "seconds": 0.08266788499895483
+      }
+    ]
+  },
+  "generative_model": {
+    "physical_requests": 0,
+    "cost_usd": 0,
+    "evaluation_status": "NOT_RUN"
+  },
+  "raw_directory": ".local/mi2-00-6a6b196",
+  "raw_sha256": {
+    "baseline-junit.xml": "4a3f8e615fe3d4c22d9fac1589706dfadd0d22467f4df5cd4ec4e0c0e61244d9",
+    "baseline-rerun-junit.xml": "1d455c64ade88532229c83006192a675b782daf0196ec3af8a5e5e5ac2e282f9",
+    "bge-preflight.json": "1024881ff6420b233d555c728f802ed1e3a68d314b696325fbd1cb4f4801d857",
+    "deps-up.log": "c17bac3caec04b39f883e0f6e708f0495567914ecacc5c13b2dfbe042c296ed2",
+    "lint.log": "e4a3634d18801608665f3348a0285f48caf20e1421b3175f124b93a680164de5",
+    "memory-tests-rerun.log": "2b2be7df4de5906dcf34147b0a7d9f92bf9c8f91a5c1a4d75c318211b0e17972",
+    "memory-tests.log": "166eff80dab386a77d8cbb40daad95956698612cfcd50644c4f6916366beb06e",
+    "setup.log": "3fb318029b97ea9ca156610684bf7dc9ca8d643d050b9d0c955f4dc084c9a53b",
+    "typecheck.log": "377050e70f65c7428983de032839707bca51ca44b9846595d53b88e5e75dbc2e"
+  }
+}
