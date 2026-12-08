@@ -23,10 +23,24 @@ _DOC = re.compile(r"(?:README(?:\.[A-Za-z-]+)?\.md|docs/[A-Za-z0-9_./-]+\.md)$",
 
 
 def register_origin(
-    conn: Connection, row: Row, memory_id: UUID, proposal: extraction.Proposal
+    conn: Connection,
+    row: Row,
+    memory_id: UUID,
+    proposal: extraction.Proposal,
+    *,
+    evidence_ids: list[UUID] | None = None,
 ) -> None:
     if row["source_type"] != "verdict" or row["outcome"] != "success" or not row["commit_sha"]:
         return
+    fence = conn.execute(
+        "SELECT f.execution_mode FROM knowledge.memory_observation_fences f JOIN app.runs r "
+        "USING(run_id) WHERE f.source_event_id=%s AND r.execution_mode=f.execution_mode "
+        "AND r.execution_epoch=f.execution_epoch AND r.input_revision=f.input_revision",
+        (row["source_event_id"],),
+    ).fetchone()
+    if not fence:
+        return
+    mode = fence["execution_mode"]
     observations = conn.execute(
         "SELECT c.quote,e.source_uri,e.evidence_id FROM app.repo_analysis_claims c JOIN "
         "app.evidence e USING(evidence_id) JOIN app.repo_tool_calls t ON "
@@ -36,16 +50,19 @@ def register_origin(
         (row["run_id"], [f.quote for f in proposal.facts]),
     ).fetchall()
     for obs in observations:
+        if evidence_ids is not None and obs["evidence_id"] not in evidence_ids:
+            continue
         prefix = f"github://{row['repository']}@{row['commit_sha']}/"
         locator = obs["source_uri"].removeprefix(prefix)
         if locator == obs["source_uri"] or not _DOC.fullmatch(locator) or ".." in locator:
             continue
         identity = [row[k] for k in ("project_id", "repository", "actor", "commit_sha")]
-        lineage_id = digest([*identity, locator, obs["quote"], "read-document-v1"])
+        lineage_id = digest([*identity, mode, locator, obs["quote"], "read-document-v1"])
         conn.execute(
-            "INSERT INTO knowledge.memory_strategies VALUES (%s,%s,%s,%s,%s,%s,%s) "
+            "INSERT INTO knowledge.memory_strategies(lineage_id,project_id,repository,actor,"
+            "commit_sha,locator,expected,execution_mode) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) "
             "ON CONFLICT DO NOTHING",
-            (lineage_id, *identity, locator, obs["quote"]),
+            (lineage_id, *identity, locator, obs["quote"], mode),
         )
         conn.execute(
             "INSERT INTO knowledge.memory_strategy_origins VALUES (%s,%s,%s)",
@@ -59,7 +76,7 @@ def run_scope(conn: Connection, run_id: UUID) -> Row:
         "WITH RECURSIVE chain AS (SELECT r.run_id,r.parent_run_id FROM app.repo_analysis_runs r "
         "WHERE run_id=%s UNION SELECT r.run_id,r.parent_run_id FROM app.repo_analysis_runs r JOIN "
         "chain c ON r.run_id=c.parent_run_id) SELECT "
-        "t.project_id,a.repository,m.actor,a.resolved_commit,"
+        "t.project_id,a.repository,m.actor,a.resolved_commit,a.execution_mode,"
         "t.thread_id AS family,a.task FROM chain c JOIN app.runs r USING(run_id) JOIN "
         "app.tickets k "
         "USING(ticket_id) JOIN app.threads t USING(thread_id) JOIN app.mandates m "
@@ -81,13 +98,23 @@ def _readable(conn: Connection, run: Row, memory_id: UUID) -> Row | None:
     return conn.execute(
         "SELECT m.*,s.lineage_id,s.locator,s.expected FROM knowledge.memory_records m "
         "LEFT JOIN knowledge.memory_strategy_origins o USING(memory_id) LEFT JOIN "
-        "knowledge.memory_strategies s USING(lineage_id) WHERE memory_id=%s AND m.status='active' "
+        "knowledge.memory_strategies s ON s.lineage_id=o.lineage_id AND s.execution_mode=%s "
+        "WHERE m.memory_id=%s AND m.status='active' "
         "AND m.memory_kind<>'working' AND (m.project_id,m.repository,m.actor)=(%s,%s,%s) "
         "AND EXISTS(SELECT 1 FROM knowledge.memory_index_sources v WHERE v.memory_id=m.memory_id "
-        "AND v.namespace=jsonb_build_array('engineering',m.project_id,m.repository,m.actor)) "
+        "AND v.namespace=jsonb_build_array('engineering',m.project_id,m.repository,m.actor) "
+        "AND v.source_mode=%s) "
         "AND (m.commit_sha IS NULL OR m.commit_sha=%s) AND (m.memory_kind<>'procedural' OR "
         "m.memory_id IN (SELECT memory_id FROM knowledge.memory_active_procedures))",
-        (memory_id, run["project_id"], run["repository"], run["actor"], run["resolved_commit"]),
+        (
+            run["execution_mode"],
+            memory_id,
+            run["project_id"],
+            run["repository"],
+            run["actor"],
+            run["execution_mode"],
+            run["resolved_commit"],
+        ),
     ).fetchone()
 
 
@@ -202,7 +229,9 @@ def readable_hit(conn: Connection, run: Row, run_id: UUID, note: Row) -> tuple[R
         "AND c.memory_id=u.memory_id AND c.ordinal=(u.binding->>'ordinal')::int "
         "AND c.content_hash=u.binding->>'chunk_hash' JOIN knowledge.memory_search_documents d "
         "ON d.memory_id=c.memory_id AND d.generation_id=c.generation_id "
-        "AND d.version=(u.binding->>'version')::bigint WHERE u.run_id=%s AND u.memory_id=%s "
+        "AND d.version=(u.binding->>'version')::bigint JOIN knowledge.memory_index_sources s ON "
+        "(s.namespace,s.memory_id,s.version)=(g.namespace,d.memory_id,d.version) "
+        "WHERE u.run_id=%s AND u.memory_id=%s "
         "AND u.stage='retrieved' AND u.event_key=%s AND u.content_hash=%s",
         (run_id, mid, note["retrieval_event"], mem["summary_hash"]),
     ).fetchone()
@@ -392,8 +421,9 @@ def assess_actions(conn: Connection, run_id: UUID, store: ArtifactStore) -> None
 def _support(conn: Connection, lineage: str) -> tuple[list[Row], list[Row]]:
     original = conn.execute(
         "SELECT o.memory_id,s.run_id,s.source_event_id,e.content_hash AS proof,r.task AS task "
-        "FROM knowledge.memory_strategy_origins o JOIN knowledge.memory_payloads_v2 p "
-        "USING(memory_id) "
+        "FROM knowledge.memory_strategy_origins o JOIN (SELECT memory_id,source_event_id FROM "
+        "knowledge.memory_payloads_v2 UNION ALL SELECT c.formal_id,c.source_event_id "
+        "FROM knowledge.review_candidates c WHERE c.status='accepted') p USING(memory_id) "
         "JOIN knowledge.memory_records m USING(memory_id) JOIN knowledge.memory_source_events s "
         "USING(source_event_id) JOIN app.repo_analysis_runs r ON r.run_id=s.run_id JOIN "
         "app.evidence e "
@@ -475,7 +505,8 @@ def schedule_promotions(conn: Connection, settings: Settings, run_id: UUID) -> N
     for row in conn.execute(
         "SELECT DISTINCT o.lineage_id FROM knowledge.memory_usage_events u "
         "JOIN knowledge.memory_strategy_origins o USING(memory_id) WHERE run_id=%s "
-        "AND stage='outcome_recorded' ORDER BY o.lineage_id",
+        "AND stage='outcome_recorded' AND NOT EXISTS(SELECT 1 FROM knowledge.review_candidates c "
+        "WHERE c.formal_id=o.memory_id AND c.status='accepted') ORDER BY o.lineage_id",
         (run_id,),
     ).fetchall():
         lineage = row["lineage_id"]

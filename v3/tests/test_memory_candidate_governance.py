@@ -426,7 +426,9 @@ def test_host_extract_keeps_actual_pinned_quote_and_evidence_id(settings, engine
     record = svc.store.get(saved["formal_id"])
     assert len(record.evidence_ids) == 1 and record.verification_status == "supported"
     assert FACT.encode() in engine.artifacts.read(record.summary_hash)
-    assert saved["payload"]["facts"][1]["source_ref"] == "evidence:" + str(record.evidence_ids[0])
+    references = {fact["source_ref"] for fact in saved["payload"]["facts"]}
+    assert references == {"task_context", "host_status", "evidence:" + str(record.evidence_ids[0])}
+    assert b"document" in engine.artifacts.read(record.summary_hash)
 
 
 def test_general_host_compares_task_revision_deliverables_and_verified_receipt(settings, engine):
@@ -457,3 +459,42 @@ def test_general_host_compares_task_revision_deliverables_and_verified_receipt(s
     with pytest.raises(DomainError):
         svc.extract(sid)
     assert len(svc.listing()) == 1
+
+
+def test_governed_adoption_origin_counts_verified_reuse_without_legacy_promotion(settings, engine):
+    from test_mi2_admission import _dispatch
+
+    from mgar_v3.memory import usage
+
+    svc = MemoryIntelligence(engine, settings)
+    path = "README.md"
+    rid = _run(settings, "document original supported build runtime")
+    _read(settings, rid, path)
+    _verdict(settings, rid)
+    with engine.transaction() as conn:
+        source_id = conn.execute(
+            "SELECT source_event_id FROM knowledge.memory_source_events WHERE run_id=%s", (rid,)
+        ).fetchone()["source_event_id"]
+    mid = svc.extract(source_id)[0]["formal_id"]
+    assert usage.lineage(settings, mid)["independent_successes"] == 1
+    for i in range(2):
+        other = _run(settings, f"review documentation for separate compatibility case {i}")
+        _dispatch(settings, other, mid, path, engine)
+        _read(settings, other, path)
+        _verdict(settings, other)
+        with engine.transaction() as conn:
+            usage.assess_actions(conn, other, engine.artifacts)
+            usage.schedule_promotions(conn, settings, other)
+    lineage = usage.lineage(settings, mid)
+    assert lineage["verified_reuse_successes"] == 2 and lineage["independent_successes"] == 3
+    mismatched = _run(settings, "different execution mode")
+    with engine.transaction() as conn:
+        conn.execute(
+            "UPDATE app.repo_analysis_runs SET execution_mode='live' WHERE run_id=%s", (mismatched,)
+        )
+        conn.execute("UPDATE app.runs SET execution_mode='live' WHERE run_id=%s", (mismatched,))
+        assert usage._readable(conn, usage.run_scope(conn, mismatched), mid) is None
+        assert not conn.execute(
+            "SELECT 1 FROM knowledge.memory_jobs WHERE job_type='promote'"
+        ).fetchone()
+        assert not conn.execute("SELECT 1 FROM knowledge.memory_active_procedures").fetchone()

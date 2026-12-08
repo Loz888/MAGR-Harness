@@ -21,7 +21,7 @@ def snapshot(conn: jobs.Connection, settings: Settings, source: UUID) -> dict[st
         run = conn.execute(
             "SELECT r.status,r.execution_epoch,r.execution_mode,r.input_revision,r.graph_version,"
             "r.report_hash,m.policy_version,m.mandate_id,t.thread_id,a.authorization_hash,"
-            "a.profile_hash,a.resolved_commit FROM app.runs r "
+            "a.profile_hash,a.resolved_commit,left(a.task,440) task_objective FROM app.runs r "
             "JOIN app.tickets k USING(ticket_id) JOIN app.threads t USING(thread_id) "
             "JOIN app.mandates m USING(mandate_id) LEFT JOIN "
             "app.repo_analysis_runs a USING(run_id) "
@@ -139,6 +139,9 @@ def fields(observation: dict[str, Any], store: ArtifactStore) -> dict[str, str]:
             f"on {subject} with result {metadata['result_hash']}."
         )
     }
+    if metadata.get("task_objective"):
+        objective = metadata["task_objective"]
+        result["task_context"] = "User-requested task (unverified input): " + objective
     if row["source_type"] == "verdict":
         result["report"] = store.read(row["report_hash"]).decode()
         for ref in metadata["evidence"]:

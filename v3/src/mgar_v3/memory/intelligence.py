@@ -86,12 +86,24 @@ class MemoryIntelligence:
         if send is None:
             status = env["fields"]["host_status"]
             facts = [{"source_ref": "host_status", "quote": status, "claim": status}]
+            if task_context := env["fields"].get("task_context"):
+                facts.append(
+                    {"source_ref": "task_context", "quote": task_context, "claim": task_context}
+                )
+            represented = set()
             for evidence in snap["metadata"]["evidence"]:
                 quote = evidence["quote"]
                 key = "evidence:" + evidence["evidence_id"]
-                if quote and len(quote) <= 1200 and quote in env["fields"].get(key, ""):
+                if (
+                    quote
+                    and (key, quote) not in represented
+                    and quote in env["fields"].get(key, "")
+                    and sum(len(f["quote"]) + 1 for f in facts) + len(quote) <= 2000
+                ):
                     facts.append({"source_ref": key, "quote": quote, "claim": quote})
-                    break
+                    represented.add((key, quote))
+                    if len(represented) == 4:
+                        break
             proposals = [
                 extraction.Proposal.model_validate(
                     {
@@ -138,6 +150,8 @@ class MemoryIntelligence:
         exact = digest(payload)
         forbidden = sensitive(canonical(payload).decode())
         status, issue = extraction.admission(p, env)
+        if origin != "host" and any(f.source_ref == "task_context" for f in p.facts):
+            status, issue = "rejected", "UNTRUSTED_TASK_CONTEXT"
         if p.method:
             from mgar_v3.memory.recipes import _criteria
 
@@ -415,6 +429,10 @@ class MemoryIntelligence:
         ).fetchone()
         assert result
         self._link(conn, result)
+        if p.proposed_kind == "episodic" and evidence:
+            from mgar_v3.memory.usage import register_origin
+
+            register_origin(conn, src, mid, p, evidence_ids=evidence)
         audit(conn, row["candidate_id"], "accepted", memory_id=str(mid))
         return result
 
