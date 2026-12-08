@@ -91,6 +91,8 @@ def run(directory, results, profile):
             local.starts[code_object] = time.monotonic()
 
     def end(code_object, offset, value):
+        if code_object is not code and code_object not in model_codes:
+            return
         key = getattr(local, "key", None)
         if not key:
             return
@@ -138,11 +140,13 @@ def run(directory, results, profile):
         (monitor.events.PY_UNWIND, end),
     ):
         monitor.register_callback(tool, event, handler)
+    # Unwind is a global event in the CPython 3.12 monitoring API.
+    monitor.set_events(tool, monitor.events.PY_UNWIND)
     for target in (code, *model_codes):
         monitor.set_local_events(
             tool,
             target,
-            monitor.events.PY_START | monitor.events.PY_RETURN | monitor.events.PY_UNWIND,
+            monitor.events.PY_START | monitor.events.PY_RETURN,
         )
     sampler = threading.Thread(target=sample, daemon=True)
     sampler.start()
