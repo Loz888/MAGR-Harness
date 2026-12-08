@@ -33,6 +33,8 @@ Dense 使用官方 BAAI/bge-m3 固定版本 `5617a9f61b028005a4858fdac845db406ae
 
 原始正式矩阵在 `official-quality-fe54f24/`。首候选 `efc6658` 的自动持出执行原样保留。其后的 SQL 权限复验修复只用了 100K 开发问题 `pollen-band-en` 的超时和执行计划。补丁提交前，实施助手查看过自动测量进度和源指纹，没有查看持出返回项、质量指标或失败内容。题目和标签由实施助手预先编写，没有独立专家盲标。访问记录位于 `holdout-access-ledger.json`。
 
+补充材料包括独立 Top-10 的逐臂结果和 CPU、内存、BGE、重排的测量口径。[Top-10 与资源补充实验](RETRIEVAL_SUPPLEMENT.md)
+
 ## 复现入口
 
 在实验工作树的 `v3/` 运行。环境需配置任务专用 PostgreSQL 和模型路径。`ARCHIVE` 指向本地受控语料及源 generation 清单，`ARCHIVE_ENV` 是原来源库的受保护连接配置，只读读取复用向量。`OUTPUT` 指向新建私有证据目录。下列命令中的目录名必须未被既有测量占用。恢复中断构建时，向对应 build/capacity 命令追加 `--resume`。
