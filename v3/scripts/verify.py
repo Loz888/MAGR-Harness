@@ -133,7 +133,10 @@ def main() -> int:
     registry = json.loads((root / "config/verification.json").read_text())
     evidence_root = None
     if args.task == "MI2" or args.task.startswith("MI2-"):
-        evidence_root = root.parent / "docs/memory-intelligence-v2/evidence/.local"
+        docs = root.parent / "docs/memory-intelligence-v2"
+        if not (docs / "IMPLEMENTATION_TASKBOOK.md").is_file():
+            docs = root / "docs/memory-intelligence-v2"
+        evidence_root = docs / "evidence/.local"
     result = execute(root, args.task, registry, evidence_root)
     print(json.dumps(result, indent=2))
     return result["exit_code"]

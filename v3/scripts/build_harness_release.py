@@ -60,6 +60,12 @@ def build_release(
             *(p for p in RELEASE_PATHS if p not in {"tests", "eval", "scripts"}),
             *(f"scripts/{name}.py" for name in RUNTIME_SCRIPTS),
         )
+    contract = "docs/memory-intelligence-v2/IMPLEMENTATION_TASKBOOK.md"
+    contract_data = (
+        git("show", f"{commit}:{contract}")
+        if profile == "full" and git("ls-tree", "--name-only", commit, "--", contract).strip()
+        else None
+    )
     raw = git("archive", "--format=tar", f"--prefix={PREFIX}/", tree, *paths)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as file:
@@ -91,6 +97,12 @@ def build_release(
                         bundle.addfile(entry, BytesIO(data))
                     else:
                         bundle.addfile(entry)
+                if contract_data is not None and contract not in items:
+                    entry = tarfile.TarInfo(f"{PREFIX}/{contract}")
+                    entry.mtime = epoch
+                    entry.size = len(contract_data)
+                    bundle.addfile(entry, BytesIO(contract_data))
+                    items[contract] = hashlib.sha256(contract_data).hexdigest()
                 manifest = json.dumps({
                     "schema": "magr-harness-release-v1", "commit": commit, "files": items,
                     **({"profile": "runtime"} if profile == "runtime" else {}),
