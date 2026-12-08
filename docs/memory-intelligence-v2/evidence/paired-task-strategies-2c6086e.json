@@ -32,6 +32,14 @@
     "tasks.jsonl": "f6fc717c156f769c7f026dd94975f6309ca6d9959fa26ee53cacd3adb01ffdf9",
     "summary.json": "c73dee7a3f7c4a3c26c9d3f97982d34ff3b52a61989ff51f37e2ecf3c09c65a9",
     "operation-budget-receipts.jsonl": "588f0fed4ef175263f33a8ed9b2efea4ddff4df3bbfb0605f4c4eb5be17e99cf",
+    "cases.jsonl": "dca04059c513a695fdbe187f0dd390becce4fb0b9eee6954fb75a2f75c7a8ac6",
+    "raw.jsonl": "f6fc717c156f769c7f026dd94975f6309ca6d9959fa26ee53cacd3adb01ffdf9",
+    "metrics.json": "f5c610cc3c5c82eb249c9853dc1c2f4839b078b51fcec74406375f2083b3eb4c",
+    "acceptance.json": "848dfccd20fc1496b1423f971dc55924ef499af4acd8debafb932b22cdea5863",
+    "failures.md": "0b55ea83df271f944f6be1b32935b69470715360f20e5859626ada292e1738b4",
+    "report.md": "a469ff8cabcab3011370d91eda3ccd6d16311f0c337be7793aacd5f9a6b5d77f",
+    "independent_review.md": "e61521097b508634dfd6e68ef4f9ef029fc487bce6c7a7847c87b9380de3337d",
+    "independent-audit.json": "6e046c83dd0081dc1c4faa773c159c1d72bf71d3a4d1f80f6e7fe4b4c4c022f0",
     "manifest-at-execution.json": "972a9f83907a303b762bdb63caca1556affa08f008b06381c48401daf50d95fe",
     "task-pair-frozen-01.xml": "5cfdbaa3ac4b5530b252d6cdb59ee383206315790fd3a1b05c4e716cd09fa26b",
     "task-pair-frozen-01.log": "786354422013b7514ce478610f6a4eda4afb086d839fe4929dd6ddd5289fb7e2"
@@ -138,6 +146,11 @@
       "provider_output_tokens": null,
       "provider_cache_tokens": null,
       "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 88.786,
       "retrieved_or_summary_inventory": 0,
       "observed_reference_utf8_bytes_all_requests": 0
     },
@@ -167,6 +180,11 @@
       "provider_output_tokens": null,
       "provider_cache_tokens": null,
       "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 88.5591,
       "retrieved_or_summary_inventory": 800,
       "observed_reference_utf8_bytes_all_requests": 107030
     },
@@ -196,6 +214,11 @@
       "provider_output_tokens": null,
       "provider_cache_tokens": null,
       "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 86.7508,
       "retrieved_or_summary_inventory": 20,
       "observed_reference_utf8_bytes_all_requests": 5704
     },
@@ -225,6 +248,11 @@
       "provider_output_tokens": null,
       "provider_cache_tokens": null,
       "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 91.2897,
       "retrieved_or_summary_inventory": 160,
       "observed_reference_utf8_bytes_all_requests": 98598
     },
@@ -254,6 +282,11 @@
       "provider_output_tokens": null,
       "provider_cache_tokens": null,
       "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 89.5119,
       "retrieved_or_summary_inventory": 0,
       "observed_reference_utf8_bytes_all_requests": 0
     },
@@ -283,6 +316,11 @@
       "provider_output_tokens": null,
       "provider_cache_tokens": null,
       "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 87.7243,
       "retrieved_or_summary_inventory": 800,
       "observed_reference_utf8_bytes_all_requests": 107030
     },
@@ -312,6 +350,11 @@
       "provider_output_tokens": null,
       "provider_cache_tokens": null,
       "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 85.6176,
       "retrieved_or_summary_inventory": 20,
       "observed_reference_utf8_bytes_all_requests": 5690
     },
@@ -341,6 +384,11 @@
       "provider_output_tokens": null,
       "provider_cache_tokens": null,
       "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 90.6513,
       "retrieved_or_summary_inventory": 160,
       "observed_reference_utf8_bytes_all_requests": 98942
     }

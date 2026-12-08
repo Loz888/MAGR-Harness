@@ -28,6 +28,19 @@ def evidence(directory):
             "operation-budget-receipts.jsonl",
         )
     ]
+    measures_file = directory / "metrics.json"
+    archived = json.loads(measures_file.read_text())["cells"] if measures_file.exists() else {}
+    material = (
+        "cases.jsonl",
+        "raw.jsonl",
+        "metrics.json",
+        "acceptance.json",
+        "failures.md",
+        "report.md",
+        "independent_review.md",
+        "independent-audit.json",
+    )
+    paths.extend(directory / name for name in material if (directory / name).exists())
     initial = directory / "manifest-at-execution.json"
     if initial.exists():
         paths.append(initial)
@@ -58,6 +71,11 @@ def evidence(directory):
         selected = [r for r in cases if r["split"] + "/" + r["arm"] == group]
         cells[group] = {
             **item,
+            **{
+                key: archived[group][key]
+                for key in ("success_interval_95_wilson", "latency_p95_nearest_rank_seconds")
+                if group in archived
+            },
             "retrieved_or_summary_inventory": sum(r.get("retrieved", 0) for r in selected),
             "observed_reference_utf8_bytes_all_requests": sum(
                 r.get("reference_bytes", 0) for r in selected

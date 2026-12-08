@@ -1,0 +1,467 @@
+{
+  "run_directory": ".local/task-pair-ef42813-02",
+  "source_sha": "ef42813608eb599f203bdab67f539c7899af5b6b",
+  "corpus_sha256": "0c8c4a9bbc1611cca3401f6d3fba34dcc1401f8a354688e0ffeabd6672ffb64f",
+  "index": {
+    "dimension": 1024,
+    "eligible": 40,
+    "revision": 40,
+    "manifest_hash": "cfb0beec85ecd6949433748bfbd1905d279e7562484d1b51a8d2bfacda4f5ea7",
+    "signature": "d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300"
+  },
+  "indexed_documents": 40,
+  "sandbox_image": "sha256:efad10932c12f9d6f2408fe960e9a292c4bdbac0f8365387838acbe4f0fdd2b6",
+  "execution": {
+    "finish_utc": "2026-12-08T07:30:39.802690+00:00",
+    "seconds": 2685.625257,
+    "expected_runs": 168,
+    "observed_runs": 168,
+    "runtime_before": "053fd7c6739dd99372cb4442265c704336b1b16ca599c7bcaed8a6c8b6556f20",
+    "runtime_after": "053fd7c6739dd99372cb4442265c704336b1b16ca599c7bcaed8a6c8b6556f20",
+    "runtime_changed_during_execution": false
+  },
+  "controller_junit": {
+    "tests": 1,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "raw_sha256": {
+    "manifest.json": "1106741be4e6102430b177fdd03fbc5ac93314977f2a1ce23c073abb27994f1e",
+    "completion.json": "1a0f8063cdf3b94b86d1a7b279871e6b8220e9cbc61b8a55a2a1ab90fc1f275e",
+    "tasks.jsonl": "785e71c0aedfc1c888a3610e9ad4bcef0115ba623a597305e32497a24d06e763",
+    "summary.json": "8f83c5005ef766a97785717b18697318c00d11535a5f02186eba2357d4c234ec",
+    "operation-budget-receipts.jsonl": "91dba27ce64d05b7df52ce59282cef93555db4b1bff7176901da0b2ee6c759b9",
+    "cases.jsonl": "dca04059c513a695fdbe187f0dd390becce4fb0b9eee6954fb75a2f75c7a8ac6",
+    "raw.jsonl": "785e71c0aedfc1c888a3610e9ad4bcef0115ba623a597305e32497a24d06e763",
+    "metrics.json": "aef115a45ebd8b5f4f607c3fb6a05e3427bc58a64ff78e2921dff7a84b073504",
+    "acceptance.json": "b32ff80e5dc5c2083630806b3295b4304b503e4da1e0325d641940be9f7d2347",
+    "failures.md": "0b55ea83df271f944f6be1b32935b69470715360f20e5859626ada292e1738b4",
+    "report.md": "b6df9a946a5d2dc596992c8d4ec3139302a635dc0ca62c50ae4db1a5aa9a334d",
+    "independent_review.md": "2e4e0a73e1299df3d9729993596b5ffb44fe98cfa39bb311feb1b38e5a93cd86",
+    "independent-audit.json": "b3cf62b228e29ac7dedd6ccac5b404f17bc9befb54b94f98a93e60f36f7ef25b",
+    "manifest-at-execution.json": "78a81ae250bfc3b860d2ff038dc44c5cab23b29a89b26431ef15bd79e5acb4ad",
+    "task-pair-ef42813-02.xml": "a35424810614143d3588851a7102f7975d8fc9b58e4688647eefbae75f56ed96",
+    "task-pair-ef42813-02.log": "e3df5d29ac646b98b5c2f129a05bacc02e3b4ac3d7e06e379940c1d031c9a7b8"
+  },
+  "reconciliation": {
+    "unique_task_split_arm_keys": 168,
+    "duplicate_keys": 0,
+    "coding_runs": 160,
+    "distinct_receipts": 1364,
+    "rows_by_operation_kind": {
+      "model": 642,
+      "tool": 482,
+      "baseline": 120,
+      "application": 120
+    },
+    "known_model_calls": 642,
+    "dispatch_intent_digest_mismatches": 0,
+    "distinct_idempotency_and_dispatch_digests": 642,
+    "task_or_dispatch_counter_mismatches": [],
+    "unmapped_receipt_runs": 0
+  },
+  "first_sample": {
+    "case": "invoice",
+    "split": "dev",
+    "arms": [
+      {
+        "arm": "original_magr",
+        "kind": "inspect",
+        "status": "completed",
+        "success": true,
+        "calls": 2,
+        "tools": 1,
+        "reference_bytes": 166,
+        "requests_with_references": 2,
+        "selected_reference_used": true,
+        "wrong_reference_used": false,
+        "latency_s": 48.1692
+      },
+      {
+        "arm": "summary",
+        "kind": "inspect",
+        "status": "completed",
+        "success": true,
+        "calls": 3,
+        "tools": 2,
+        "reference_bytes": 4170,
+        "requests_with_references": 3,
+        "selected_reference_used": false,
+        "wrong_reference_used": false,
+        "latency_s": 53.7419
+      },
+      {
+        "arm": "v2",
+        "kind": "inspect",
+        "status": "completed",
+        "success": true,
+        "calls": 3,
+        "tools": 2,
+        "reference_bytes": 3630,
+        "requests_with_references": 3,
+        "selected_reference_used": false,
+        "wrong_reference_used": false,
+        "latency_s": 53.9533
+      },
+      {
+        "arm": "none",
+        "kind": "inspect",
+        "status": "completed",
+        "success": true,
+        "calls": 3,
+        "tools": 2,
+        "reference_bytes": 0,
+        "requests_with_references": 0,
+        "selected_reference_used": false,
+        "wrong_reference_used": false,
+        "latency_s": 53.1628
+      }
+    ]
+  },
+  "cells": {
+    "dev/none": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 90,
+      "tool_calls_known": 100,
+      "task_latency_s_total": 1403.8968,
+      "task_latency_s_median": 74.7634,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 0,
+      "tasks_with_observed_reference_use": 0,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 95.8611,
+      "retrieved_or_summary_inventory": 0,
+      "observed_reference_utf8_bytes_all_requests": 0
+    },
+    "dev/summary": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 77,
+      "tool_calls_known": 87,
+      "task_latency_s_total": 1377.886,
+      "task_latency_s_median": 72.7659,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 77,
+      "tasks_with_observed_reference_use": 13,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 94.2179,
+      "retrieved_or_summary_inventory": 800,
+      "observed_reference_utf8_bytes_all_requests": 107030
+    },
+    "dev/original_magr": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 70,
+      "tool_calls_known": 80,
+      "task_latency_s_total": 1333.9756,
+      "task_latency_s_median": 71.6627,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 70,
+      "tasks_with_observed_reference_use": 20,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 91.5257,
+      "retrieved_or_summary_inventory": 20,
+      "observed_reference_utf8_bytes_all_requests": 5704
+    },
+    "dev/v2": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 84,
+      "tool_calls_known": 94,
+      "task_latency_s_total": 1413.5618,
+      "task_latency_s_median": 74.0291,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 84,
+      "tasks_with_observed_reference_use": 6,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 96.1651,
+      "retrieved_or_summary_inventory": 160,
+      "observed_reference_utf8_bytes_all_requests": 98598
+    },
+    "holdout/none": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 90,
+      "tool_calls_known": 100,
+      "task_latency_s_total": 1245.3677,
+      "task_latency_s_median": 61.1948,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 0,
+      "tasks_with_observed_reference_use": 0,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 90.3289,
+      "retrieved_or_summary_inventory": 0,
+      "observed_reference_utf8_bytes_all_requests": 0
+    },
+    "holdout/summary": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 77,
+      "tool_calls_known": 87,
+      "task_latency_s_total": 1211.221,
+      "task_latency_s_median": 58.1879,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 77,
+      "tasks_with_observed_reference_use": 13,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 89.4934,
+      "retrieved_or_summary_inventory": 800,
+      "observed_reference_utf8_bytes_all_requests": 107030
+    },
+    "holdout/original_magr": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 70,
+      "tool_calls_known": 80,
+      "task_latency_s_total": 1203.9387,
+      "task_latency_s_median": 59.9573,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 70,
+      "tasks_with_observed_reference_use": 20,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 87.7919,
+      "retrieved_or_summary_inventory": 20,
+      "observed_reference_utf8_bytes_all_requests": 5690
+    },
+    "holdout/v2": {
+      "tasks": 21,
+      "passed": 21,
+      "statuses": {
+        "completed": 21
+      },
+      "kinds": {
+        "inspect": 5,
+        "bugfix": 5,
+        "feature": 5,
+        "refactor": 5,
+        "general": 1
+      },
+      "model_calls_known": 84,
+      "tool_calls_known": 94,
+      "task_latency_s_total": 1238.8843,
+      "task_latency_s_median": 63.2444,
+      "tasks_missing_call_or_latency_receipts": 0,
+      "requests_with_references": 84,
+      "tasks_with_observed_reference_use": 6,
+      "wrong_path_uses": 0,
+      "human_reviews": 0,
+      "provider_input_tokens": null,
+      "provider_output_tokens": null,
+      "provider_cache_tokens": null,
+      "external_model_cost_usd": 0,
+      "success_interval_95_wilson": [
+        0.845361,
+        1.0
+      ],
+      "latency_p95_nearest_rank_seconds": 89.688,
+      "retrieved_or_summary_inventory": 160,
+      "observed_reference_utf8_bytes_all_requests": 98962
+    }
+  },
+  "paired_vs_none": [
+    {
+      "split": "dev",
+      "arm": "summary",
+      "paired_tasks": 21,
+      "wins": 0,
+      "losses": 0,
+      "ties": 21,
+      "usage_pairs": 21,
+      "calls_delta": -13,
+      "tools_delta": -13
+    },
+    {
+      "split": "dev",
+      "arm": "original_magr",
+      "paired_tasks": 21,
+      "wins": 0,
+      "losses": 0,
+      "ties": 21,
+      "usage_pairs": 21,
+      "calls_delta": -20,
+      "tools_delta": -20
+    },
+    {
+      "split": "dev",
+      "arm": "v2",
+      "paired_tasks": 21,
+      "wins": 0,
+      "losses": 0,
+      "ties": 21,
+      "usage_pairs": 21,
+      "calls_delta": -6,
+      "tools_delta": -6
+    },
+    {
+      "split": "holdout",
+      "arm": "summary",
+      "paired_tasks": 21,
+      "wins": 0,
+      "losses": 0,
+      "ties": 21,
+      "usage_pairs": 21,
+      "calls_delta": -13,
+      "tools_delta": -13
+    },
+    {
+      "split": "holdout",
+      "arm": "original_magr",
+      "paired_tasks": 21,
+      "wins": 0,
+      "losses": 0,
+      "ties": 21,
+      "usage_pairs": 21,
+      "calls_delta": -20,
+      "tools_delta": -20
+    },
+    {
+      "split": "holdout",
+      "arm": "v2",
+      "paired_tasks": 21,
+      "wins": 0,
+      "losses": 0,
+      "ties": 21,
+      "usage_pairs": 21,
+      "calls_delta": -6,
+      "tools_delta": -6
+    }
+  ],
+  "unsuccessful_tasks": [],
+  "provider_token_savings": null,
+  "live_business_quality": "NOT_RUN"
+}
