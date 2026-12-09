@@ -149,15 +149,23 @@ def test_bm25_formula(settings, engine):
     index = IndexService(settings, Encoder(), engine=engine)
     matched, _ = seed(index, ["needle needle", "different"])
     gen, _ = build(index)
+    replacement = index.create()
+    while index.step(replacement):
+        pass
     result = index.search_engineering("needle needle", mode="bm25")
-    hit = result["hits"][0]
+    assert result["generation_id"] == str(gen)
+    [hit] = result["hits"]
     with index.connect() as c:
         rows = c.execute(
-            "SELECT memory_id,body,doc_length FROM knowledge.memory_search_chunks "
-            "WHERE generation_id=%s",
+            "SELECT c.memory_id,c.body,c.doc_length,c.ordinal,d.version "
+            "FROM knowledge.memory_search_chunks c JOIN knowledge.memory_search_documents d "
+            "USING (generation_id,memory_id) WHERE c.generation_id=%s",
             (gen,),
         ).fetchall()
     row = next(r for r in rows if r["memory_id"] == matched)
+    assert hit["memory_id"] == matched
+    assert (hit["version"], hit["ordinal"]) == (row["version"], row["ordinal"])
+    assert hit["content_hash"] == hashlib.sha256(row["body"].encode()).hexdigest()
     tf = terms(row["body"]).count("needle")
     avg = sum(r["doc_length"] for r in rows) / 2
     expected = math.log(2) * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * row["doc_length"] / avg))

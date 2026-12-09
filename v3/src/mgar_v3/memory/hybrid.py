@@ -1348,23 +1348,37 @@ class IndexService:
         tokens = sorted(set(terms(query)))
         if not tokens:
             return []
-        statement = (
-            "WITH eligible AS MATERIALIZED (" + eligible + "), chunks AS MATERIALIZED ("
-            "SELECT e.*,s.ordinal,s.content_hash,s.doc_length FROM eligible e JOIN "
-            "knowledge.memory_search_chunks s USING(memory_id) WHERE s.generation_id=%s),"
-            # PG can inline this aggregate below the hit join when scoped estimates
-            # are small. Compute full-corpus N and average length once per query.
-            "stats AS MATERIALIZED (SELECT count(*) n,avg(doc_length) avgdl FROM chunks), hits AS ("
-            "SELECT c.*,p.tf,p.term,count(*) OVER (PARTITION BY p.term) df FROM "
-            "knowledge.memory_term_postings p JOIN chunks c USING(memory_id,ordinal) "
-            "WHERE p.generation_id=%s AND p.term=ANY(%s)) SELECT memory_id,version,ordinal,"
-            "content_hash,sum(ln(1+(n-df+0.5)/(df+0.5))*tf*2.2/"
-            "(tf+1.2*(0.25+0.75*doc_length/nullif(avgdl,0))))::float8 score "
-            "FROM hits CROSS JOIN stats GROUP BY memory_id,version,ordinal,content_hash "
-            "ORDER BY score DESC,memory_id,ordinal LIMIT %s"
-        )
+        # Keep the full authorized corpus for N, average length and term frequency.
+        # Fetch version and hash by their generation keys only for the ranked hits.
+        statement = f"""
+            WITH chunks AS MATERIALIZED (
+                SELECT e.memory_id, s.ordinal, s.doc_length
+                FROM ({eligible}) e JOIN knowledge.memory_search_chunks s USING (memory_id)
+                WHERE s.generation_id = %s
+            ), stats AS MATERIALIZED (
+                SELECT count(*) n, avg(doc_length) avgdl FROM chunks
+            ), hits AS (
+                SELECT c.*, p.tf, count(*) OVER (PARTITION BY p.term) df
+                FROM knowledge.memory_term_postings p JOIN chunks c USING (memory_id, ordinal)
+                WHERE p.generation_id = %s AND p.term = ANY(%s)
+            ), ranked AS MATERIALIZED (
+                SELECT memory_id, ordinal,
+                       sum(ln(1+(n-df+0.5)/(df+0.5))*tf*2.2/
+                           (tf+1.2*(0.25+0.75*doc_length/nullif(avgdl,0))))::float8 score
+                FROM hits CROSS JOIN stats
+                GROUP BY memory_id, ordinal
+                ORDER BY score DESC, memory_id, ordinal LIMIT %s
+            )
+            SELECT r.*,
+                   (SELECT d.version FROM knowledge.memory_search_documents d
+                    WHERE d.generation_id = %s AND d.memory_id = r.memory_id) AS version,
+                   (SELECT c.content_hash FROM knowledge.memory_search_chunks c
+                    WHERE c.generation_id = %s AND c.memory_id = r.memory_id
+                      AND c.ordinal = r.ordinal) AS content_hash
+            FROM ranked r ORDER BY score DESC, memory_id, ordinal
+        """
         return IndexService._score_full_corpus(
-            c, statement, (*params, gen, gen, tokens, candidate_k)
+            c, statement, (*params, gen, gen, tokens, candidate_k, gen, gen)
         )
 
     @staticmethod
