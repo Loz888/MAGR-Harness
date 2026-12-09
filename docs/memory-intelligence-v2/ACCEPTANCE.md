@@ -1,6 +1,6 @@
 # Memory Intelligence v2 验收
 
-分支为 `experiment/memory-intelligence-v2`。**整体验收 FAIL**。新候选 `9dc46b9` 已通过真实 PG 索引模块 20/20、作用域探针 16/16，已完成 2,560 次质量请求与 1,168 个计时请求，整仓工程复验进行中。最近一次结算的产品为 `1af6fb5`，工程回归使用测试树 `618898b`。1K 达到预注册质量门槛，10K、100K 与 1M 持出集未达标，百万档仍有并发超时。G3 和 G4 的真实业务模型调用按本轮范围记为 NOT_RUN。G5 实际业务数据迁移缺少授权目标，状态为 BLOCKED。[完整任务书](IMPLEMENTATION_TASKBOOK.md)
+分支为 `experiment/memory-intelligence-v2`。**整体验收 FAIL**。新候选 `9dc46b9` 已通过真实 PG 索引模块 20/20、作用域探针 16/16，已完成 2,560 次质量请求与 1,168 个计时请求，整仓回归 3,277/3,277，711 个文件与 Git 匹配。[新候选全仓实测](evidence/full-regression-9dc46b9.json) 最近一次结算的产品为 `1af6fb5`，工程回归使用测试树 `618898b`。1K 达到预注册质量门槛，10K、100K 与 1M 持出集未达标，百万档仍有并发超时。G3 和 G4 的真实业务模型调用按本轮范围记为 NOT_RUN。G5 实际业务数据迁移缺少授权目标，状态为 BLOCKED。[完整任务书](IMPLEMENTATION_TASKBOOK.md)
 
 产品 `9dc46b9` 在相同题集上的命中、排序与分数与 `1af6fb5` 全部一致。百万档并发 50 时，四臂按指定模式完成 34/50、50/50、34/50、34/50。三个含 BM25 的臂各有 16 次代码符号查询超时，百万档全并发合计 216/264。[本轮相关性](evidence/retrieval-replay-9dc46b9.json) · [本轮容量](evidence/bm25-capacity-9dc46b9.json)
 

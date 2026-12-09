@@ -1,0 +1,41 @@
+{
+  "commit": "9dc46b9f6bba98d293bc55f254e5caee8d1de32c",
+  "status": "PASS",
+  "unique_nodes": 3277,
+  "counts": {
+    "passed": 3277
+  },
+  "failed_or_skipped_nodes": [],
+  "source_unchanged": true,
+  "collection_sha256": "f11fac67e7179b8ef73f638ba219d9fc7ba736ae8f6a1d565ca02761bb69ca4b",
+  "junit": {
+    "isolated.xml": {
+      "cases": 19,
+      "counts": {
+        "passed": 19
+      },
+      "sha256": "773a03637848ed1b09bed066b97cf9bd448aa1147bdf416573fc9857da16fabb"
+    },
+    "shard-1.xml": {
+      "cases": 1648,
+      "counts": {
+        "passed": 1648
+      },
+      "sha256": "b81a9e4efe9c97f8f0ee5602b64469b1973395e4cf335a13b617c6eaba827a5e"
+    },
+    "shard-2.xml": {
+      "cases": 1610,
+      "counts": {
+        "passed": 1610
+      },
+      "sha256": "9de5a8b86fe5b19b1d9359e93c8d2fa74af62241b4b5533c4e57520a763af3c6"
+    }
+  },
+  "summary_sha256": "0a86dde4078d528e0610e0da18f91d900bba105a96a65d01579b83fda90d3437",
+  "private_directory": "20261209T042916Z-lexical-ranking-9dc46b9",
+  "verified_git_files": 711,
+  "source_hashes_sha256": "1ea8404f8c2bfb0d2b81df2ec439d1a4b3269ea77113d71f6830f02c03a90a77",
+  "selection": "regression-selection-47b64b8.json",
+  "started_utc": "2026-12-09T04:29:16.073842+00:00",
+  "finished_utc": "2026-12-09T05:28:46.119834+00:00"
+}
