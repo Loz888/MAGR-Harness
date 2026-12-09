@@ -1,0 +1,103 @@
+{
+  "product": "1af6fb554af5acc7c1dfae68b51e5ad205418806",
+  "scope": "one isolated million-row historical fixture, development cases only",
+  "generation": "0e0a9ff5-8d8a-4fed-a921-6c85c62905f0",
+  "protocol_sha256": "3264c349c63aed3f5d9da66bc242303ba7ce345027bb409ba12c119a1427962b",
+  "compared_programs_sha256": {
+    "waves.py": "6e605a0df4df7a7c8cb99712b9679cc37bfb587a61b10da839c6e2f6aa231966",
+    "compare.py": "3873659f20c38be29d5a4ef6f2e1b47eca6c0f8e59018b04fbb762a9d2009f8c",
+    "after-verifiers.py": "942537ad914d1c1563a6b3fddb9233578d75e7819a4e56cea7f996e667d2f3a1"
+  },
+  "intervention": "compact waves replace only _bm25 in the scorer process; control waves call the product implementation",
+  "single_query_equivalence": {
+    "tier": "1m",
+    "case": "pollen-band-en",
+    "analyzed": true,
+    "wall_s": 4.853000486999008,
+    "rows": 16,
+    "ranked_output_sha256": "d2926319fc0d477ed6125bb4e17ed805dadfd9cca3c19d3dea3473619911ce51"
+  },
+  "waves": [
+    {
+      "order": 0,
+      "variant": "control",
+      "completed_as_requested": 0,
+      "issued": 50,
+      "warmup_ok": true,
+      "failures": {
+        "57014": 50
+      },
+      "latency_ms": {
+        "p50": 30417.69512999963,
+        "p95": 30595.576739000535,
+        "p99": 30643.546902998423
+      },
+      "successful_qps": 0.0,
+      "wall_seconds": 30.67049595699973,
+      "raw_sha256": "3e0d36fc9efce63f8c6eaf344d0068895364d76cdad31a0d0ae3ec51df6dc78e",
+      "manifest_sha256": "33f97ee7312ab2c47eec126177a46c42fac0912bc56dc08b3c3273b0a6b108a4"
+    },
+    {
+      "order": 1,
+      "variant": "compact",
+      "completed_as_requested": 34,
+      "issued": 50,
+      "warmup_ok": true,
+      "failures": {
+        "57014": 16
+      },
+      "latency_ms": {
+        "p50": 25283.492587999717,
+        "p95": 30869.496201999937,
+        "p99": 30901.273796998794
+      },
+      "successful_qps": 1.0976500579593544,
+      "wall_seconds": 30.97526370399828,
+      "raw_sha256": "f06098c40229e2e09527afbf09e624be7c441d13c208171d47940baa982b66e3",
+      "manifest_sha256": "33f97ee7312ab2c47eec126177a46c42fac0912bc56dc08b3c3273b0a6b108a4"
+    },
+    {
+      "order": 2,
+      "variant": "compact",
+      "completed_as_requested": 34,
+      "issued": 50,
+      "warmup_ok": true,
+      "failures": {
+        "57014": 16
+      },
+      "latency_ms": {
+        "p50": 23387.99685000049,
+        "p95": 30494.667461998688,
+        "p99": 30563.52608099951
+      },
+      "successful_qps": 1.1075541320653388,
+      "wall_seconds": 30.69827380499919,
+      "raw_sha256": "7793f0b1b181ad711b9a66c7937128fb5c9c8ffc9afc76b26f0a82f34cacdbfb",
+      "manifest_sha256": "33f97ee7312ab2c47eec126177a46c42fac0912bc56dc08b3c3273b0a6b108a4"
+    },
+    {
+      "order": 3,
+      "variant": "control",
+      "completed_as_requested": 0,
+      "issued": 50,
+      "warmup_ok": true,
+      "failures": {
+        "57014": 50
+      },
+      "latency_ms": {
+        "p50": 30509.622352001315,
+        "p95": 30645.34294999976,
+        "p99": 30673.683783999877
+      },
+      "successful_qps": 0.0,
+      "wall_seconds": 30.743580266998833,
+      "raw_sha256": "a34bbebe47525bc9356b0f1ad89df16491251ddcc89499449fe2358a6e431279",
+      "manifest_sha256": "33f97ee7312ab2c47eec126177a46c42fac0912bc56dc08b3c3273b0a6b108a4"
+    }
+  ],
+  "distinct_timed_request_slots_per_wave": 50,
+  "generative_calls": 0,
+  "cost_micros": 0,
+  "measured_plan_sha256": "98cda1099f0900946def024ea29d5b9c2cff0b980ef147727fbb5bc56b9c7aab",
+  "private_directory": ".local/dense-scope-ef3cff9/lexical-plans"
+}
