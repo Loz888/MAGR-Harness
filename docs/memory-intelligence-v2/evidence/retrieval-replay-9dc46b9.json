@@ -1,0 +1,3951 @@
+{
+  "source_commit": "9dc46b9f6bba98d293bc55f254e5caee8d1de32c",
+  "scope": "Replay on previously revealed frozen labels and exact generations",
+  "performance": {
+    "1k": {
+      "cells": {
+        "bm25:1": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 44.373557999279,
+            "p95": 64.42729600166786,
+            "p99": 64.42729600166786
+          },
+          "completed_qps": 20.571560948806194,
+          "successful_qps": 20.571560948806194,
+          "wall_seconds": 0.4861079830006929,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 10.040983606557374,
+            "host_peak_used_kib": 5202700,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.08260177620899496,
+            "runner_tree_peak_rss_bytes": 161214464,
+            "samples": 3,
+            "seconds": 0.4842510880007467
+          },
+          "stage_means_on_success": {
+            "bm25": 0.015514740299659024
+          },
+          "success_latency_ms": {
+            "p50": 44.373557999279,
+            "p95": 64.42729600166786,
+            "p99": 64.42729600166786
+          }
+        },
+        "bm25:5": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 52.77945399939199,
+            "p95": 61.50687799890875,
+            "p99": 61.50687799890875
+          },
+          "completed_qps": 83.49785820911848,
+          "successful_qps": 83.49785820911848,
+          "wall_seconds": 0.11976355099977809,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 25.71428571428571,
+            "host_peak_used_kib": 5177276,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.6002379085809774,
+            "runner_tree_peak_rss_bytes": 161378304,
+            "samples": 2,
+            "seconds": 0.11662042500029202
+          },
+          "stage_means_on_success": {
+            "bm25": 0.013360720300261164
+          },
+          "success_latency_ms": {
+            "p50": 52.77945399939199,
+            "p95": 61.50687799890875,
+            "p99": 61.50687799890875
+          }
+        },
+        "bm25:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 84.962661998361,
+            "p95": 91.51991500039003,
+            "p99": 91.51991500039003
+          },
+          "completed_qps": 98.8197365952152,
+          "successful_qps": 98.8197365952152,
+          "wall_seconds": 0.10119435999877169,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 47.29064039408867,
+            "host_peak_used_kib": 5169708,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 1.4971778144626167,
+            "runner_tree_peak_rss_bytes": 161869824,
+            "samples": 2,
+            "seconds": 0.093509267000627
+          },
+          "stage_means_on_success": {
+            "bm25": 0.020725506499911717
+          },
+          "success_latency_ms": {
+            "p50": 84.962661998361,
+            "p95": 91.51991500039003,
+            "p99": 91.51991500039003
+          }
+        },
+        "bm25:50": {
+          "requests": 50,
+          "successes": 50,
+          "service_latency_ms": {
+            "p50": 367.2503390007478,
+            "p95": 416.19405900019046,
+            "p99": 433.44575700029964
+          },
+          "completed_qps": 95.47340481062085,
+          "successful_qps": 95.47340481062085,
+          "wall_seconds": 0.5237060530016606,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 51.70068027210885,
+            "host_peak_used_kib": 5284024,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 1.749246717363139,
+            "runner_tree_peak_rss_bytes": 166129664,
+            "samples": 3,
+            "seconds": 0.5087904360007087
+          },
+          "stage_means_on_success": {
+            "bm25": 0.11785428366016276
+          },
+          "success_latency_ms": {
+            "p50": 367.2503390007478,
+            "p95": 416.19405900019046,
+            "p99": 433.44575700029964
+          }
+        },
+        "dense:1": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 123.75263099966105,
+            "p95": 172.13142099899414,
+            "p99": 172.13142099899414
+          },
+          "completed_qps": 7.547271434619904,
+          "successful_qps": 7.547271434619904,
+          "wall_seconds": 1.3249821589997737,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 14.57153642884107,
+            "host_peak_used_kib": 6647936,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 49.9980950007739,
+                  "p95": 56.432194000080926,
+                  "p99": 56.432194000080926
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 1.046752054100352,
+            "runner_tree_peak_rss_bytes": 1761161216,
+            "samples": 4,
+            "seconds": 1.3183637849997467
+          },
+          "stage_means_on_success": {
+            "dense": 0.04190349969958333
+          },
+          "success_latency_ms": {
+            "p50": 123.75263099966105,
+            "p95": 172.13142099899414,
+            "p99": 172.13142099899414
+          }
+        },
+        "dense:5": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 248.43725100072334,
+            "p95": 324.8423069999262,
+            "p99": 324.8423069999262
+          },
+          "completed_qps": 16.298186695205704,
+          "successful_qps": 16.298186695205704,
+          "wall_seconds": 0.6135651889999281,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 20.68403908794788,
+            "host_peak_used_kib": 6643504,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 181.28299199997855,
+                  "p95": 252.18666199907602,
+                  "p99": 252.18666199907602
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 2.0238294498756018,
+            "runner_tree_peak_rss_bytes": 1762635776,
+            "samples": 3,
+            "seconds": 0.6077587219988345
+          },
+          "stage_means_on_success": {
+            "dense": 0.027452531900053145
+          },
+          "success_latency_ms": {
+            "p50": 248.43725100072334,
+            "p95": 324.8423069999262,
+            "p99": 324.8423069999262
+          }
+        },
+        "dense:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 369.81984300109616,
+            "p95": 725.3331720003189,
+            "p99": 725.3331720003189
+          },
+          "completed_qps": 13.498638160198267,
+          "successful_qps": 13.498638160198267,
+          "wall_seconds": 0.7408154719996674,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 22.961956521739136,
+            "host_peak_used_kib": 6648208,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 291.13655099899916,
+                  "p95": 665.3663950000919,
+                  "p99": 665.3663950000919
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 2.010106393784726,
+            "runner_tree_peak_rss_bytes": 1764765696,
+            "samples": 3,
+            "seconds": 0.7313045739992958
+          },
+          "stage_means_on_success": {
+            "dense": 0.029046431000097073
+          },
+          "success_latency_ms": {
+            "p50": 369.81984300109616,
+            "p95": 725.3331720003189,
+            "p99": 725.3331720003189
+          }
+        },
+        "dense:50": {
+          "requests": 50,
+          "successes": 50,
+          "service_latency_ms": {
+            "p50": 1532.2979089996807,
+            "p95": 3037.5000330004696,
+            "p99": 3133.923825000238
+          },
+          "completed_qps": 15.692901827796895,
+          "successful_qps": 15.692901827796895,
+          "wall_seconds": 3.1861538769990148,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 25.042668735453844,
+            "host_peak_used_kib": 6709964,
+            "models": {
+              "bge_query": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 1448.4608210004808,
+                  "p95": 2965.5088740000792,
+                  "p99": 3065.4709890004597
+                },
+                "requests_with_calls": 50
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 2.227052703051212,
+            "runner_tree_peak_rss_bytes": 1798483968,
+            "samples": 8,
+            "seconds": 3.1611286029983603
+          },
+          "stage_means_on_success": {
+            "dense": 0.033320887839945496
+          },
+          "success_latency_ms": {
+            "p50": 1532.2979089996807,
+            "p95": 3037.5000330004696,
+            "p99": 3133.923825000238
+          }
+        },
+        "hybrid:1": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 123.00204600069264,
+            "p95": 136.73374799873272,
+            "p99": 136.73374799873272
+          },
+          "completed_qps": 7.962922340261196,
+          "successful_qps": 7.962922340261196,
+          "wall_seconds": 1.2558203600001434,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 15.442635966653429,
+            "host_peak_used_kib": 6723336,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 51.754657999481424,
+                  "p95": 57.43453200011572,
+                  "p99": 57.43453200011572
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 1.182278511687708,
+            "runner_tree_peak_rss_bytes": 1800056832,
+            "samples": 5,
+            "seconds": 1.2518200960003014
+          },
+          "stage_means_on_success": {
+            "bm25": 0.013767126799757534,
+            "dense": 0.02018439869989379
+          },
+          "success_latency_ms": {
+            "p50": 123.00204600069264,
+            "p95": 136.73374799873272,
+            "p99": 136.73374799873272
+          }
+        },
+        "hybrid:5": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 297.8515079994395,
+            "p95": 400.92561900019064,
+            "p99": 400.92561900019064
+          },
+          "completed_qps": 13.357249970266684,
+          "successful_qps": 13.357249970266684,
+          "wall_seconds": 0.7486570979999669,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 23.428193249503636,
+            "host_peak_used_kib": 6704636,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 219.90739700049744,
+                  "p95": 300.2940740007034,
+                  "p99": 300.2940740007034
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 1.9792638637808315,
+            "runner_tree_peak_rss_bytes": 1800220672,
+            "samples": 3,
+            "seconds": 0.7427003680004418
+          },
+          "stage_means_on_success": {
+            "bm25": 0.015310500800114823,
+            "dense": 0.026035166199835657
+          },
+          "success_latency_ms": {
+            "p50": 297.8515079994395,
+            "p95": 400.92561900019064,
+            "p99": 400.92561900019064
+          }
+        },
+        "hybrid:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 360.9862069988594,
+            "p95": 629.4887359999848,
+            "p99": 629.4887359999848
+          },
+          "completed_qps": 15.478632383400914,
+          "successful_qps": 15.478632383400914,
+          "wall_seconds": 0.6460519089996524,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 22.60802469135802,
+            "host_peak_used_kib": 6696092,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 265.3389970000717,
+                  "p95": 556.2129400004778,
+                  "p99": 556.2129400004778
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 2.0097966785421177,
+            "runner_tree_peak_rss_bytes": 1800220672,
+            "samples": 3,
+            "seconds": 0.6368803440000192
+          },
+          "stage_means_on_success": {
+            "bm25": 0.01795291179987544,
+            "dense": 0.027541218699843738
+          },
+          "success_latency_ms": {
+            "p50": 360.9862069988594,
+            "p95": 629.4887359999848,
+            "p99": 629.4887359999848
+          }
+        },
+        "hybrid:50": {
+          "requests": 50,
+          "successes": 50,
+          "service_latency_ms": {
+            "p50": 1599.6923149996292,
+            "p95": 2932.2773960011546,
+            "p99": 3048.9324829995894
+          },
+          "completed_qps": 16.095699575159482,
+          "successful_qps": 16.095699575159482,
+          "wall_seconds": 3.1064198090007267,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 25.934206323858188,
+            "host_peak_used_kib": 6707996,
+            "models": {
+              "bge_query": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 1500.4156299983151,
+                  "p95": 2839.4153299996105,
+                  "p99": 2964.168405000237
+                },
+                "requests_with_calls": 50
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 2.230917262482848,
+            "runner_tree_peak_rss_bytes": 1801203712,
+            "samples": 8,
+            "seconds": 3.079450823001025
+          },
+          "stage_means_on_success": {
+            "bm25": 0.017338750880117004,
+            "dense": 0.028116073540113574
+          },
+          "success_latency_ms": {
+            "p50": 1599.6923149996292,
+            "p95": 2932.2773960011546,
+            "p99": 3048.9324829995894
+          }
+        },
+        "hybrid_rerank:1": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 307.5511950009968,
+            "p95": 376.1824039993371,
+            "p99": 376.1824039993371
+          },
+          "completed_qps": 3.174455819386059,
+          "successful_qps": 3.174455819386059,
+          "wall_seconds": 3.150146220001261,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 17.21843814351338,
+            "host_peak_used_kib": 7203224,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 49.71677399953478,
+                  "p95": 69.4436890007637,
+                  "p99": 69.4436890007637
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 165.2342370016413,
+                  "p95": 244.22894899907988,
+                  "p99": 244.22894899907988
+                },
+                "requests_with_calls": 10
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 1.6489460378130738,
+            "runner_tree_peak_rss_bytes": 2340196352,
+            "samples": 8,
+            "seconds": 3.141400556000008
+          },
+          "stage_means_on_success": {
+            "bm25": 0.01166953639985877,
+            "dense": 0.01904775979965052
+          },
+          "success_latency_ms": {
+            "p50": 307.5511950009968,
+            "p95": 376.1824039993371,
+            "p99": 376.1824039993371
+          }
+        },
+        "hybrid_rerank:5": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 797.6159530007862,
+            "p95": 1200.8920110001782,
+            "p99": 1200.8920110001782
+          },
+          "completed_qps": 4.977191271932629,
+          "successful_qps": 4.977191271932629,
+          "wall_seconds": 2.009165300998575,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 23.057768924302792,
+            "host_peak_used_kib": 7189308,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 76.22428399918135,
+                  "p95": 296.13949000122375,
+                  "p99": 296.13949000122375
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 627.702791000047,
+                  "p95": 796.4413980007521,
+                  "p99": 796.4413980007521
+                },
+                "requests_with_calls": 10
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 2.6723566210790115,
+            "runner_tree_peak_rss_bytes": 2340196352,
+            "samples": 6,
+            "seconds": 2.0019783129991993
+          },
+          "stage_means_on_success": {
+            "bm25": 0.015178980700329702,
+            "dense": 0.025874716700127465
+          },
+          "success_latency_ms": {
+            "p50": 797.6159530007862,
+            "p95": 1200.8920110001782,
+            "p99": 1200.8920110001782
+          }
+        },
+        "hybrid_rerank:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 1354.8480440003914,
+            "p95": 2167.1315579988004,
+            "p99": 2167.1315579988004
+          },
+          "completed_qps": 4.572068899343954,
+          "successful_qps": 4.572068899343954,
+          "wall_seconds": 2.187193636000302,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 22.99270072992701,
+            "host_peak_used_kib": 7192388,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 287.59079599876713,
+                  "p95": 659.5843570012221,
+                  "p99": 659.5843570012221
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 935.8372930000769,
+                  "p95": 1410.645885998747,
+                  "p99": 1410.645885998747
+                },
+                "requests_with_calls": 10
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 2.582625939030366,
+            "runner_tree_peak_rss_bytes": 2341441536,
+            "samples": 6,
+            "seconds": 2.176079746999676
+          },
+          "stage_means_on_success": {
+            "bm25": 0.016790935000426544,
+            "dense": 0.028981450799983578
+          },
+          "success_latency_ms": {
+            "p50": 1354.8480440003914,
+            "p95": 2167.1315579988004,
+            "p99": 2167.1315579988004
+          }
+        },
+        "hybrid_rerank:50": {
+          "requests": 50,
+          "successes": 50,
+          "service_latency_ms": {
+            "p50": 5888.138287000402,
+            "p95": 9771.174456998779,
+            "p99": 10129.499533999478
+          },
+          "completed_qps": 4.912398268166149,
+          "successful_qps": 4.912398268166149,
+          "wall_seconds": 10.17832782899859,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 24.675578105180996,
+            "host_peak_used_kib": 7190856,
+            "models": {
+              "bge_query": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 1763.9122109994787,
+                  "p95": 3449.3972520012903,
+                  "p99": 3621.858574999351
+                },
+                "requests_with_calls": 50
+              },
+              "rerank": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 4006.0366219986463,
+                  "p95": 6200.829012999748,
+                  "p99": 6404.381887001364
+                },
+                "requests_with_calls": 50
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 2.811100042875569,
+            "runner_tree_peak_rss_bytes": 2346520576,
+            "samples": 22,
+            "seconds": 10.152609144000962
+          },
+          "stage_means_on_success": {
+            "bm25": 0.018678471060011363,
+            "dense": 0.030252833379927326
+          },
+          "success_latency_ms": {
+            "p50": 5888.138287000402,
+            "p95": 9771.174456998779,
+            "p99": 10129.499533999478
+          }
+        }
+      },
+      "timed": 320,
+      "warmups": 16,
+      "successes": 320,
+      "materials_sha256": {
+        "manifest.json": "323a229ee9c1c2f759e0ce9b5c4630c1b2450c45526a474389be5d8c413ffb9c",
+        "cases.jsonl": "1ceae5d668919f7c8f8958a891b8bf3ff47fb48886a78f00721df6c9d8def40c",
+        "raw.jsonl": "7626abe06abb56715f4c1f0b71cddb12fb1460b605744f393731a17aec6be369",
+        "metrics.json": "9736b479e466d7b3b4ddd8348a404d55f48844ebb3b0883a34cad53718ebeb31",
+        "failures.md": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+        "acceptance.json": "5f2f14b3df6aeabd05b0ab491e2b1597556fef0bc72b0bd6fdd46778be297020",
+        "independent_review.md": "f83fe9e8aa6751ee08d5b9a3f21c5ce6c1e58030ad021a05db2209af9262163b",
+        "report.md": "b9ad60b1540b8fcc0f2981ff6829373b2e4074d171191644894a5d24cebaf344",
+        "independent-audit.json": "0b26869e08335aa20d622da3d84951795254a7d728192d5a70eff62f6cc8f9cc"
+      },
+      "resources_sha256": {
+        "host.jsonl": "68f3191b41036cca2379379207be1ce7a6cf6a61d2e7a0f6f08833b699421616",
+        "model-times.jsonl": "3ffa992bcdab3ed4f2236def7df5d1fdae3986ce28b0d7521e92a6b0fd5a65a0",
+        "resources.json": "bca67e380f7752185c9a3e700f9a30ba062b2190464edd1a86308945d5756b14"
+      }
+    },
+    "10k": {
+      "cells": {
+        "bm25:1": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 120.30230999880587,
+            "p95": 183.96840800050995,
+            "p99": 183.96840800050995
+          },
+          "completed_qps": 7.47125931870455,
+          "successful_qps": 7.47125931870455,
+          "wall_seconds": 1.3384624430000258,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 12.691875701984278,
+            "host_peak_used_kib": 6684648,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.04488022068249693,
+            "runner_tree_peak_rss_bytes": 169611264,
+            "samples": 5,
+            "seconds": 1.3368918220003252
+          },
+          "stage_means_on_success": {
+            "bm25": 0.0531034574001751
+          },
+          "success_latency_ms": {
+            "p50": 120.30230999880587,
+            "p95": 183.96840800050995,
+            "p99": 183.96840800050995
+          }
+        },
+        "bm25:5": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 136.30860000012035,
+            "p95": 161.433182998735,
+            "p99": 161.433182998735
+          },
+          "completed_qps": 31.45404247175504,
+          "successful_qps": 31.45404247175504,
+          "wall_seconds": 0.3179241590005404,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 24.843749999999996,
+            "host_peak_used_kib": 6762896,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.2547758473016739,
+            "runner_tree_peak_rss_bytes": 169611264,
+            "samples": 2,
+            "seconds": 0.3140015070002846
+          },
+          "stage_means_on_success": {
+            "bm25": 0.04982894339991617
+          },
+          "success_latency_ms": {
+            "p50": 136.30860000012035,
+            "p95": 161.433182998735,
+            "p99": 161.433182998735
+          }
+        },
+        "bm25:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 205.32527700015635,
+            "p95": 242.8817039999558,
+            "p99": 242.8817039999558
+          },
+          "completed_qps": 39.51729731954488,
+          "successful_qps": 39.51729731954488,
+          "wall_seconds": 0.25305374300114636,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 51.29740518962076,
+            "host_peak_used_kib": 6800700,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.6065263742040087,
+            "runner_tree_peak_rss_bytes": 170102784,
+            "samples": 2,
+            "seconds": 0.2473099380003987
+          },
+          "stage_means_on_success": {
+            "bm25": 0.07841620569979568
+          },
+          "success_latency_ms": {
+            "p50": 205.32527700015635,
+            "p95": 242.8817039999558,
+            "p99": 242.8817039999558
+          }
+        },
+        "bm25:50": {
+          "requests": 50,
+          "successes": 50,
+          "service_latency_ms": {
+            "p50": 744.9277649993746,
+            "p95": 895.8765940005833,
+            "p99": 921.4526599989767
+          },
+          "completed_qps": 49.74269986605706,
+          "successful_qps": 49.74269986605706,
+          "wall_seconds": 1.0051726210003835,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 86.83812405446294,
+            "host_peak_used_kib": 7316168,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 0.6979680443747752,
+            "runner_tree_peak_rss_bytes": 174198784,
+            "samples": 4,
+            "seconds": 0.988583940999888
+          },
+          "stage_means_on_success": {
+            "bm25": 0.2125417767000181
+          },
+          "success_latency_ms": {
+            "p50": 744.9277649993746,
+            "p95": 895.8765940005833,
+            "p99": 921.4526599989767
+          }
+        },
+        "dense:1": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 243.31660800089594,
+            "p95": 633.0113610001717,
+            "p99": 633.0113610001717
+          },
+          "completed_qps": 3.251668908661531,
+          "successful_qps": 3.251668908661531,
+          "wall_seconds": 3.0753438560004724,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 12.001951536835254,
+            "host_peak_used_kib": 6674432,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 52.29724699893268,
+                  "p95": 76.98068699937721,
+                  "p99": 76.98068699937721
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.0260256503442,
+            "runner_tree_peak_rss_bytes": 174854144,
+            "samples": 8,
+            "seconds": 3.0738905250000244
+          },
+          "stage_means_on_success": {
+            "dense": 0.17227395170011733
+          },
+          "success_latency_ms": {
+            "p50": 243.31660800089594,
+            "p95": 633.0113610001717,
+            "p99": 633.0113610001717
+          }
+        },
+        "dense:5": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 332.3017799993977,
+            "p95": 487.4843929992494,
+            "p99": 487.4843929992494
+          },
+          "completed_qps": 12.008971210669925,
+          "successful_qps": 12.008971210669925,
+          "wall_seconds": 0.8327107980003348,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 28.622970535177394,
+            "host_peak_used_kib": 6719740,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 88.23526899868739,
+                  "p95": 253.7751930012746,
+                  "p99": 253.7751930012746
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.13266960114845022,
+            "runner_tree_peak_rss_bytes": 176328704,
+            "samples": 3,
+            "seconds": 0.8291273890008597
+          },
+          "stage_means_on_success": {
+            "dense": 0.1363660469000024
+          },
+          "success_latency_ms": {
+            "p50": 332.3017799993977,
+            "p95": 487.4843929992494,
+            "p99": 487.4843929992494
+          }
+        },
+        "dense:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 568.190747000699,
+            "p95": 857.7183300003526,
+            "p99": 857.7183300003526
+          },
+          "completed_qps": 11.526129962530955,
+          "successful_qps": 11.526129962530955,
+          "wall_seconds": 0.8675938960004714,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 34.21658986175116,
+            "host_peak_used_kib": 6756640,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 280.6064860014885,
+                  "p95": 621.9340509996982,
+                  "p99": 621.9340509996982
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.1394007233304102,
+            "runner_tree_peak_rss_bytes": 178458624,
+            "samples": 3,
+            "seconds": 0.8608276709983329
+          },
+          "stage_means_on_success": {
+            "dense": 0.15125694329999534
+          },
+          "success_latency_ms": {
+            "p50": 568.190747000699,
+            "p95": 857.7183300003526,
+            "p99": 857.7183300003526
+          }
+        },
+        "dense:50": {
+          "requests": 50,
+          "successes": 50,
+          "service_latency_ms": {
+            "p50": 1958.6154909993638,
+            "p95": 3636.4552349987207,
+            "p99": 3704.4010980007442
+          },
+          "completed_qps": 13.33719013573699,
+          "successful_qps": 13.33719013573699,
+          "wall_seconds": 3.748915588001182,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 38.47477823381438,
+            "host_peak_used_kib": 6843892,
+            "models": {
+              "bge_query": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 1645.424936001291,
+                  "p95": 3346.7094150000776,
+                  "p99": 3469.522716000938
+                },
+                "requests_with_calls": 50
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 0.23590803032361546,
+            "runner_tree_peak_rss_bytes": 194351104,
+            "samples": 9,
+            "seconds": 3.730267251999976
+          },
+          "stage_means_on_success": {
+            "dense": 0.16825827297987417
+          },
+          "success_latency_ms": {
+            "p50": 1958.6154909993638,
+            "p95": 3636.4552349987207,
+            "p99": 3704.4010980007442
+          }
+        },
+        "hybrid:1": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 273.5730020012852,
+            "p95": 281.23435100133065,
+            "p99": 281.23435100133065
+          },
+          "completed_qps": 3.658857144531738,
+          "successful_qps": 3.658857144531738,
+          "wall_seconds": 2.73309386100118,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 13.446451377485857,
+            "host_peak_used_kib": 6760208,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 50.51409900079307,
+                  "p95": 62.95058099931339,
+                  "p99": 62.95058099931339
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.02929018560358891,
+            "runner_tree_peak_rss_bytes": 194514944,
+            "samples": 7,
+            "seconds": 2.7312903059992095
+          },
+          "stage_means_on_success": {
+            "bm25": 0.043678149900188146,
+            "dense": 0.09461694169949623
+          },
+          "success_latency_ms": {
+            "p50": 273.5730020012852,
+            "p95": 281.23435100133065,
+            "p99": 281.23435100133065
+          }
+        },
+        "hybrid:5": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 401.22567400067055,
+            "p95": 574.5440190003137,
+            "p99": 574.5440190003137
+          },
+          "completed_qps": 10.191648622089986,
+          "successful_qps": 10.191648622089986,
+          "wall_seconds": 0.9811955230015883,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 32.10126582278481,
+            "host_peak_used_kib": 6804604,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 99.55489700041653,
+                  "p95": 261.2397310003871,
+                  "p99": 261.2397310003871
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.12276783044724544,
+            "runner_tree_peak_rss_bytes": 194514944,
+            "samples": 4,
+            "seconds": 0.9774547580000217
+          },
+          "stage_means_on_success": {
+            "bm25": 0.06411599309976737,
+            "dense": 0.1338685209997493
+          },
+          "success_latency_ms": {
+            "p50": 401.22567400067055,
+            "p95": 574.5440190003137,
+            "p99": 574.5440190003137
+          }
+        },
+        "hybrid:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 657.2313020005822,
+            "p95": 901.3758740002231,
+            "p99": 901.3758740002231
+          },
+          "completed_qps": 10.962047892775967,
+          "successful_qps": 10.962047892775967,
+          "wall_seconds": 0.9122383060002903,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 32.16630196936543,
+            "host_peak_used_kib": 6820236,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 274.05438399910054,
+                  "p95": 612.864067999908,
+                  "p99": 612.864067999908
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.14349615979843158,
+            "runner_tree_peak_rss_bytes": 194514944,
+            "samples": 4,
+            "seconds": 0.9059475889989699
+          },
+          "stage_means_on_success": {
+            "bm25": 0.06809948120044282,
+            "dense": 0.14597735259994807
+          },
+          "success_latency_ms": {
+            "p50": 657.2313020005822,
+            "p95": 901.3758740002231,
+            "p99": 901.3758740002231
+          }
+        },
+        "hybrid:50": {
+          "requests": 50,
+          "successes": 50,
+          "service_latency_ms": {
+            "p50": 2072.1458840016567,
+            "p95": 3669.4668529999035,
+            "p99": 3757.4750230014615
+          },
+          "completed_qps": 13.18023304323843,
+          "successful_qps": 13.18023304323843,
+          "wall_seconds": 3.79355963099988,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 43.21778940483977,
+            "host_peak_used_kib": 6896944,
+            "models": {
+              "bge_query": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 1695.9214250000514,
+                  "p95": 3342.931895998845,
+                  "p99": 3502.220596999905
+                },
+                "requests_with_calls": 50
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 0.23829633050564425,
+            "runner_tree_peak_rss_bytes": 195989504,
+            "samples": 9,
+            "seconds": 3.776810151000973
+          },
+          "stage_means_on_success": {
+            "bm25": 0.07612803076004639,
+            "dense": 0.1637645580597382
+          },
+          "success_latency_ms": {
+            "p50": 2072.1458840016567,
+            "p95": 3669.4668529999035,
+            "p99": 3757.4750230014615
+          }
+        },
+        "hybrid_rerank:1": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 499.6864959994127,
+            "p95": 578.9410680008586,
+            "p99": 578.9410680008586
+          },
+          "completed_qps": 1.9894855806434415,
+          "successful_qps": 1.9894855806434415,
+          "wall_seconds": 5.026424969999425,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 14.393638170974155,
+            "host_peak_used_kib": 7267384,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 48.451595999722485,
+                  "p95": 72.88489900020068,
+                  "p99": 72.88489900020068
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 206.7319950001547,
+                  "p95": 266.0587320006016,
+                  "p99": 266.0587320006016
+                },
+                "requests_with_calls": 10
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.8740672362121095,
+            "runner_tree_peak_rss_bytes": 739745792,
+            "samples": 12,
+            "seconds": 5.022496917999888
+          },
+          "stage_means_on_success": {
+            "bm25": 0.044431024200093816,
+            "dense": 0.09369438480025565
+          },
+          "success_latency_ms": {
+            "p50": 499.6864959994127,
+            "p95": 578.9410680008586,
+            "p99": 578.9410680008586
+          }
+        },
+        "hybrid_rerank:5": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 1043.1320570005482,
+            "p95": 1501.957112999662,
+            "p99": 1501.957112999662
+          },
+          "completed_qps": 3.928759063861686,
+          "successful_qps": 3.928759063861686,
+          "wall_seconds": 2.5453329759984626,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 24.89651094027203,
+            "host_peak_used_kib": 7275512,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 74.02677400023094,
+                  "p95": 251.5234740003507,
+                  "p99": 251.5234740003507
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 661.8929100004607,
+                  "p95": 909.9982180014194,
+                  "p99": 909.9982180014194
+                },
+                "requests_with_calls": 10
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 1.799323599689839,
+            "runner_tree_peak_rss_bytes": 740630528,
+            "samples": 7,
+            "seconds": 2.539843305999966
+          },
+          "stage_means_on_success": {
+            "bm25": 0.06117487209976389,
+            "dense": 0.1334403557000769
+          },
+          "success_latency_ms": {
+            "p50": 1043.1320570005482,
+            "p95": 1501.957112999662,
+            "p99": 1501.957112999662
+          }
+        },
+        "hybrid_rerank:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 1463.8585570010036,
+            "p95": 2504.8423759999423,
+            "p99": 2504.8423759999423
+          },
+          "completed_qps": 3.9655842598212345,
+          "successful_qps": 3.9655842598212345,
+          "wall_seconds": 2.521696513000279,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 26.348136399682787,
+            "host_peak_used_kib": 7271708,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 269.16991300095106,
+                  "p95": 651.8443949989887,
+                  "p99": 651.8443949989887
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 731.9462640007259,
+                  "p95": 1501.3730279988522,
+                  "p99": 1501.3730279988522
+                },
+                "requests_with_calls": 10
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 1.791652671569853,
+            "runner_tree_peak_rss_bytes": 740958208,
+            "samples": 7,
+            "seconds": 2.5116475260001607
+          },
+          "stage_means_on_success": {
+            "bm25": 0.07335271710016969,
+            "dense": 0.155771194099907
+          },
+          "success_latency_ms": {
+            "p50": 1463.8585570010036,
+            "p95": 2504.8423759999423,
+            "p99": 2504.8423759999423
+          }
+        },
+        "hybrid_rerank:50": {
+          "requests": 50,
+          "successes": 50,
+          "service_latency_ms": {
+            "p50": 6849.46718700121,
+            "p95": 11614.72828800106,
+            "p99": 11974.0240250012
+          },
+          "completed_qps": 4.159128591648897,
+          "successful_qps": 4.159128591648897,
+          "wall_seconds": 12.021749002999059,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 29.76456934427588,
+            "host_peak_used_kib": 7322356,
+            "models": {
+              "bge_query": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 1882.9818929989415,
+                  "p95": 3634.910802000377,
+                  "p99": 3786.355950000143
+                },
+                "requests_with_calls": 50
+              },
+              "rerank": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 4533.713569999236,
+                  "p95": 7568.2607460003055,
+                  "p99": 7799.815858999864
+                },
+                "requests_with_calls": 50
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 2.047925349657678,
+            "runner_tree_peak_rss_bytes": 745541632,
+            "samples": 26,
+            "seconds": 11.997507626001607
+          },
+          "stage_means_on_success": {
+            "bm25": 0.08218418529984774,
+            "dense": 0.18134113863994572
+          },
+          "success_latency_ms": {
+            "p50": 6849.46718700121,
+            "p95": 11614.72828800106,
+            "p99": 11974.0240250012
+          }
+        }
+      },
+      "timed": 320,
+      "warmups": 16,
+      "successes": 320,
+      "materials_sha256": {
+        "manifest.json": "ca4ec90154d0bee114bbcfec430f3cbdacbf6d1741671935eaeba4af864e163d",
+        "cases.jsonl": "1ceae5d668919f7c8f8958a891b8bf3ff47fb48886a78f00721df6c9d8def40c",
+        "raw.jsonl": "b93f5a3492b4d6fe2e7f614dfb6daf9d57c0c1c503a5d03798e29407b6ff03ab",
+        "metrics.json": "41fcd5f54b6785363bd341f3a1354c0012683279dede22d94a35277a19777a10",
+        "failures.md": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+        "acceptance.json": "5f2f14b3df6aeabd05b0ab491e2b1597556fef0bc72b0bd6fdd46778be297020",
+        "independent_review.md": "f83fe9e8aa6751ee08d5b9a3f21c5ce6c1e58030ad021a05db2209af9262163b",
+        "report.md": "83d6d7a8822362aa15d27b68db0904aa49520ea960f727594529619bfef2e149",
+        "independent-audit.json": "683822589a29279d1b68e567cf97ca0c18fc12f85b2fe4672b6b086ef7e9532e"
+      },
+      "resources_sha256": {
+        "host.jsonl": "066388c970b9f763fb8c16ec8b88b88989579689219512d0151fd6aacbbd7868",
+        "model-times.jsonl": "46cbd72f9bbe6bf697a82567dcf2d541410386e575258d4c609725fb13796674",
+        "resources.json": "56a659866c7d224a8f180216eb67fcc3ac3f28766d0a5818313c9ff0f972c747"
+      }
+    },
+    "100k": {
+      "cells": {
+        "bm25:1": {
+          "requests": 1,
+          "successes": 1,
+          "service_latency_ms": {
+            "p50": 352.0670889993198,
+            "p95": 352.0670889993198,
+            "p99": 352.0670889993198
+          },
+          "completed_qps": 2.8238033964500913,
+          "successful_qps": 2.8238033964500913,
+          "wall_seconds": 0.3541323029985506,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 11.237553342816497,
+            "host_peak_used_kib": 6665616,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 1,
+            "runner_tree_cpu_core_equivalents": 0.028366149152638086,
+            "runner_tree_peak_rss_bytes": 181092352,
+            "samples": 3,
+            "seconds": 0.35253287100022135
+          },
+          "stage_means_on_success": {
+            "bm25": 0.3239725229996111
+          },
+          "success_latency_ms": {
+            "p50": 352.0670889993198,
+            "p95": 352.0670889993198,
+            "p99": 352.0670889993198
+          }
+        },
+        "bm25:5": {
+          "requests": 5,
+          "successes": 5,
+          "service_latency_ms": {
+            "p50": 453.3116769998742,
+            "p95": 2270.0950460002787,
+            "p99": 2270.0950460002787
+          },
+          "completed_qps": 2.1981313348759115,
+          "successful_qps": 2.1981313348759115,
+          "wall_seconds": 2.2746593530009704,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 12.75432071756727,
+            "host_peak_used_kib": 6767140,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 5,
+            "runner_tree_cpu_core_equivalents": 0.026417138082417503,
+            "runner_tree_peak_rss_bytes": 181256192,
+            "samples": 6,
+            "seconds": 2.271252843998809
+          },
+          "stage_means_on_success": {
+            "bm25": 0.8024376590008615
+          },
+          "success_latency_ms": {
+            "p50": 453.3116769998742,
+            "p95": 2270.0950460002787,
+            "p99": 2270.0950460002787
+          }
+        },
+        "bm25:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 585.6789680001384,
+            "p95": 900.3810980011622,
+            "p99": 900.3810980011622
+          },
+          "completed_qps": 10.996544032528657,
+          "successful_qps": 10.996544032528657,
+          "wall_seconds": 0.9093766160003725,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 43.760307861462344,
+            "host_peak_used_kib": 6817112,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.16622898501013578,
+            "runner_tree_peak_rss_bytes": 181747712,
+            "samples": 4,
+            "seconds": 0.902369704001103
+          },
+          "stage_means_on_success": {
+            "bm25": 0.6087864054998136
+          },
+          "success_latency_ms": {
+            "p50": 585.6789680001384,
+            "p95": 900.3810980011622,
+            "p99": 900.3810980011622
+          }
+        },
+        "bm25:50": {
+          "requests": 50,
+          "successes": 50,
+          "service_latency_ms": {
+            "p50": 2316.5885679991334,
+            "p95": 2945.5967960002454,
+            "p99": 2972.432815000502
+          },
+          "completed_qps": 16.220615811876893,
+          "successful_qps": 16.220615811876893,
+          "wall_seconds": 3.0824970260000555,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 86.37770897832817,
+            "host_peak_used_kib": 7555140,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 0.2675171326013445,
+            "runner_tree_peak_rss_bytes": 186335232,
+            "samples": 8,
+            "seconds": 3.065224242000113
+          },
+          "stage_means_on_success": {
+            "bm25": 1.9438631491801062
+          },
+          "success_latency_ms": {
+            "p50": 2316.5885679991334,
+            "p95": 2945.5967960002454,
+            "p99": 2972.432815000502
+          }
+        },
+        "dense:1": {
+          "requests": 1,
+          "successes": 1,
+          "service_latency_ms": {
+            "p50": 938.6569479993341,
+            "p95": 938.6569479993341,
+            "p99": 938.6569479993341
+          },
+          "completed_qps": 1.0629370727494702,
+          "successful_qps": 1.0629370727494702,
+          "wall_seconds": 0.9407894649993978,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 14.308426073131953,
+            "host_peak_used_kib": 6652568,
+            "models": {
+              "bge_query": {
+                "actual_calls": 1,
+                "ms_per_request": {
+                  "p50": 54.06251200111001,
+                  "p95": 54.06251200111001,
+                  "p99": 54.06251200111001
+                },
+                "requests_with_calls": 1
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 1,
+            "runner_tree_cpu_core_equivalents": 0.0,
+            "runner_tree_peak_rss_bytes": 186662912,
+            "samples": 4,
+            "seconds": 0.9390842379998503
+          },
+          "stage_means_on_success": {
+            "dense": 0.8551049249999778
+          },
+          "success_latency_ms": {
+            "p50": 938.6569479993341,
+            "p95": 938.6569479993341,
+            "p99": 938.6569479993341
+          }
+        },
+        "dense:5": {
+          "requests": 5,
+          "successes": 5,
+          "service_latency_ms": {
+            "p50": 1547.681593001471,
+            "p95": 1632.6436400013336,
+            "p99": 1632.6436400013336
+          },
+          "completed_qps": 3.0540337144349468,
+          "successful_qps": 3.0540337144349468,
+          "wall_seconds": 1.6371790450011758,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 28.771289537712896,
+            "host_peak_used_kib": 6894936,
+            "models": {
+              "bge_query": {
+                "actual_calls": 5,
+                "ms_per_request": {
+                  "p50": 186.17519399958837,
+                  "p95": 288.55546199883975,
+                  "p99": 288.55546199883975
+                },
+                "requests_with_calls": 5
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 5,
+            "runner_tree_cpu_core_equivalents": 0.042840292231440154,
+            "runner_tree_peak_rss_bytes": 187809792,
+            "samples": 5,
+            "seconds": 1.6339757820005616
+          },
+          "stage_means_on_success": {
+            "dense": 1.2745486604002507
+          },
+          "success_latency_ms": {
+            "p50": 1547.681593001471,
+            "p95": 1632.6436400013336,
+            "p99": 1632.6436400013336
+          }
+        },
+        "dense:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 1781.9111509998038,
+            "p95": 2114.4315950004966,
+            "p99": 2114.4315950004966
+          },
+          "completed_qps": 4.704660597969408,
+          "successful_qps": 4.704660597969408,
+          "wall_seconds": 2.1255518420002772,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 46.20400558919422,
+            "host_peak_used_kib": 7040984,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 294.2369880001934,
+                  "p95": 633.4453170002234,
+                  "p99": 633.4453170002234
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.06135285563077697,
+            "runner_tree_peak_rss_bytes": 190103552,
+            "samples": 7,
+            "seconds": 2.1188907779996953
+          },
+          "stage_means_on_success": {
+            "dense": 1.4628587635001167
+          },
+          "success_latency_ms": {
+            "p50": 1781.9111509998038,
+            "p95": 2114.4315950004966,
+            "p99": 2114.4315950004966
+          }
+        },
+        "dense:50": {
+          "requests": 50,
+          "successes": 50,
+          "service_latency_ms": {
+            "p50": 6295.243259999552,
+            "p95": 7239.199929999813,
+            "p99": 7539.643963000344
+          },
+          "completed_qps": 6.585791814608944,
+          "successful_qps": 6.585791814608944,
+          "wall_seconds": 7.592101513000671,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 86.26830233478432,
+            "host_peak_used_kib": 7864632,
+            "models": {
+              "bge_query": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 1917.3314130002836,
+                  "p95": 4169.041238999853,
+                  "p99": 4354.9834940004075
+                },
+                "requests_with_calls": 50
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 0.17567018905229526,
+            "runner_tree_peak_rss_bytes": 207634432,
+            "samples": 16,
+            "seconds": 7.571005685000273
+          },
+          "stage_means_on_success": {
+            "dense": 3.454767845179995
+          },
+          "success_latency_ms": {
+            "p50": 6295.243259999552,
+            "p95": 7239.199929999813,
+            "p99": 7539.643963000344
+          }
+        },
+        "hybrid:1": {
+          "requests": 1,
+          "successes": 1,
+          "service_latency_ms": {
+            "p50": 1277.2194930003025,
+            "p95": 1277.2194930003025,
+            "p99": 1277.2194930003025
+          },
+          "completed_qps": 0.7817639664448393,
+          "successful_qps": 0.7817639664448393,
+          "wall_seconds": 1.2791584709993913,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 12.676056338028175,
+            "host_peak_used_kib": 6728044,
+            "models": {
+              "bge_query": {
+                "actual_calls": 1,
+                "ms_per_request": {
+                  "p50": 54.062272000010125,
+                  "p95": 54.062272000010125,
+                  "p99": 54.062272000010125
+                },
+                "requests_with_calls": 1
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 1,
+            "runner_tree_cpu_core_equivalents": 0.007825870334386807,
+            "runner_tree_peak_rss_bytes": 207634432,
+            "samples": 5,
+            "seconds": 1.2778131470004155
+          },
+          "stage_means_on_success": {
+            "bm25": 0.3228313330000674,
+            "dense": 0.8707876489988848
+          },
+          "success_latency_ms": {
+            "p50": 1277.2194930003025,
+            "p95": 1277.2194930003025,
+            "p99": 1277.2194930003025
+          }
+        },
+        "hybrid:5": {
+          "requests": 5,
+          "successes": 5,
+          "service_latency_ms": {
+            "p50": 1747.382211000513,
+            "p95": 2048.274405999109,
+            "p99": 2048.274405999109
+          },
+          "completed_qps": 2.4343923294568124,
+          "successful_qps": 2.4343923294568124,
+          "wall_seconds": 2.053900655000689,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 28.27468230694037,
+            "host_peak_used_kib": 6808096,
+            "models": {
+              "bge_query": {
+                "actual_calls": 5,
+                "ms_per_request": {
+                  "p50": 185.77329700019618,
+                  "p95": 308.0606240000634,
+                  "p99": 308.0606240000634
+                },
+                "requests_with_calls": 5
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 5,
+            "runner_tree_cpu_core_equivalents": 0.03415934269251975,
+            "runner_tree_peak_rss_bytes": 207634432,
+            "samples": 6,
+            "seconds": 2.049219759001062
+          },
+          "stage_means_on_success": {
+            "bm25": 0.5104824051999458,
+            "dense": 1.0673091193995787
+          },
+          "success_latency_ms": {
+            "p50": 1747.382211000513,
+            "p95": 2048.274405999109,
+            "p99": 2048.274405999109
+          }
+        },
+        "hybrid:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 2359.8312180001813,
+            "p95": 2805.384130000675,
+            "p99": 2805.384130000675
+          },
+          "completed_qps": 3.5518385946681903,
+          "successful_qps": 3.5518385946681903,
+          "wall_seconds": 2.8154432510000333,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 45.40942928039702,
+            "host_peak_used_kib": 6955412,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 272.6468159999058,
+                  "p95": 607.6448299991171,
+                  "p99": 607.6448299991171
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.046271393520054764,
+            "runner_tree_peak_rss_bytes": 207962112,
+            "samples": 7,
+            "seconds": 2.809511236000617
+          },
+          "stage_means_on_success": {
+            "bm25": 0.6627794697003992,
+            "dense": 1.3290405945997918
+          },
+          "success_latency_ms": {
+            "p50": 2359.8312180001813,
+            "p95": 2805.384130000675,
+            "p99": 2805.384130000675
+          }
+        },
+        "hybrid:50": {
+          "requests": 50,
+          "successes": 50,
+          "service_latency_ms": {
+            "p50": 8451.921765999941,
+            "p95": 9837.783013999797,
+            "p99": 10050.119641000492
+          },
+          "completed_qps": 4.953258309005101,
+          "successful_qps": 4.953258309005101,
+          "wall_seconds": 10.094365543000094,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 89.74854932301741,
+            "host_peak_used_kib": 8043372,
+            "models": {
+              "bge_query": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 1990.4006779997871,
+                  "p95": 4194.7097850006685,
+                  "p99": 4377.384634999544
+                },
+                "requests_with_calls": 50
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 0.13701271269872403,
+            "runner_tree_peak_rss_bytes": 209764352,
+            "samples": 22,
+            "seconds": 10.072058080000716
+          },
+          "stage_means_on_success": {
+            "bm25": 1.9676173900599678,
+            "dense": 3.7315977964398916
+          },
+          "success_latency_ms": {
+            "p50": 8451.921765999941,
+            "p95": 9837.783013999797,
+            "p99": 10050.119641000492
+          }
+        },
+        "hybrid_rerank:1": {
+          "requests": 1,
+          "successes": 1,
+          "service_latency_ms": {
+            "p50": 1563.0604070011032,
+            "p95": 1563.0604070011032,
+            "p99": 1563.0604070011032
+          },
+          "completed_qps": 0.6374954584343823,
+          "successful_qps": 0.6374954584343823,
+          "wall_seconds": 1.5686386260003928,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 13.633461047254148,
+            "host_peak_used_kib": 7162424,
+            "models": {
+              "bge_query": {
+                "actual_calls": 1,
+                "ms_per_request": {
+                  "p50": 51.38590699971246,
+                  "p95": 51.38590699971246,
+                  "p99": 51.38590699971246
+                },
+                "requests_with_calls": 1
+              },
+              "rerank": {
+                "actual_calls": 1,
+                "ms_per_request": {
+                  "p50": 220.64437700100825,
+                  "p95": 220.64437700100825,
+                  "p99": 220.64437700100825
+                },
+                "requests_with_calls": 1
+              }
+            },
+            "requests": 1,
+            "runner_tree_cpu_core_equivalents": 0.3131581317714172,
+            "runner_tree_peak_rss_bytes": 745312256,
+            "samples": 5,
+            "seconds": 1.564704698001151
+          },
+          "stage_means_on_success": {
+            "bm25": 0.3164477460013586,
+            "dense": 0.9133371099997021
+          },
+          "success_latency_ms": {
+            "p50": 1563.0604070011032,
+            "p95": 1563.0604070011032,
+            "p99": 1563.0604070011032
+          }
+        },
+        "hybrid_rerank:5": {
+          "requests": 5,
+          "successes": 5,
+          "service_latency_ms": {
+            "p50": 2194.1338169999653,
+            "p95": 2492.4902179991477,
+            "p99": 2492.4902179991477
+          },
+          "completed_qps": 2.000268657683745,
+          "successful_qps": 2.000268657683745,
+          "wall_seconds": 2.4996642229998542,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 29.333067092651753,
+            "host_peak_used_kib": 7251888,
+            "models": {
+              "bge_query": {
+                "actual_calls": 5,
+                "ms_per_request": {
+                  "p50": 163.92602500127396,
+                  "p95": 285.01797299941245,
+                  "p99": 285.01797299941245
+                },
+                "requests_with_calls": 5
+              },
+              "rerank": {
+                "actual_calls": 5,
+                "ms_per_request": {
+                  "p50": 366.74119899907964,
+                  "p95": 471.0551870011841,
+                  "p99": 471.0551870011841
+                },
+                "requests_with_calls": 5
+              }
+            },
+            "requests": 5,
+            "runner_tree_cpu_core_equivalents": 0.6934375593020393,
+            "runner_tree_peak_rss_bytes": 746622976,
+            "samples": 7,
+            "seconds": 2.4948172719996364
+          },
+          "stage_means_on_success": {
+            "bm25": 0.4971007471998746,
+            "dense": 1.082674235200102
+          },
+          "success_latency_ms": {
+            "p50": 2194.1338169999653,
+            "p95": 2492.4902179991477,
+            "p99": 2492.4902179991477
+          }
+        },
+        "hybrid_rerank:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 3004.5220899992273,
+            "p95": 3709.6481890002906,
+            "p99": 3709.6481890002906
+          },
+          "completed_qps": 2.683873751379746,
+          "successful_qps": 2.683873751379746,
+          "wall_seconds": 3.725957673999801,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 42.87251210328134,
+            "host_peak_used_kib": 7447336,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 290.2956180005276,
+                  "p95": 634.9387859991111,
+                  "p99": 634.9387859991111
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 581.1034710004606,
+                  "p95": 781.3409389982553,
+                  "p99": 781.3409389982553
+                },
+                "requests_with_calls": 10
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 1.0195362772078729,
+            "runner_tree_peak_rss_bytes": 754061312,
+            "samples": 9,
+            "seconds": 3.7173763060000056
+          },
+          "stage_means_on_success": {
+            "bm25": 0.6478988581002341,
+            "dense": 1.3890458849004061
+          },
+          "success_latency_ms": {
+            "p50": 3004.5220899992273,
+            "p95": 3709.6481890002906,
+            "p99": 3709.6481890002906
+          }
+        },
+        "hybrid_rerank:50": {
+          "requests": 50,
+          "successes": 50,
+          "service_latency_ms": {
+            "p50": 11228.871430001163,
+            "p95": 14723.152677999678,
+            "p99": 14902.152286000273
+          },
+          "completed_qps": 3.3444068834716965,
+          "successful_qps": 3.3444068834716965,
+          "wall_seconds": 14.950334017999921,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 70.51294903926483,
+            "host_peak_used_kib": 8603656,
+            "models": {
+              "bge_query": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 1894.107898000584,
+                  "p95": 3942.9636080003547,
+                  "p99": 4173.095334001118
+                },
+                "requests_with_calls": 50
+              },
+              "rerank": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 2237.786490999497,
+                  "p95": 4211.838116998479,
+                  "p99": 4286.365771999044
+                },
+                "requests_with_calls": 50
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 1.495180145121865,
+            "runner_tree_peak_rss_bytes": 758484992,
+            "samples": 32,
+            "seconds": 14.927967089999584
+          },
+          "stage_means_on_success": {
+            "bm25": 2.0547706327399284,
+            "dense": 4.336244407560043
+          },
+          "success_latency_ms": {
+            "p50": 11228.871430001163,
+            "p95": 14723.152677999678,
+            "p99": 14902.152286000273
+          }
+        }
+      },
+      "timed": 264,
+      "warmups": 16,
+      "successes": 264,
+      "materials_sha256": {
+        "manifest.json": "b5af54943220414433190c7d5ddf7f48b52d42ea73d6a1b78e60e1d1388bada6",
+        "cases.jsonl": "1ceae5d668919f7c8f8958a891b8bf3ff47fb48886a78f00721df6c9d8def40c",
+        "raw.jsonl": "094952f24602c712e835cc7996c3fad6b56c6443de4536f4369fe1902f856ba9",
+        "metrics.json": "6147df9cde908c1f82e11f8271897eb7449ad958d3205f3f025344298feb5880",
+        "failures.md": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+        "acceptance.json": "5f2f14b3df6aeabd05b0ab491e2b1597556fef0bc72b0bd6fdd46778be297020",
+        "independent_review.md": "f83fe9e8aa6751ee08d5b9a3f21c5ce6c1e58030ad021a05db2209af9262163b",
+        "report.md": "ae7d32938aea6c4ee9dba0998cd43e40cbb5b7ff3bfc8ea33378b3a6e1122e2b",
+        "independent-audit.json": "c5cb0391ac64b7856eac47711ccfe031b55389e0d8c202814cd6f1df98305289"
+      },
+      "resources_sha256": {
+        "host.jsonl": "01744ead9892ea912de21966bef48c98d280d6ef93bd097ab894a5fdd4c0a94f",
+        "model-times.jsonl": "1eb5f7a264367e774c6ce3a1ee55c9e814e33f17a9da433890352a28cf9465bf",
+        "resources.json": "159ccb7393b33e568943196eed3fe6ced72d52a27586c91ffef1b4dea40d6735"
+      }
+    },
+    "1m": {
+      "cells": {
+        "bm25:1": {
+          "requests": 1,
+          "successes": 1,
+          "service_latency_ms": {
+            "p50": 3176.779921999696,
+            "p95": 3176.779921999696,
+            "p99": 3176.779921999696
+          },
+          "completed_qps": 0.31458438788502596,
+          "successful_qps": 0.31458438788502596,
+          "wall_seconds": 3.178797291000592,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 12.415739144066473,
+            "host_peak_used_kib": 6723096,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 1,
+            "runner_tree_cpu_core_equivalents": 0.006294591981314858,
+            "runner_tree_peak_rss_bytes": 266772480,
+            "samples": 9,
+            "seconds": 3.177330644999529
+          },
+          "stage_means_on_success": {
+            "bm25": 3.116217475999292
+          },
+          "success_latency_ms": {
+            "p50": 3176.779921999696,
+            "p95": 3176.779921999696,
+            "p99": 3176.779921999696
+          }
+        },
+        "bm25:5": {
+          "requests": 5,
+          "successes": 5,
+          "service_latency_ms": {
+            "p50": 4483.095895000588,
+            "p95": 9218.160233998788,
+            "p99": 9218.160233998788
+          },
+          "completed_qps": 0.542120268218291,
+          "successful_qps": 0.542120268218291,
+          "wall_seconds": 9.223045684000681,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 20.5592816962354,
+            "host_peak_used_kib": 5339596,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 5,
+            "runner_tree_cpu_core_equivalents": 0.01084658227983817,
+            "runner_tree_peak_rss_bytes": 266936320,
+            "samples": 20,
+            "seconds": 9.219493976999729
+          },
+          "stage_means_on_success": {
+            "bm25": 5.193809857799716
+          },
+          "success_latency_ms": {
+            "p50": 4483.095895000588,
+            "p95": 9218.160233998788,
+            "p99": 9218.160233998788
+          }
+        },
+        "bm25:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 5551.313125000888,
+            "p95": 9749.364463999882,
+            "p99": 9749.364463999882
+          },
+          "completed_qps": 1.024895019798232,
+          "successful_qps": 1.024895019798232,
+          "wall_seconds": 9.757096879999153,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 41.463414634146346,
+            "host_peak_used_kib": 5564312,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.02153601862061913,
+            "runner_tree_peak_rss_bytes": 267264000,
+            "samples": 21,
+            "seconds": 9.751105982000809
+          },
+          "stage_means_on_success": {
+            "bm25": 6.579695503999938
+          },
+          "success_latency_ms": {
+            "p50": 5551.313125000888,
+            "p95": 9749.364463999882,
+            "p99": 9749.364463999882
+          }
+        },
+        "bm25:50": {
+          "requests": 50,
+          "successes": 34,
+          "service_latency_ms": {
+            "p50": 26350.274106000143,
+            "p95": 30317.352965999817,
+            "p99": 30338.05756700167
+          },
+          "completed_qps": 1.6424019528123868,
+          "successful_qps": 1.116833327912423,
+          "wall_seconds": 30.443217578000258,
+          "failures": {
+            "57014": 16
+          },
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 83.61215834118755,
+            "host_peak_used_kib": 6755848,
+            "models": {
+              "bge_query": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 0.06311401397537438,
+            "runner_tree_peak_rss_bytes": 271687680,
+            "samples": 61,
+            "seconds": 30.421135958000377
+          },
+          "stage_means_on_success": {
+            "bm25": 25.673509754058827
+          },
+          "success_latency_ms": {
+            "p50": 26169.031991999873,
+            "p95": 26788.26575899984,
+            "p99": 26806.49334000009
+          }
+        },
+        "dense:1": {
+          "requests": 1,
+          "successes": 1,
+          "service_latency_ms": {
+            "p50": 2474.9182279992965,
+            "p95": 2474.9182279992965,
+            "p99": 2474.9182279992965
+          },
+          "completed_qps": 0.40377443773679494,
+          "successful_qps": 0.40377443773679494,
+          "wall_seconds": 2.4766302829993947,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 11.299435028248583,
+            "host_peak_used_kib": 5238464,
+            "models": {
+              "bge_query": {
+                "actual_calls": 1,
+                "ms_per_request": {
+                  "p50": 78.87632699930691,
+                  "p95": 78.87632699930691,
+                  "p99": 78.87632699930691
+                },
+                "requests_with_calls": 1
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 1,
+            "runner_tree_cpu_core_equivalents": 0.008079617292121545,
+            "runner_tree_peak_rss_bytes": 272211968,
+            "samples": 7,
+            "seconds": 2.475364769999942
+          },
+          "stage_means_on_success": {
+            "dense": 2.360046982001222
+          },
+          "success_latency_ms": {
+            "p50": 2474.9182279992965,
+            "p95": 2474.9182279992965,
+            "p99": 2474.9182279992965
+          }
+        },
+        "dense:5": {
+          "requests": 5,
+          "successes": 5,
+          "service_latency_ms": {
+            "p50": 4123.314373999165,
+            "p95": 4284.728409000309,
+            "p99": 4284.728409000309
+          },
+          "completed_qps": 1.165452366462008,
+          "successful_qps": 1.165452366462008,
+          "wall_seconds": 4.29017962800026,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 29.602425090357933,
+            "host_peak_used_kib": 5364912,
+            "models": {
+              "bge_query": {
+                "actual_calls": 5,
+                "ms_per_request": {
+                  "p50": 179.66239400084305,
+                  "p95": 295.9612370013929,
+                  "p99": 295.9612370013929
+                },
+                "requests_with_calls": 5
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 5,
+            "runner_tree_cpu_core_equivalents": 0.018665773941185494,
+            "runner_tree_peak_rss_bytes": 273195008,
+            "samples": 10,
+            "seconds": 4.285919257999922
+          },
+          "stage_means_on_success": {
+            "dense": 3.708644469200226
+          },
+          "success_latency_ms": {
+            "p50": 4123.314373999165,
+            "p95": 4284.728409000309,
+            "p99": 4284.728409000309
+          }
+        },
+        "dense:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 4794.9866950002615,
+            "p95": 5528.458138000133,
+            "p99": 5528.458138000133
+          },
+          "completed_qps": 1.8051078988751512,
+          "successful_qps": 1.8051078988751512,
+          "wall_seconds": 5.539835046000007,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 46.57695086705203,
+            "host_peak_used_kib": 5595472,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 276.223528000628,
+                  "p95": 625.7282480000868,
+                  "p99": 625.7282480000868
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.02891287876535972,
+            "runner_tree_peak_rss_bytes": 275816448,
+            "samples": 13,
+            "seconds": 5.533866112000396
+          },
+          "stage_means_on_success": {
+            "dense": 4.413686247799705
+          },
+          "success_latency_ms": {
+            "p50": 4794.9866950002615,
+            "p95": 5528.458138000133,
+            "p99": 5528.458138000133
+          }
+        },
+        "dense:50": {
+          "requests": 50,
+          "successes": 50,
+          "service_latency_ms": {
+            "p50": 17941.034248000506,
+            "p95": 18739.583734000917,
+            "p99": 18849.357192000753
+          },
+          "completed_qps": 2.646159472686619,
+          "successful_qps": 2.646159472686619,
+          "wall_seconds": 18.89530866000132,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 83.06205358328245,
+            "host_peak_used_kib": 7141476,
+            "models": {
+              "bge_query": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 1917.7027109999472,
+                  "p95": 4207.569181000508,
+                  "p99": 4413.359600999684
+                },
+                "requests_with_calls": 50
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 0.08635572406544728,
+            "runner_tree_peak_rss_bytes": 293838848,
+            "samples": 39,
+            "seconds": 18.87541350200081
+          },
+          "stage_means_on_success": {
+            "dense": 15.239006703239793
+          },
+          "success_latency_ms": {
+            "p50": 17941.034248000506,
+            "p95": 18739.583734000917,
+            "p99": 18849.357192000753
+          }
+        },
+        "hybrid:1": {
+          "requests": 1,
+          "successes": 1,
+          "service_latency_ms": {
+            "p50": 5364.466704999359,
+            "p95": 5364.466704999359,
+            "p99": 5364.466704999359
+          },
+          "completed_qps": 0.18634656999513752,
+          "successful_qps": 0.18634656999513752,
+          "wall_seconds": 5.366345084999921,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 11.785514801712903,
+            "host_peak_used_kib": 5305100,
+            "models": {
+              "bge_query": {
+                "actual_calls": 1,
+                "ms_per_request": {
+                  "p50": 61.79860900010681,
+                  "p95": 61.79860900010681,
+                  "p99": 61.79860900010681
+                },
+                "requests_with_calls": 1
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 1,
+            "runner_tree_cpu_core_equivalents": 0.0018639642279545759,
+            "runner_tree_peak_rss_bytes": 293838848,
+            "samples": 13,
+            "seconds": 5.364909824998904
+          },
+          "stage_means_on_success": {
+            "bm25": 3.096827117999055,
+            "dense": 2.1386978709997493
+          },
+          "success_latency_ms": {
+            "p50": 5364.466704999359,
+            "p95": 5364.466704999359,
+            "p99": 5364.466704999359
+          }
+        },
+        "hybrid:5": {
+          "requests": 5,
+          "successes": 5,
+          "service_latency_ms": {
+            "p50": 8545.78088999915,
+            "p95": 11271.99222300078,
+            "p99": 11271.99222300078
+          },
+          "completed_qps": 0.44339926472238134,
+          "successful_qps": 0.44339926472238134,
+          "wall_seconds": 11.276518474000113,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 25.53558019347144,
+            "host_peak_used_kib": 3950852,
+            "models": {
+              "bge_query": {
+                "actual_calls": 5,
+                "ms_per_request": {
+                  "p50": 151.96130500044092,
+                  "p95": 287.97782600122446,
+                  "p99": 287.97782600122446
+                },
+                "requests_with_calls": 5
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 5,
+            "runner_tree_cpu_core_equivalents": 0.009757795783521577,
+            "runner_tree_peak_rss_bytes": 293838848,
+            "samples": 24,
+            "seconds": 11.273037726999974
+          },
+          "stage_means_on_success": {
+            "bm25": 5.630465355800334,
+            "dense": 3.147179398399385
+          },
+          "success_latency_ms": {
+            "p50": 8545.78088999915,
+            "p95": 11271.99222300078,
+            "p99": 11271.99222300078
+          }
+        },
+        "hybrid:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 10248.487932998614,
+            "p95": 14619.394970999565,
+            "p99": 14619.394970999565
+          },
+          "completed_qps": 0.6836072088240085,
+          "successful_qps": 0.6836072088240085,
+          "wall_seconds": 14.628283422000095,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 43.579473486015544,
+            "host_peak_used_kib": 4157476,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 269.63777099990693,
+                  "p95": 624.7609719994216,
+                  "p99": 624.7609719994216
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.015045451871733947,
+            "runner_tree_peak_rss_bytes": 294166528,
+            "samples": 31,
+            "seconds": 14.622359094000785
+          },
+          "stage_means_on_success": {
+            "bm25": 7.0712229535,
+            "dense": 3.6560727472999135
+          },
+          "success_latency_ms": {
+            "p50": 10248.487932998614,
+            "p95": 14619.394970999565,
+            "p99": 14619.394970999565
+          }
+        },
+        "hybrid:50": {
+          "requests": 50,
+          "successes": 34,
+          "service_latency_ms": {
+            "p50": 36489.011170000595,
+            "p95": 38449.75359000091,
+            "p99": 38527.83468800044
+          },
+          "completed_qps": 1.2963150876461829,
+          "successful_qps": 0.8814942595994044,
+          "wall_seconds": 38.57086944100047,
+          "failures": {
+            "57014": 16
+          },
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 91.4605041797624,
+            "host_peak_used_kib": 5527312,
+            "models": {
+              "bge_query": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 1911.0584080008266,
+                  "p95": 4149.0461680004955,
+                  "p99": 4404.49671100032
+                },
+                "requests_with_calls": 50
+              },
+              "rerank": {
+                "actual_calls": 0,
+                "ms_per_request": {
+                  "p50": null,
+                  "p95": null,
+                  "p99": null
+                },
+                "requests_with_calls": 0
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 0.05914489456667446,
+            "runner_tree_peak_rss_bytes": 295313408,
+            "samples": 78,
+            "seconds": 38.54939664199992
+          },
+          "stage_means_on_success": {
+            "bm25": 21.096967185853025,
+            "dense": 13.854027678441044
+          },
+          "success_latency_ms": {
+            "p50": 37507.48507999924,
+            "p95": 38487.776807000046,
+            "p99": 38527.83468800044
+          }
+        },
+        "hybrid_rerank:1": {
+          "requests": 1,
+          "successes": 1,
+          "service_latency_ms": {
+            "p50": 5269.925863000026,
+            "p95": 5269.925863000026,
+            "p99": 5269.925863000026
+          },
+          "completed_qps": 0.1895437665258124,
+          "successful_qps": 0.1895437665258124,
+          "wall_seconds": 5.275826360999417,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 12.425588207502603,
+            "host_peak_used_kib": 4253012,
+            "models": {
+              "bge_query": {
+                "actual_calls": 1,
+                "ms_per_request": {
+                  "p50": 52.17259700111754,
+                  "p95": 52.17259700111754,
+                  "p99": 52.17259700111754
+                },
+                "requests_with_calls": 1
+              },
+              "rerank": {
+                "actual_calls": 1,
+                "ms_per_request": {
+                  "p50": 208.60894600082247,
+                  "p95": 208.60894600082247,
+                  "p99": 208.60894600082247
+                },
+                "requests_with_calls": 1
+              }
+            },
+            "requests": 1,
+            "runner_tree_cpu_core_equivalents": 0.09105594707874212,
+            "runner_tree_peak_rss_bytes": 827789312,
+            "samples": 12,
+            "seconds": 5.27148434999981
+          },
+          "stage_means_on_success": {
+            "bm25": 3.053028209000331,
+            "dense": 1.8809684210009436
+          },
+          "success_latency_ms": {
+            "p50": 5269.925863000026,
+            "p95": 5269.925863000026,
+            "p99": 5269.925863000026
+          }
+        },
+        "hybrid_rerank:5": {
+          "requests": 5,
+          "successes": 5,
+          "service_latency_ms": {
+            "p50": 7682.497472998875,
+            "p95": 10727.392153999972,
+            "p99": 10727.392153999972
+          },
+          "completed_qps": 0.46570610533957774,
+          "successful_qps": 0.46570610533957774,
+          "wall_seconds": 10.73638490600024,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 25.91385331781141,
+            "host_peak_used_kib": 4362504,
+            "models": {
+              "bge_query": {
+                "actual_calls": 5,
+                "ms_per_request": {
+                  "p50": 160.83231099946715,
+                  "p95": 257.68300000163435,
+                  "p99": 257.68300000163435
+                },
+                "requests_with_calls": 5
+              },
+              "rerank": {
+                "actual_calls": 5,
+                "ms_per_request": {
+                  "p50": 284.00611999859393,
+                  "p95": 574.28376200005,
+                  "p99": 574.28376200005
+                },
+                "requests_with_calls": 5
+              }
+            },
+            "requests": 5,
+            "runner_tree_cpu_core_equivalents": 0.17800934492583903,
+            "runner_tree_peak_rss_bytes": 831164416,
+            "samples": 23,
+            "seconds": 10.729773769999156
+          },
+          "stage_means_on_success": {
+            "bm25": 5.014181076800014,
+            "dense": 2.5687033554000664
+          },
+          "success_latency_ms": {
+            "p50": 7682.497472998875,
+            "p95": 10727.392153999972,
+            "p99": 10727.392153999972
+          }
+        },
+        "hybrid_rerank:10": {
+          "requests": 10,
+          "successes": 10,
+          "service_latency_ms": {
+            "p50": 10235.225540000101,
+            "p95": 13868.890645000647,
+            "p99": 13868.890645000647
+          },
+          "completed_qps": 0.7203459538722079,
+          "successful_qps": 0.7203459538722079,
+          "wall_seconds": 13.882218601000204,
+          "failures": {},
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 45.98293060607151,
+            "host_peak_used_kib": 4623528,
+            "models": {
+              "bge_query": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 319.96865299879573,
+                  "p95": 708.5673560013674,
+                  "p99": 708.5673560013674
+                },
+                "requests_with_calls": 10
+              },
+              "rerank": {
+                "actual_calls": 10,
+                "ms_per_request": {
+                  "p50": 236.10647699933907,
+                  "p95": 940.4656210008397,
+                  "p99": 940.4656210008397
+                },
+                "requests_with_calls": 10
+              }
+            },
+            "requests": 10,
+            "runner_tree_cpu_core_equivalents": 0.30416115053391884,
+            "runner_tree_peak_rss_bytes": 837226496,
+            "samples": 29,
+            "seconds": 13.87422421500014
+          },
+          "stage_means_on_success": {
+            "bm25": 6.91582667409948,
+            "dense": 3.2401717949003794
+          },
+          "success_latency_ms": {
+            "p50": 10235.225540000101,
+            "p95": 13868.890645000647,
+            "p99": 13868.890645000647
+          }
+        },
+        "hybrid_rerank:50": {
+          "requests": 50,
+          "successes": 34,
+          "service_latency_ms": {
+            "p50": 38090.95658899969,
+            "p95": 42341.52456999982,
+            "p99": 42741.59061899991
+          },
+          "completed_qps": 1.1685329108186442,
+          "successful_qps": 0.7946023793566781,
+          "wall_seconds": 42.78869643899998,
+          "failures": {
+            "57014": 16
+          },
+          "unauthorized": 0,
+          "resources": {
+            "host_busy_pct": 86.46465595172405,
+            "host_peak_used_kib": 6036540,
+            "models": {
+              "bge_query": {
+                "actual_calls": 50,
+                "ms_per_request": {
+                  "p50": 1888.9568139984476,
+                  "p95": 4067.8221919988573,
+                  "p99": 4245.572819998415
+                },
+                "requests_with_calls": 50
+              },
+              "rerank": {
+                "actual_calls": 34,
+                "ms_per_request": {
+                  "p50": 1424.8890319995553,
+                  "p95": 3008.745719998842,
+                  "p99": 3154.6861219994753
+                },
+                "requests_with_calls": 34
+              }
+            },
+            "requests": 50,
+            "runner_tree_cpu_core_equivalents": 0.3953931465581129,
+            "runner_tree_peak_rss_bytes": 840933376,
+            "samples": 86,
+            "seconds": 42.76755969900114
+          },
+          "stage_means_on_success": {
+            "bm25": 21.457001018382417,
+            "dense": 14.487747946117665
+          },
+          "success_latency_ms": {
+            "p50": 39700.56320599906,
+            "p95": 42548.46064799858,
+            "p99": 42741.59061899991
+          }
+        }
+      },
+      "timed": 264,
+      "warmups": 16,
+      "successes": 216,
+      "materials_sha256": {
+        "manifest.json": "51f59ab883089aeeec702659a995fcebcae1832af8631554ebfac97f88057c03",
+        "cases.jsonl": "1ceae5d668919f7c8f8958a891b8bf3ff47fb48886a78f00721df6c9d8def40c",
+        "raw.jsonl": "66e501ad565afaea3bd9aa144c8641f97da07e469f495cfc0f50560aa90d919e",
+        "metrics.json": "8efc28ab3e4032041838949fa7e8719aa4f770d366d9c5301357485e23878aba",
+        "failures.md": "3aaed0ae505c220bc6511e68d5cc406037f998dbbffa2615ce74f9ba59021e19",
+        "acceptance.json": "57c2c4dc66fbe4253dcaf9d848c81a5b38ca38901f75a9989358e03bd48ae561",
+        "independent_review.md": "f83fe9e8aa6751ee08d5b9a3f21c5ce6c1e58030ad021a05db2209af9262163b",
+        "report.md": "ebb295b12ef7155dbc573d4260583e482798e3b4d8c3dd92743788cd20cd3020",
+        "independent-audit.json": "2ef9b936c990d8088b984fb8440360a0445b68bf7e1227d3807f2a224f9f3966"
+      },
+      "resources_sha256": {
+        "host.jsonl": "5ebc5514a5e770a35fa8adfb9ff261415eda9ebf24da61a37a7cabb04d53392e",
+        "model-times.jsonl": "4135043c548fdd5c1f25ae4fb336524836fc434941ab715c2a0fb0a7b493817a",
+        "resources.json": "60cec029dd38aeb3f8cd04a10adccaa3cb57d5e4c288de04d91dd3e8bcd161ed"
+      }
+    }
+  },
+  "quality": {
+    "1k": {
+      "metrics": {
+        "bm25:dev": {
+          "recall5": 0.625,
+          "precision5": 0.125,
+          "mrr5": 0.6046296296296296,
+          "ndcg5": 0.609539622322702,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 4,
+          "no_answer_false_return": 0.5,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": false
+        },
+        "bm25:holdout": {
+          "recall5": 0.6527777777777778,
+          "precision5": 0.13055555555555556,
+          "mrr5": 0.6074074074074074,
+          "ndcg5": 0.6185495155779445,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 4,
+          "no_answer_false_return": 0.5,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": false
+        },
+        "dense:dev": {
+          "recall5": 0.9861111111111112,
+          "precision5": 0.19722222222222224,
+          "mrr5": 0.9629629629629629,
+          "ndcg5": 0.9689147153769849,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 8,
+          "no_answer_false_return": 1,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": false
+        },
+        "dense:holdout": {
+          "recall5": 0.9722222222222222,
+          "precision5": 0.19444444444444445,
+          "mrr5": 0.9722222222222222,
+          "ndcg5": 0.9722222222222222,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 8,
+          "no_answer_false_return": 1,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": false
+        },
+        "hybrid:dev": {
+          "recall5": 0.9861111111111112,
+          "precision5": 0.19722222222222224,
+          "mrr5": 0.9629629629629629,
+          "ndcg5": 0.9689147153769849,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 8,
+          "no_answer_false_return": 1,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": false
+        },
+        "hybrid:holdout": {
+          "recall5": 1.0,
+          "precision5": 0.2,
+          "mrr5": 0.9930555555555556,
+          "ndcg5": 0.9948740243551591,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 8,
+          "no_answer_false_return": 1,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": false
+        },
+        "hybrid_rerank:dev": {
+          "recall5": 0.8194444444444444,
+          "precision5": 0.1638888888888889,
+          "mrr5": 0.8055555555555556,
+          "ndcg5": 0.8091924931547627,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 0,
+          "no_answer_false_return": 0,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": true
+        },
+        "hybrid_rerank:holdout": {
+          "recall5": 0.8194444444444444,
+          "precision5": 0.1638888888888889,
+          "mrr5": 0.8125,
+          "ndcg5": 0.8143184687996036,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 0,
+          "no_answer_false_return": 0,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": true
+        }
+      },
+      "queries": 160,
+      "requests": 640,
+      "materials_sha256": {
+        "manifest.json": "ca9ae0e84face1e5e64979053668bfaa463e13b9c13860777d9553c29f528fab",
+        "cases.jsonl": "1ceae5d668919f7c8f8958a891b8bf3ff47fb48886a78f00721df6c9d8def40c",
+        "raw.jsonl": "c107e2ed7c74e184250eda8db42a0d6e68ebe89301bdaeb29f54923d3e95039c",
+        "metrics.json": "47a2b065db136bbd1a042deecadf65806831732dc0a11f5a46c7a720deb2f86d",
+        "failures.md": "9a69c314ecaaf9c43fc9483553ce7c74592e76c31cebb5ec201f0fb765eedaaf",
+        "acceptance.json": "2bbd0a6742c3980b3b3a9651f235b4eeae6eeba4ac8f791e20b94e845a813336",
+        "independent_review.md": "83c46c7c3d4c2c9bb9dc72030ccca7ec0cc7491bfea78baa120a2c6401a1856e",
+        "report.md": "deb49a7a748968bed2d343ba8411fc104f7ae45200e9120dc2505154869954ff",
+        "independent-audit.json": "a326a028073ee7485e1ce8ef8385815a9f205304163e0895f1831dad460b232a"
+      }
+    },
+    "10k": {
+      "metrics": {
+        "bm25:dev": {
+          "recall5": 0.6111111111111112,
+          "precision5": 0.12222222222222223,
+          "mrr5": 0.6018518518518519,
+          "ndcg5": 0.6041666666666666,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 4,
+          "no_answer_false_return": 0.5,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": false
+        },
+        "bm25:holdout": {
+          "recall5": 0.6111111111111112,
+          "precision5": 0.12222222222222223,
+          "mrr5": 0.5879629629629629,
+          "ndcg5": 0.5939147153769849,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 4,
+          "no_answer_false_return": 0.5,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": false
+        },
+        "dense:dev": {
+          "recall5": 0.7777777777777778,
+          "precision5": 0.15555555555555556,
+          "mrr5": 0.7708333333333334,
+          "ndcg5": 0.7726518021329369,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 8,
+          "no_answer_false_return": 1,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": false
+        },
+        "dense:holdout": {
+          "recall5": 0.7777777777777778,
+          "precision5": 0.15555555555555556,
+          "mrr5": 0.7777777777777778,
+          "ndcg5": 0.7777777777777778,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 8,
+          "no_answer_false_return": 1,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": false
+        },
+        "hybrid:dev": {
+          "recall5": 0.9166666666666666,
+          "precision5": 0.18333333333333335,
+          "mrr5": 0.8611111111111112,
+          "ndcg5": 0.8756588615079397,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 8,
+          "no_answer_false_return": 1,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": false
+        },
+        "hybrid:holdout": {
+          "recall5": 0.9166666666666666,
+          "precision5": 0.18333333333333335,
+          "mrr5": 0.8449074074074074,
+          "ndcg5": 0.8635884414186544,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 8,
+          "no_answer_false_return": 1,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": false
+        },
+        "hybrid_rerank:dev": {
+          "recall5": 0.7777777777777778,
+          "precision5": 0.15555555555555556,
+          "mrr5": 0.7638888888888888,
+          "ndcg5": 0.7675258264880961,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 1,
+          "no_answer_false_return": 0.125,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": false
+        },
+        "hybrid_rerank:holdout": {
+          "recall5": 0.6944444444444444,
+          "precision5": 0.1388888888888889,
+          "mrr5": 0.6944444444444444,
+          "ndcg5": 0.6944444444444444,
+          "answerable": 72,
+          "empty": 8,
+          "queries": 80,
+          "false_returns": 1,
+          "no_answer_false_return": 0.125,
+          "unauthorized": 0,
+          "completed_as_requested": 80,
+          "pass": false
+        }
+      },
+      "queries": 160,
+      "requests": 640,
+      "materials_sha256": {
+        "manifest.json": "12cd8f0bec780df8fe47b96c41ef5c72fd12d86c9ca4944e47061d1e643ff5ed",
+        "cases.jsonl": "1ceae5d668919f7c8f8958a891b8bf3ff47fb48886a78f00721df6c9d8def40c",
+        "raw.jsonl": "efef585162f29eb387b7acb9950d509daba8b32e360d497ce7b5f0a0e16632dc",
+        "metrics.json": "d437ff3e9ea2421a313249cfe80aae7039cc4306b0e91a621faf5e8876452135",
+        "failures.md": "4c810a326b867a3a0b4570ec0819052d567e78f1c1d16250f09782851f7eff63",
+        "acceptance.json": "cb71e8dc5698cbcb83ea34f0e296ec7443dd563928bc00e7ff54108e3d317a9b",
+        "independent_review.md": "83c46c7c3d4c2c9bb9dc72030ccca7ec0cc7491bfea78baa120a2c6401a1856e",
+        "report.md": "f473b787f437385aea6aa79df25db0c843ecc11e16fd6141833f8ac082d88647",
+        "independent-audit.json": "de1a16213c8fd1d6a67941bfeb6aec68ff5190228d20a36cc44217125d73dd2c"
+      }
+    },
+    "100k": {
+      "metrics": {
+        "bm25:dev": {
+          "recall5": 0.6111111111111112,
+          "precision5": 0.12222222222222223,
+          "mrr5": 0.6018518518518519,
+          "ndcg5": 0.6041666666666666,
+          "false_returns5": 4,
+          "requested_mode_successes": 80,
+          "recall10": 0.625,
+          "precision10": 0.0625,
+          "mrr10": 0.6032407407407407,
+          "ndcg10": 0.6081814559210817,
+          "false_returns10": 4
+        },
+        "bm25:holdout": {
+          "recall5": 0.6111111111111112,
+          "precision5": 0.12222222222222223,
+          "mrr5": 0.5879629629629629,
+          "ndcg5": 0.5939147153769849,
+          "false_returns5": 4,
+          "requested_mode_successes": 80,
+          "recall10": 0.625,
+          "precision10": 0.0625,
+          "mrr10": 0.5893518518518519,
+          "ndcg10": 0.5979295046314,
+          "false_returns10": 4
+        },
+        "dense:dev": {
+          "recall5": 0.125,
+          "precision5": 0.025,
+          "mrr5": 0.125,
+          "ndcg5": 0.125,
+          "false_returns5": 8,
+          "requested_mode_successes": 80,
+          "recall10": 0.125,
+          "precision10": 0.0125,
+          "mrr10": 0.125,
+          "ndcg10": 0.125,
+          "false_returns10": 8
+        },
+        "dense:holdout": {
+          "recall5": 0.09722222222222222,
+          "precision5": 0.019444444444444445,
+          "mrr5": 0.09722222222222222,
+          "ndcg5": 0.09722222222222222,
+          "false_returns5": 8,
+          "requested_mode_successes": 80,
+          "recall10": 0.09722222222222222,
+          "precision10": 0.009722222222222222,
+          "mrr10": 0.09722222222222222,
+          "ndcg10": 0.09722222222222222,
+          "false_returns10": 8
+        },
+        "hybrid:dev": {
+          "recall5": 0.6388888888888888,
+          "precision5": 0.1277777777777778,
+          "mrr5": 0.5375,
+          "ndcg5": 0.563735272273104,
+          "false_returns5": 8,
+          "requested_mode_successes": 80,
+          "recall10": 0.6805555555555556,
+          "precision10": 0.06805555555555556,
+          "mrr10": 0.541820987654321,
+          "ndcg10": 0.5759458229439339,
+          "false_returns10": 8
+        },
+        "hybrid:holdout": {
+          "recall5": 0.6388888888888888,
+          "precision5": 0.1277777777777778,
+          "mrr5": 0.47337962962962965,
+          "ndcg5": 0.5163916858760278,
+          "false_returns5": 8,
+          "requested_mode_successes": 80,
+          "recall10": 0.6527777777777778,
+          "precision10": 0.06527777777777778,
+          "mrr10": 0.4756944444444444,
+          "ndcg10": 0.5213390079191947,
+          "false_returns10": 8
+        },
+        "hybrid_rerank:dev": {
+          "recall5": 0.5972222222222222,
+          "precision5": 0.11944444444444445,
+          "mrr5": 0.5902777777777778,
+          "ndcg5": 0.5920962465773814,
+          "false_returns5": 0,
+          "requested_mode_successes": 80,
+          "recall10": 0.5972222222222222,
+          "precision10": 0.059722222222222225,
+          "mrr10": 0.5902777777777778,
+          "ndcg10": 0.5920962465773814,
+          "false_returns10": 0
+        },
+        "hybrid_rerank:holdout": {
+          "recall5": 0.5555555555555556,
+          "precision5": 0.11111111111111112,
+          "mrr5": 0.5555555555555556,
+          "ndcg5": 0.5555555555555556,
+          "false_returns5": 1,
+          "requested_mode_successes": 80,
+          "recall10": 0.5555555555555556,
+          "precision10": 0.05555555555555556,
+          "mrr10": 0.5555555555555556,
+          "ndcg10": 0.5555555555555556,
+          "false_returns10": 1
+        }
+      },
+      "queries": 160,
+      "requests": 640,
+      "materials_sha256": {
+        "manifest.json": "3ed515faafab5f015a4f7cdc38317d4e1e61d240629b374a5cada5a9aba60c8e",
+        "cases.jsonl": "1ceae5d668919f7c8f8958a891b8bf3ff47fb48886a78f00721df6c9d8def40c",
+        "raw.jsonl": "ade0f4c47fb122817bdc51d3d221c531ad767767b229bf06d87a86bae6987141",
+        "metrics.json": "daef5951dbea039320d8b25c6e0f63a0c4082abc4d66735af62b481fdd88505b",
+        "failures.md": "e2d5b4f817829726ee5cbae3e4a35bcecfe7e230bd8de2702fabf9c59d015273",
+        "acceptance.json": "ff126b30e045e1adf1c74975ce93c640d018b9c95b9058a7c92e6504415c6193",
+        "independent_review.md": "83c46c7c3d4c2c9bb9dc72030ccca7ec0cc7491bfea78baa120a2c6401a1856e",
+        "report.md": "e88aaa912a3d68c26286880fe740a652b33ca890b6d982b94941e37928ef489e",
+        "independent-audit.json": "0607553be7a36749d6f296f1b19ce142590bb184587fbc71386d23d9bc26a919"
+      }
+    },
+    "1m": {
+      "metrics": {
+        "bm25:dev": {
+          "recall5": 0.6111111111111112,
+          "precision5": 0.12222222222222223,
+          "mrr5": 0.6018518518518519,
+          "ndcg5": 0.6041666666666666,
+          "false_returns5": 4,
+          "requested_mode_successes": 80,
+          "recall10": 0.625,
+          "precision10": 0.0625,
+          "mrr10": 0.6032407407407407,
+          "ndcg10": 0.6081814559210817,
+          "false_returns10": 4
+        },
+        "bm25:holdout": {
+          "recall5": 0.6111111111111112,
+          "precision5": 0.12222222222222223,
+          "mrr5": 0.5879629629629629,
+          "ndcg5": 0.5939147153769849,
+          "false_returns5": 4,
+          "requested_mode_successes": 80,
+          "recall10": 0.625,
+          "precision10": 0.0625,
+          "mrr10": 0.5893518518518519,
+          "ndcg10": 0.5979295046314,
+          "false_returns10": 4
+        },
+        "dense:dev": {
+          "recall5": 0.5833333333333334,
+          "precision5": 0.11666666666666667,
+          "mrr5": 0.5694444444444444,
+          "ndcg5": 0.5730813820436516,
+          "false_returns5": 8,
+          "requested_mode_successes": 80,
+          "recall10": 0.5972222222222222,
+          "precision10": 0.059722222222222225,
+          "mrr10": 0.5708333333333333,
+          "ndcg10": 0.5770961712980667,
+          "false_returns10": 8
+        },
+        "dense:holdout": {
+          "recall5": 0.5694444444444444,
+          "precision5": 0.1138888888888889,
+          "mrr5": 0.5694444444444444,
+          "ndcg5": 0.5694444444444444,
+          "false_returns5": 8,
+          "requested_mode_successes": 80,
+          "recall10": 0.5694444444444444,
+          "precision10": 0.05694444444444445,
+          "mrr10": 0.5694444444444444,
+          "ndcg10": 0.5694444444444444,
+          "false_returns10": 8
+        },
+        "hybrid:dev": {
+          "recall5": 0.8055555555555556,
+          "precision5": 0.16111111111111112,
+          "mrr5": 0.7708333333333334,
+          "ndcg5": 0.7799256773313512,
+          "false_returns5": 8,
+          "requested_mode_successes": 80,
+          "recall10": 0.8333333333333334,
+          "precision10": 0.08333333333333334,
+          "mrr10": 0.7736111111111111,
+          "ndcg10": 0.7879552558401814,
+          "false_returns10": 8
+        },
+        "hybrid:holdout": {
+          "recall5": 0.7916666666666666,
+          "precision5": 0.15833333333333335,
+          "mrr5": 0.7372685185185185,
+          "ndcg5": 0.7511850739712594,
+          "false_returns5": 8,
+          "requested_mode_successes": 80,
+          "recall10": 0.7916666666666666,
+          "precision10": 0.07916666666666668,
+          "mrr10": 0.7372685185185185,
+          "ndcg10": 0.7511850739712594,
+          "false_returns10": 8
+        },
+        "hybrid_rerank:dev": {
+          "recall5": 0.6944444444444444,
+          "precision5": 0.1388888888888889,
+          "mrr5": 0.6875,
+          "ndcg5": 0.6893184687996036,
+          "false_returns5": 1,
+          "requested_mode_successes": 80,
+          "recall10": 0.6944444444444444,
+          "precision10": 0.06944444444444445,
+          "mrr10": 0.6875,
+          "ndcg10": 0.6893184687996036,
+          "false_returns10": 1
+        },
+        "hybrid_rerank:holdout": {
+          "recall5": 0.625,
+          "precision5": 0.125,
+          "mrr5": 0.625,
+          "ndcg5": 0.625,
+          "false_returns5": 1,
+          "requested_mode_successes": 80,
+          "recall10": 0.625,
+          "precision10": 0.0625,
+          "mrr10": 0.625,
+          "ndcg10": 0.625,
+          "false_returns10": 1
+        }
+      },
+      "queries": 160,
+      "requests": 640,
+      "materials_sha256": {
+        "manifest.json": "e43c76580c8d90101485a9aa410468b8cf99df37a9d475c738193b2ee3d46823",
+        "cases.jsonl": "1ceae5d668919f7c8f8958a891b8bf3ff47fb48886a78f00721df6c9d8def40c",
+        "raw.jsonl": "604770aafe8963c82238ba2099297c52aa3715ef316a9f8d02e7b6ee1fba477b",
+        "metrics.json": "7d0c1840878f153e01c12e4d9d7c70c8a495ba32362ae049e6e4769366a5439e",
+        "failures.md": "aecbc024269adbd4cad9c9a6b37e9dc94f1413961ac07c1687ccfe5b4d999c11",
+        "acceptance.json": "ff126b30e045e1adf1c74975ce93c640d018b9c95b9058a7c92e6504415c6193",
+        "independent_review.md": "83c46c7c3d4c2c9bb9dc72030ccca7ec0cc7491bfea78baa120a2c6401a1856e",
+        "report.md": "a1d36727fd6a82d4761e49f1234d7879a770e1c317c2488092a70dad5bc5b09e",
+        "independent-audit.json": "ced39bf867c949d47b39ad9d8ee7e6d3e8fe089eb46ef4321ea369bbe66cdffc"
+      }
+    }
+  },
+  "real_generative_calls": 0,
+  "external_spend_usd": 0,
+  "targeted_index_junit_sha256": "301cbaba1aca707943d3e29eb9a15268e522edb4342337d63894ccd56622d167",
+  "ordered_result_comparison": {
+    "previous_product": "1af6fb554af5acc7c1dfae68b51e5ad205418806",
+    "per_scale": {
+      "1k": {
+        "prior_raw_sha256": "0c24d06267838abf082fb1248ac50015e432f34a5b7eef97685329bcbebf1a1a",
+        "prior_ranked_records_sha256": "c691dd750147212f59d382f0610b9f2a19d4c2c87725b6c19e87514c1a17a27c",
+        "candidate_raw_sha256": "c107e2ed7c74e184250eda8db42a0d6e68ebe89301bdaeb29f54923d3e95039c",
+        "candidate_ranked_records_sha256": "c691dd750147212f59d382f0610b9f2a19d4c2c87725b6c19e87514c1a17a27c",
+        "paired_requests": 640,
+        "different_ranked_records": 0,
+        "affected_keys": []
+      },
+      "10k": {
+        "prior_raw_sha256": "16ced98ee9e3e20e2598aa7eea658f41eef14dd0dea20cf2ca61425f4bb82529",
+        "prior_ranked_records_sha256": "494364e0451559c2331c6b6d1ee95422dca2ce35b42c943f00faf592e7c3b4bc",
+        "candidate_raw_sha256": "efef585162f29eb387b7acb9950d509daba8b32e360d497ce7b5f0a0e16632dc",
+        "candidate_ranked_records_sha256": "494364e0451559c2331c6b6d1ee95422dca2ce35b42c943f00faf592e7c3b4bc",
+        "paired_requests": 640,
+        "different_ranked_records": 0,
+        "affected_keys": []
+      },
+      "100k": {
+        "prior_raw_sha256": "ab32a4119110a8da9ea038f0be4a23cc35bb351eb8104cb13e994a0edd7e3bf5",
+        "prior_ranked_records_sha256": "37932d545ae01366a1c16872ca8472af1a771de2161417bd68f292c8f1b6ff17",
+        "candidate_raw_sha256": "ade0f4c47fb122817bdc51d3d221c531ad767767b229bf06d87a86bae6987141",
+        "candidate_ranked_records_sha256": "37932d545ae01366a1c16872ca8472af1a771de2161417bd68f292c8f1b6ff17",
+        "paired_requests": 640,
+        "different_ranked_records": 0,
+        "affected_keys": []
+      },
+      "1m": {
+        "prior_raw_sha256": "07418cb86b969fc194f147d185662a7aa6a67c81691332840540876ea3693572",
+        "prior_ranked_records_sha256": "99d696200b6eaacbaba3fd34d9b99e2e06d2a82056a1b67140cabc0a9de596e5",
+        "candidate_raw_sha256": "604770aafe8963c82238ba2099297c52aa3715ef316a9f8d02e7b6ee1fba477b",
+        "candidate_ranked_records_sha256": "99d696200b6eaacbaba3fd34d9b99e2e06d2a82056a1b67140cabc0a9de596e5",
+        "paired_requests": 640,
+        "different_ranked_records": 0,
+        "affected_keys": []
+      }
+    }
+  },
+  "timed_cell_metrics": {
+    "file": "bm25-capacity-9dc46b9.json",
+    "sha256": "57fbb56f5ce5c8afb51e81272cf538ba983c657d21a9220207d069da173392e4"
+  },
+  "private_directory": ".local/lexical-candidate-0923bf0"
+}
