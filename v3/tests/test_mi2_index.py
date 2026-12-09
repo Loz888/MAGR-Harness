@@ -208,7 +208,12 @@ def test_ann_execution_plan_with_scope_filter(settings, engine, tmp_path):
             "EXPLAIN (ANALYZE, COSTS, BUFFERS, FORMAT JSON) " + sql, params
         ).fetchone()["QUERY PLAN"]
 
+    document_rows = 0
+
     def summarize(node):
+        nonlocal document_rows
+        if node.get("Relation Name") == "memory_search_documents":
+            document_rows += node["Actual Rows"] * node["Actual Loops"]
         return {
             k: v
             for k, v in node.items()
@@ -228,6 +233,9 @@ def test_ann_execution_plan_with_scope_filter(settings, engine, tmp_path):
     evidence.parent.mkdir(parents=True, exist_ok=True)
     evidence.write_text(json.dumps(details, indent=2))
     assert "memory_search_cosine" in json.dumps(details)
+    # All 192 documents qualify. Authorizing the nearest 100 should only read
+    # their document versions, without materializing the complete authorized set.
+    assert 0 < document_rows < 192
     result = index.search_engineering("entry", mode="dense", candidate_k=100, dense_path="ann")
     assert result["dense_path"] == "ann"
     assert len(result["dense_chunk_ids"]) == 100
