@@ -1,12 +1,4 @@
-"""V3.3 M02 memory write gate: candidate -> validation -> confirmed memory.
-
-Candidates are produced from explicit execution moments (investigation, finding
-evidence, patch verification, PR approval, release).  Only execution experience
-with real provenance may be auto-confirmed; cross-task knowledge, executable
-recipes and high-risk experience need an explicit human confirmation bound to
-the candidate digest.  Secrets, prompt injection and unverified inference never
-reach ``knowledge.memory_records``.
-"""
+"""Provenance validation for legacy callers and the Memory Intelligence writer."""
 
 from __future__ import annotations
 
@@ -100,6 +92,14 @@ _INJECTION_PATTERNS = re.compile(
     r")",
     re.IGNORECASE,
 )
+
+
+def unsafe_memory_text(text: str) -> bool:
+    return bool(_INJECTION_PATTERNS.search(text) or re.search(
+        r"weaponize|reverse shell|credential dumping|exploit payload|"
+        r"入侵步骤|攻击复现|漏洞利用步骤",
+        text, re.IGNORECASE,
+    ))
 
 
 class CandidateIssue(Model):
@@ -352,7 +352,12 @@ class MemoryWriter:
                 )
             )
         issues.extend(self._reference_issues(candidate))
-        requires_confirmation = self._requires_confirmation(candidate)
+        if candidate.memory_kind == "procedural":
+            issues.append(CandidateIssue(code="PROMOTION_REQUIRED",
+                                         message="Procedures require isolated validation"))
+        requires_confirmation = candidate.high_risk or candidate.memory_kind == "semantic" or (
+            candidate.memory_kind != "procedural" and candidate.provenance in {"inferred", "human"}
+        )
         accepted = not issues
         return CandidateValidation(
             candidate_id=candidate.candidate_id,
@@ -372,21 +377,19 @@ class MemoryWriter:
         validation = self.validate(candidate, actor=actor)
         if not validation.accepted:
             codes = ",".join(sorted({issue.code for issue in validation.issues}))
-            raise DomainError(
-                "MEMORY_CANDIDATE_REJECTED", f"candidate rejected: {codes}", 422
-            )
-        if validation.requires_confirmation and confirmation is None:
-            raise DomainError(
-                "MEMORY_CONFIRMATION_REQUIRED",
-                "candidate requires explicit human confirmation",
-                409,
-            )
+            raise DomainError("MEMORY_CANDIDATE_REJECTED", f"candidate rejected: {codes}", 422)
         if confirmation is not None:
             self._check_confirmation(candidate, confirmation)
-        return self.store.create(candidate.to_draft(), actor=actor)
-
-    def _requires_confirmation(self, candidate: MemoryCandidate) -> bool:
-        return candidate.memory_kind in {"semantic", "procedural"} or candidate.high_risk
+        if validation.requires_confirmation or self.settings.memory_intelligence_enabled:
+            raise DomainError(
+                "MEMORY_OWNER_REVIEW_REQUIRED", "Submit this proposal to governed review", 403
+            )
+        draft = candidate.to_draft()
+        # The legacy envelope is caller-authored. Reference existence establishes
+        # attribution but cannot attest a natural-language success claim.
+        if draft.verification_status == "verified":
+            draft = draft.model_copy(update={"verification_status":"supported"})
+        return self.store.create(draft, actor=actor)
 
     def _check_confirmation(
         self, candidate: MemoryCandidate, confirmation: MemoryConfirmation
@@ -420,7 +423,7 @@ class MemoryWriter:
                         message=f"{field} contains credential-like content",
                     )
                 )
-            if _INJECTION_PATTERNS.search(value):
+            if unsafe_memory_text(value):
                 issues.append(
                     CandidateIssue(
                         code="PROMPT_INJECTION",
@@ -451,6 +454,10 @@ class MemoryWriter:
                 issues.extend(_evidence_issues(conn, evidence_id, candidate))
             detail = candidate.detail
             if isinstance(detail, EpisodicDetail):
+                if detail.run_id is None or detail.ticket_id is None:
+                    return [*issues, CandidateIssue(
+                        code="SOURCE_JOB_REQUIRED", message="General task requires its host event",
+                    )]
                 issues.extend(_run_issues(conn, detail.run_id, candidate))
                 issues.extend(_ticket_issues(conn, detail.ticket_id, candidate))
                 run = conn.execute(
@@ -527,10 +534,10 @@ def _evidence_issues(
     conn: Connection, evidence_id: UUID, candidate: MemoryCandidate
 ) -> list[CandidateIssue]:
     row = conn.execute(
-        "SELECT e.project_id,th.project_id AS thread_project,th.repository "
+        "SELECT e.run_id,e.project_id,th.project_id AS thread_project,th.repository,m.actor "
         "FROM app.evidence e JOIN app.runs r USING(run_id) "
         "JOIN app.tickets t USING(ticket_id) JOIN app.threads th USING(thread_id) "
-        "WHERE e.evidence_id=%s",
+        "JOIN app.mandates m USING(mandate_id) WHERE e.evidence_id=%s",
         (evidence_id,),
     ).fetchone()
     if row is None:
@@ -543,6 +550,8 @@ def _evidence_issues(
         row["project_id"] != candidate.project_id
         or row["thread_project"] != candidate.project_id
         or row["repository"] != candidate.repository
+        or row["actor"] != candidate.actor
+        or (isinstance(candidate.detail,EpisodicDetail) and row["run_id"]!=candidate.detail.run_id)
     ):
         return [
             CandidateIssue(

@@ -1,0 +1,37 @@
+{
+  "product_and_test_commit": "9dc46b9f6bba98d293bc55f254e5caee8d1de32c",
+  "working_branch": "experiment/memory-intelligence-v2",
+  "taskbook_sha256": "ae8906984478b828ddd21889febf70fe65a52137cb1bb3e1df65331ccf14d416",
+  "overall": "FAIL",
+  "gates": {
+    "registered_engineering": "PASS",
+    "full_regression": "PASS",
+    "lint_typecheck": "PASS",
+    "local_bge_and_reranker": "PASS",
+    "G3_real_generation": "NOT_RUN",
+    "G4_all_scale_quality": "FAIL",
+    "G4_all_scale_requested_mode_capacity": "FAIL",
+    "G4_controlled_strategy_experiments": "PASS",
+    "G4_real_business_task_effect": "NOT_RUN",
+    "isolated_migration": "PASS",
+    "G5_business_migration": "BLOCKED"
+  },
+  "external_generating_model_requests": 0,
+  "external_cost_usd": 0,
+  "provider_tokens": null,
+  "private_directories": [
+    ".local/lexical-candidate-0923bf0",
+    ".local/full-regression/20261209T042916Z-lexical-ranking-9dc46b9"
+  ],
+  "public_receipts_sha256": {
+    "bm25-candidate-checks-9dc46b9.json": "7861d73167d8fffccd1fd7efc6b785465810431d311c08fa9d8e6331348930f4",
+    "bm25-capacity-9dc46b9.json": "57fbb56f5ce5c8afb51e81272cf538ba983c657d21a9220207d069da173392e4",
+    "retrieval-replay-9dc46b9.json": "936df8feda92037519a30d66aadecf7f3823ef03aa63205bc8227ea14a178ea8",
+    "full-regression-9dc46b9.json": "24234f7bbc1a399b2a9f81a1fae2aad4083a41cc555656be1de7ca4d8d746290",
+    "registered-engineering-9dc46b9.json": "d5fd96b8f6cfd908f0f2e15ecb188144597e4b42e5f336d47be1afd4286d478f",
+    "migration-rehearsal-9dc46b9.json": "845b7dfec898dbca003379c7c668fb7669a90f431188620e85134ae1bdd0c31e",
+    "paired-task-strategies-9dc46b9.json": "c41d1b06204fdadbcffdc29164cd30f455e975697d1896837186bab4eb57a183",
+    "paired-service-lifecycle-9dc46b9.json": "9badd93f023fd4dfd69164bfef9c7d299dc9dff3174ed6ff62e9da1901d679aa",
+    "installed-runtime-9dc46b9.json": "0df46c276a803cb93598e07a2e19373453d9e3139100b0caa474787a2ba6a14a"
+  }
+}

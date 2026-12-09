@@ -1,0 +1,25 @@
+{
+  "git_commit": "e73797bf87ece38703ed5876a390109abfadce27",
+  "task": "MI2",
+  "engineering_gate": "PASS",
+  "live_gate": "NOT_RUN",
+  "counts": {
+    "tests": 189,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "duration_seconds": 650.546,
+  "started_at": "2026-12-08T06:57:28.655803+00:00",
+  "finished_at": "2026-12-08T07:08:19.267213+00:00",
+  "source_sha256": "2e5188f7b64334a5650125285c7d57ee2c7abb47d4c41a1afef0cc780be9736f",
+  "finished_source_sha256": "2e5188f7b64334a5650125285c7d57ee2c7abb47d4c41a1afef0cc780be9736f",
+  "raw_directory": ".local/registered/20261208T065728Z-bee52832",
+  "junit_sha256": "6c3c07192d2748fc63ae3e2662c937c91e0c8c363a89421a867d90acc13beded",
+  "pytest_wall_s": 643.667,
+  "lint": "PASS",
+  "typechecked_files": 368,
+  "warnings": [
+    "3 Python SyntaxWarning entries in pinned jieba dependency"
+  ]
+}

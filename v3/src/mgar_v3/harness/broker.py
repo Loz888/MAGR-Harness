@@ -80,6 +80,9 @@ class CapabilityLease(Model):
     timeout_seconds: int = Field(default=60, ge=1, le=600)
     max_output_bytes: int = Field(default=65536, ge=1024, le=1_048_576)
     memory_mb: int = Field(default=256, ge=32, le=4096)
+    go_memory_limit_mib: int | None = Field(
+        default=None, ge=1, le=4096, exclude_if=lambda value: value is None
+    )
     cpus: float = Field(default=1.0, gt=0, le=8)
     pids: int = Field(default=64, ge=8, le=1024)
     nofile_limit: int = Field(default=128, ge=128, le=4096, exclude_if=lambda value: value == 128)
@@ -116,6 +119,7 @@ def issue_lease(
     timeout_seconds: int = 60,
     max_output_bytes: int = 65536,
     memory_mb: int = 256,
+    go_memory_limit_mib: int | None = None,
     cpus: float = 1.0,
     pids: int = 64,
     nofile_limit: int = 128,
@@ -173,6 +177,7 @@ def issue_lease(
         timeout_seconds=timeout_seconds,
         max_output_bytes=max_output_bytes,
         memory_mb=memory_mb,
+        go_memory_limit_mib=go_memory_limit_mib,
         cpus=cpus,
         pids=pids,
         nofile_limit=nofile_limit,
@@ -680,14 +685,22 @@ class IsolatedExecutionBroker:
         """Inspect only an exact journalled name with all original owner labels."""
         if identity.workspace_hash != digest(str(self.root)):
             raise DomainError("RECOVERY_COMMAND_OWNER", "Command workspace changed", 409)
-        probe = self._docker(["inspect", "--format", "{{json .Config.Labels}}", identity.name])
+        template = (
+            '{"labels":{{json .Config.Labels}},"status":{{json .State.Status}},'
+            '"code":{{json .State.ExitCode}}}'
+        )
+        probe = self._docker(["inspect", "--format", template, identity.name])
         if probe.returncode:
             return "missing", None
         try:
-            labels = json.loads(probe.stdout)
-        except (ValueError, TypeError) as exc:
+            observed = json.loads(probe.stdout)
+            labels = observed["labels"]
+            status, code = observed["status"], observed["code"]
+            if not isinstance(status, str) or not status or type(code) is not int:
+                raise ValueError("Invalid container state")
+        except (ValueError, TypeError, KeyError) as exc:
             raise DomainError(
-                "RECOVERY_COMMAND_OWNER", "Container labels are invalid", 409
+                "RECOVERY_COMMAND_OWNER", "Container labels or state are invalid", 409
             ) from exc
         if (
             not isinstance(labels, dict)
@@ -695,7 +708,7 @@ class IsolatedExecutionBroker:
             or labels.get("mgar.v4.h04.broker") != "1"
         ):
             raise DomainError("RECOVERY_COMMAND_OWNER", "Container owner labels changed", 409)
-        return self.inspect_command(identity.name)
+        return status, code
 
     def owned_command_logs(self, identity: CommandIdentity, *, max_bytes: int) -> tuple[bytes, int]:
         if self.owned_command_state(identity)[0] == "missing":
@@ -1422,6 +1435,8 @@ class IsolatedExecutionBroker:
             "GOCACHE=/scratch/go-cache",
             "--env",
             "GOTMPDIR=/scratch",
+            *(["--env", f"GOMEMLIMIT={lease.go_memory_limit_mib}MiB"]
+              if lease.go_memory_limit_mib is not None else []),
             "--workdir",
             "/workspace" + (f"/{cwd}" if cwd else ""),
             "--entrypoint",
@@ -1477,6 +1492,8 @@ def expected_environment_hash(lease: CapabilityLease) -> str:
             "TMPDIR": "/scratch",
             "GOCACHE": "/scratch/go-cache",
             "GOTMPDIR": "/scratch",
+            **({"GOMEMLIMIT": f"{lease.go_memory_limit_mib}MiB"}
+               if lease.go_memory_limit_mib is not None else {}),
             **({"readonly_pytest_cache": "/scratch/pytest-cache"}
                if lease.mode in {"investigate", "modify_test"} else {}),
             "credentials": sorted(lease.credentials),

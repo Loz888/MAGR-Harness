@@ -1,0 +1,133 @@
+{
+  "source_commit": "47b64b8ee9385a8663659aba4446f8078dacaabb",
+  "freeze_sha256": "9ea8c8266c303231ec7ff353fdff36b5f2f4c23a4cbbdd57152aacb55230aeff",
+  "files": {
+    "manifest.json": "1c4d6e936335a2127dbbcb321c20e55ff919bf6d033e41cbd901429b12a8de93",
+    "completion.json": "9ee85c229d2d44cb45ca7449a0447511bf27755146d3b5db6bce29bbcd4840fe",
+    "tasks.jsonl": "ac91f97a807677a72f5cd0880e80022d2532afa415fb96dd15b179abc60230fc",
+    "operation-budget-receipts.jsonl": "f1ee700887e7e112851593ce4dafe39f40d15c8f52b8b6946ca1e3cb5e495912"
+  },
+  "tasks": 42,
+  "strategy_runs": 168,
+  "coding_runs": 160,
+  "distinct_receipts": 1362,
+  "cells": {
+    "dev/none": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 90,
+      "tool_units": 100,
+      "with_observed_reference_use": 0,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 78.4784,
+      "latency_seconds_p95_nearest_rank": 94.817
+    },
+    "dev/summary": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 77,
+      "tool_units": 87,
+      "with_observed_reference_use": 13,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 75.6038,
+      "latency_seconds_p95_nearest_rank": 90.4182
+    },
+    "dev/original_magr": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 70,
+      "tool_units": 80,
+      "with_observed_reference_use": 20,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 75.4904,
+      "latency_seconds_p95_nearest_rank": 91.2775
+    },
+    "dev/v2": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 84,
+      "tool_units": 94,
+      "with_observed_reference_use": 6,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 79.7992,
+      "latency_seconds_p95_nearest_rank": 95.7809
+    },
+    "holdout/none": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 90,
+      "tool_units": 100,
+      "with_observed_reference_use": 0,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 51.5395,
+      "latency_seconds_p95_nearest_rank": 88.626
+    },
+    "holdout/summary": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 77,
+      "tool_units": 87,
+      "with_observed_reference_use": 13,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 51.2078,
+      "latency_seconds_p95_nearest_rank": 84.5724
+    },
+    "holdout/original_magr": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 70,
+      "tool_units": 80,
+      "with_observed_reference_use": 20,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 50.5041,
+      "latency_seconds_p95_nearest_rank": 82.6587
+    },
+    "holdout/v2": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 83,
+      "tool_units": 93,
+      "with_observed_reference_use": 7,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 52.9972,
+      "latency_seconds_p95_nearest_rank": 84.22
+    }
+  },
+  "provider_calls": 0,
+  "provider_tokens": null,
+  "provider_cache_tokens": null,
+  "external_cost_usd": 0,
+  "live_business_quality": "NOT_RUN"
+}

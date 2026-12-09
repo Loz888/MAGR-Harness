@@ -94,6 +94,7 @@ def settings(database: str, tmp_path) -> Settings:
         allowed_actors=["owner"],
         graph_version="r1-quotes-v1",
         router_mode="fixture",
+        rag_mode="fixture",
         legacy_workflows=COMPATIBLE_WORKFLOWS,
     )
 

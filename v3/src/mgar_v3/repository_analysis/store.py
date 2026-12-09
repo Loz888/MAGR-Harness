@@ -383,6 +383,12 @@ class RepositoryAnalysisStore:
                 "VALUES (%s,%s,'primary',true)",
                 (thread_id, run_id),
             )
+            if request.recipe:
+                from mgar_v3.memory.recipes import bind
+
+                if not self.engine.settings.memory_intelligence_enabled:
+                    raise DomainError("MEMORY_DISABLED", "Recipe binding is disabled", 409)
+                bind(conn, run_id, request.recipe)
             self._event(
                 conn,
                 run_id,
@@ -1274,6 +1280,10 @@ class RepositoryAnalysisStore:
                     ),
                 )
 
+    def inspect_memory_request(self, run_id: UUID, body: dict[str, Any], **kwargs: Any) -> None:
+        from mgar_v3.memory.usage import sent_memories
+        sent_memories(self.engine.settings, run_id, body, engine=self.engine, **kwargs)
+
     def record_model_input(
         self, run_id: UUID, epoch: int, step_key: str, body: dict[str, Any]
     ) -> None:
@@ -1318,6 +1328,18 @@ class RepositoryAnalysisStore:
                 (max(0, tokens), run_id),
             )
 
+    def recipe_read(self, spec: AnalysisSpec) -> dict[str, Any] | None:
+        if not self.engine.settings.memory_intelligence_enabled:
+            return None
+        from mgar_v3.memory.recipes import STEP_KEY, permitted_read
+
+        with self.engine.transaction() as conn:
+            if conn.execute("SELECT 1 FROM app.repo_tool_calls WHERE run_id=%s AND step_key=%s",
+                            (spec.run_id, STEP_KEY)).fetchone():
+                return None
+            call = permitted_read(conn, spec.run_id, spec.execution_epoch)
+            return call.model_dump(mode="json") if call else None
+
     def start_tool(
         self,
         run_id: UUID,
@@ -1335,6 +1357,14 @@ class RepositoryAnalysisStore:
                 raise DomainError(
                     "DEADLINE_EXCEEDED", "Repository analysis deadline has been reached", 403
                 )
+            if step_key == "memory-recipe:read-document:v1":
+                from mgar_v3.memory.recipes import permitted_read
+
+                permitted = permitted_read(conn, run_id, epoch)
+                if (not self.engine.settings.memory_intelligence_enabled or not permitted
+                    or tool != permitted.tool
+                    or args_hash != digest(permitted.model_dump(mode="json"))):
+                    raise DomainError("RECIPE_BINDING_DENIED", "Bound step is no longer valid", 403)
             existing = conn.execute(
                 "SELECT * FROM app.repo_tool_calls WHERE run_id=%s AND step_key=%s",
                 (run_id, step_key),
@@ -1569,6 +1599,9 @@ class RepositoryAnalysisStore:
                     "complete" if verification.passed else "EVIDENCE_REJECTED"
                 ),
             )
+            if self.engine.settings.memory_intelligence_enabled:
+                from mgar_v3.memory.recipes import finish
+                finish(conn, run_id)
         return self.spec(run_id).report_hash
 
     def finish_partial(

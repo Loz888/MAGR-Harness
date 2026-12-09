@@ -903,7 +903,13 @@ class HarnessStore:
             ).fetchone()
             if not op or op["state"] != "prepared":
                 raise DomainError("RECOVERY_BLOCKED", "Operation is not safely dispatchable", 409)
+            effective = intent if intent is not None else op["intent"]
+            dispatch_hash = None
             if op["budget_kind"] == "model":
+                from mgar_v3.memory.coding import effective_dispatch
+
+                effective = effective_dispatch(self, conn, row, effective)
+                dispatch_hash = digest(effective)
                 if row["managed_workspace_id"] is not None:
                     self._managed_model_authority(conn, row)
                 self._group_known(conn, row)
@@ -911,9 +917,9 @@ class HarnessStore:
                     self._check_product_model_dispatch(conn, row, op)
             result = conn.execute(
                 "UPDATE app.harness_operations SET state='dispatched',intent=%s,"
+                "dispatched_request_hash=%s,"
                 "execution_epoch=%s,updated_at=now() WHERE reservation_id=%s RETURNING *",
-                (Jsonb(intent if intent is not None else op["intent"]), epoch,
-                 op["reservation_id"]),
+                (Jsonb(effective), dispatch_hash, epoch, op["reservation_id"]),
             ).fetchone()
             assert result is not None
             return result
@@ -1082,6 +1088,9 @@ class HarnessStore:
                 "WHERE reservation_id=%s",
                 (state, op["reserved_units"] if state == "known" else 0, op["reservation_id"]),
             )
+            from mgar_v3.memory.coding import record_delivery
+
+            record_delivery(conn, row, op, response)
             if provider_ms is not None:
                 self.engine._event(
                     conn, row["run_id"], "harness_provider_completed",
@@ -1195,6 +1204,9 @@ class HarnessStore:
                 "UPDATE app.harness_tasks SET public_status=%s,result_hash=%s,updated_at=now() "
                 "WHERE task_id=%s", (status, result_hash, task_id),
             )
+            from mgar_v3.memory.coding import capture_outcome
+
+            capture_outcome(self, conn, row, status, result_hash, expected_tree)
             if run_status in {"succeeded", "failed", "cancelled"}:
                 self.engine._end_ticket(conn, row, status)
             self.engine._event(conn, row["run_id"], "harness_finished", status=status,

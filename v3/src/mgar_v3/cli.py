@@ -9,6 +9,7 @@ import httpx
 from pydantic import ValidationError
 
 from mgar_v3.harness import headless, runner_cli
+from mgar_v3.memory import cli as memory_cli
 from mgar_v3.ops import cli as ops_cli
 from mgar_v3.preflight import preflight
 from mgar_v3.settings import Settings
@@ -21,6 +22,7 @@ def main(argv: list[str] | None = None) -> int:
     headless.register_commands(commands.add_parser("harness", help="Harness sessions and tasks"))
     runner_cli.register_commands(commands.add_parser("runner", help="Pair and run a local device"))
     ops_cli.register(commands.add_parser("ops", help="Harness release and recovery operations"))
+    memory_cli.register(commands.add_parser("memory", help="Memory indexing and operations"))
     doctor = commands.add_parser("doctor")
     doctor.add_argument("--project", type=Path)
     doctor.add_argument("--network-url", help="Optional credential-free HTTPS HEAD probe")
@@ -176,6 +178,8 @@ def main(argv: list[str] | None = None) -> int:
         if name == "revise":
             command.add_argument("--diff-file", type=Path, required=True)
     args = parser.parse_args(argv)
+    if args.command == "memory":
+        return memory_cli.run(args)
     if args.command == "harness":
         return headless.run(args)
     if args.command == "runner":

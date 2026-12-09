@@ -1,6 +1,7 @@
 """V3.5 M01: durable repair/publication experience and traceable recall."""
 
 import hashlib
+import json
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
@@ -95,6 +96,13 @@ def _scope(settings: Settings) -> tuple[UUID, UUID, UUID]:
             "(%s,%s,1,1,%s,'fixture','succeeded',%s)",
             (run_id, ticket_id, "r1-quotes-v1", QUERY),
         )
+        conn.execute(
+            "INSERT INTO app.repo_analysis_runs(run_id,request_key,request_digest,repository,"
+            "resolved_commit,task,execution_mode,limits,model,deadline_at,authorization_hash,"
+            "profile_hash) VALUES (%s,%s,%s,%s,%s,%s,'fixture','{}','{}',"
+            "now()+interval '1 day',%s,%s)",
+            (run_id,str(run_id),"b"*64,settings.repository,COMMIT_A,QUERY,"a"*64,"b"*64),
+        )
     return thread_id, ticket_id, run_id
 
 
@@ -171,7 +179,9 @@ def _context_and_loop(
     context = _context(
         settings, ticket_id=ticket_id, run_id=run_id, evidence_id=evidence_id
     )
-    return context, PersistentMemoryLoop(settings, engine=engine)
+    # Keep exercising the explicitly supplied synchronous writer compatibility API.
+    # The service path below separately verifies the new async job receipt.
+    return context, PersistentMemoryLoop(settings, engine=engine, writer=MemoryWriter(settings))
 
 
 def _records(settings: Settings) -> list[dict[str, Any]]:
@@ -262,8 +272,8 @@ def test_repair_episode_writes_a_traceable_chain(settings: Settings, engine: Any
     assert int(found[0]) == len(records[0]["artifact_hashes"])
 
 
-def test_historical_repair_memory_is_recalled_with_reverification(
-    settings: Settings, engine: Any
+def test_repair_memory_is_recalled_only_at_the_authorized_commit(
+    settings: Settings, engine: Any, monkeypatch
 ) -> None:
     context, loop = _context_and_loop(settings, engine)
     assert loop.record_repair(context, _episode(status="succeeded")).status == "written"
@@ -280,19 +290,30 @@ def test_historical_repair_memory_is_recalled_with_reverification(
         == "written"
     )
 
+    # Exercise retrieval after enabling governed memory over the existing fixture history.
+    settings.memory_intelligence_enabled = True
     thread_id, ticket_id, run_id = _scope(settings)
     spec = _spec(
         settings, run_id=run_id, ticket_id=ticket_id, thread_id=thread_id, commit=COMMIT_B
     )
+    from mi2_index_fixtures import drain_personal
+    drain_personal(engine,monkeypatch)
+    assert AnalysisMemory(settings,engine=engine).recall_task(spec).advisories == []
+    spec = spec.model_copy(update={"commit":COMMIT_A})
     memory = AnalysisMemory(settings, engine=engine).recall_task(spec)
 
     assert len(memory.advisories) == 2
     for advisory in memory.advisories:
-        assert advisory.version_status == "historical"
-        assert advisory.requires_reverification is True
+        assert advisory.version_status == "current"
+        assert advisory.requires_reverification is False
         assert advisory.evidence_ids == [str(context.evidence_ids[0])]
         assert advisory.artifact_hashes
-        assert "trace=" in advisory.text
+        record = MemoryStore(settings).get(UUID(advisory.memory_id))
+        text = json.loads(engine.artifacts.read(record.summary_hash))
+        trace = text.split("trace=",1)[1].strip()
+        assert trace in advisory.artifact_hashes
+        assert engine.artifacts.read(trace)
+        assert "repair status=" in advisory.text
     assert {advisory.subject_key.split(":")[0] for advisory in memory.advisories} == {
         "patch_tests_passed",
         "patch_verification_failed",
@@ -315,10 +336,13 @@ def test_working_memory_never_becomes_a_cross_task_fact(
     spec_a = _spec(
         settings, run_id=run_a, ticket_id=ticket_a, thread_id=thread_a, commit=COMMIT_A
     )
-    analysis.record_working(
+    before = {p for p in settings.artifact_root.rglob("*") if p.is_file()}
+    view = analysis.record_working(
         spec_a,
         [{"tool": "shell", "reference": "pytest", "error_code": "NoneType"}],
     )
+    assert [(note.reference, note.error_code) for note in view] == [("pytest", "NoneType")]
+    assert {p for p in settings.artifact_root.rglob("*") if p.is_file()} == before
     spec_b = _spec(
         settings, run_id=run_b, ticket_id=ticket_b, thread_id=thread_b, commit=COMMIT_B
     )
@@ -429,7 +453,7 @@ def test_write_failure_is_audited_and_retryable(settings: Settings, engine: Any)
 
 
 def test_publication_receipt_is_persisted_and_recalled(
-    settings: Settings, engine: Any
+    settings: Settings, engine: Any, monkeypatch
 ) -> None:
     context, loop = _context_and_loop(settings, engine)
     sink = PersistentPublicationMemory(loop, context)
@@ -478,10 +502,16 @@ def test_publication_receipt_is_persisted_and_recalled(
         "write_permission_required" in _summary(engine, record) for record in records
     )
 
+    # Exercise retrieval after enabling governed memory over the existing fixture history.
+    settings.memory_intelligence_enabled = True
     thread_id, ticket_id, run_id = _scope(settings)
     spec = _spec(
         settings, run_id=run_id, ticket_id=ticket_id, thread_id=thread_id, commit=COMMIT_B
     )
+    from mi2_index_fixtures import drain_personal
+    drain_personal(engine,monkeypatch)
+    assert AnalysisMemory(settings,engine=engine).recall_task(spec).advisories == []
+    spec = spec.model_copy(update={"commit":COMMIT_A})
     memory = AnalysisMemory(settings, engine=engine).recall_task(spec)
     assert any(
         advisory.subject_key.startswith("release_decided:publication:")
@@ -569,11 +599,14 @@ def test_fixture_workbench_task_memory_is_bound_to_the_real_audit_run(
         durable = [
             record for record in _records(settings) if record["memory_kind"] != "working"
         ]
-        assert durable
-        assert all(
-            record["subject_key"].split(":")[0] == "investigation_completed"
-            for record in durable
-        )
+        assert durable == []  # No summarizer grant and background processing disabled.
+        with _conn(settings) as conn:
+            jobs = conn.execute(
+                "SELECT s.run_id,s.report_hash FROM knowledge.memory_jobs j JOIN "
+                "knowledge.memory_source_events s USING(source_event_id) "
+                "WHERE s.source_type='verdict' AND j.status='queued'"
+            ).fetchall()
+        assert jobs
 
         service = WorkbenchService(engine, settings)
         task_id = UUID(str(response.json()["task_id"]))
@@ -584,5 +617,6 @@ def test_fixture_workbench_task_memory_is_bound_to_the_real_audit_run(
         assert context is not None
         assert context.run_id == UUID(str(task["audit_run_id"]))
         assert context.evidence_ids
+        assert any(run == context.run_id and report for run,report in jobs)
         with pytest.raises(DomainError):
             RepositoryAnalysisStore(engine).spec(uuid4())

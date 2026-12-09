@@ -1,0 +1,123 @@
+{
+  "product_source_commit": "47b64b8ee9385a8663659aba4446f8078dacaabb",
+  "complete_suite_commit": "85e424c14bed91be1610c87997bc47ea43835f2f",
+  "source_release_audited_before_this_receipt": {
+    "source_commit": "373dc41ef2b4e0864a32c0b441db39b47adbe3c8",
+    "profiles": {
+      "runtime": {
+        "file_count": 1125,
+        "sha256": "d331ca02ab66a488850f32c3a1d59b048e18bb21a84a9ebbe15edbe64885a7b5",
+        "bytes": 11305758,
+        "repeat_archive_bytes_equal": true,
+        "member_hashes_checked": 1125
+      },
+      "full": {
+        "file_count": 1665,
+        "sha256": "29aa0765d22957faf5f5b322227d45a2ce814237646c4cbfe7be0937ebce55dd",
+        "bytes": 12523132,
+        "repeat_archive_bytes_equal": true,
+        "member_hashes_checked": 1665
+      }
+    }
+  },
+  "taskbook_sha256": "ae8906984478b828ddd21889febf70fe65a52137cb1bb3e1df65331ccf14d416",
+  "identical_runtime_git_objects": {
+    "v3/src": "c886ad8a24abe20d550f1a476f1754ce7297b046",
+    "v3/migrations": "ad1975c40d76c52abd51681270d4eb5dfc86340a",
+    "v3/web": "8c7f46913de985b3ce960e0d704ed98feb20a23e",
+    "v3/config": "10073556c798da380379ab8f886fda652315e019",
+    "v3/pyproject.toml": "d666dfca59e35787b7aa797e707549b834089976",
+    "v3/uv.lock": "35ac1758c7dc8c4f9024c3d08ce5b9ec72dffd4a",
+    "v3/scripts/build_harness_release.py": "b04ae1304aeec683564ce4323217be1395542566"
+  },
+  "working_branch": "experiment/memory-intelligence-v2",
+  "registration": {
+    "status": "PASS",
+    "counts": {
+      "tests": 189,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "full_regression": {
+    "status": "PASS",
+    "counts": {
+      "passed": 3277
+    },
+    "prior_dedicated_controls": {
+      "junit_sha256": "d680f6a87551c75ff256cbb93b6cf91f56c4ebee94d9f02317d9282f9d091f47",
+      "exit": 0,
+      "nodes": {
+        "test_test_run_budget_exhaustion_stops_with_structured_feedback": "passed",
+        "test_pg_public_clarification_waits_then_continues_same_run_and_grant": "passed",
+        "test_timeout_kills_only_its_own_spawned_process_group": "passed"
+      }
+    }
+  },
+  "gates": {
+    "engineering_registered": "PASS",
+    "engineering_full_suite": "PASS",
+    "installed_bge_and_reranker": "PASS",
+    "live_generation": "NOT_RUN",
+    "frozen_primary_retrieval_quality": "PASS",
+    "all_scale_retrieval_quality": "FAIL",
+    "historical_capacity_across_scale_and_concurrency": "FAIL",
+    "controlled_four_task_strategies": "PASS",
+    "controlled_service_lifecycle": "PASS",
+    "live_task_effect": "NOT_RUN",
+    "isolated_pg_migration": "PASS",
+    "business_data_migration": "BLOCKED",
+    "overall_acceptance": "FAIL"
+  },
+  "retrieval_replay": {
+    "raw_requests": 2560,
+    "unique_queries": 160,
+    "scope": "Current product, original revealed labels",
+    "per_scale": {
+      "1k": true,
+      "10k": false,
+      "100k": false,
+      "1m": false
+    }
+  },
+  "performance_matrix_source": "3896dbbd5c555ce1719ffff821a391e3d2172166",
+  "paired_controlled": {
+    "tasks": 42,
+    "strategy_runs": 168,
+    "operation_receipts": 1362,
+    "fixture_calls": 641,
+    "tool_units": 721,
+    "additional_service_runs": 8,
+    "additional_service_receipts": 16
+  },
+  "external_generative_requests": 0,
+  "external_spend_usd": 0,
+  "provider_tokens": null,
+  "private_packet_roots": [
+    ".local/full-regression/",
+    ".local/quality-replay-47b64b8/",
+    ".local/development-ranking-20261208/",
+    ".local/task-pair-47b64b8-01/",
+    ".local/task-run-app-47b64b8-01/",
+    ".local/go-heap-validation-01/"
+  ],
+  "public_receipts_sha256": {
+    "registered-engineering-47b64b8.json": "9ca71258a65caf388d049cc903b725782ba91745fb88b9c2315a5fbcdadc66ab",
+    "full-regression-47b64b8.json": "4a4d45930addfbf172cebc861d0afb87b3fd914e664bfa6cdd4f0c2173519b07",
+    "full-regression-85e424c.json": "0add0cda4251243af8ea02723a50cbfc573740b03e8314bb9be82647e61fb676",
+    "full-regression-quiet-85e424c.json": "29310e22934c20f055ef3476e78d9d62534168c6cbd4c1c304fcabdc87bc1d42",
+    "regression-selection-47b64b8.json": "146412947e1684a5d025ce5e7e7c9563fae86f4e7a7ccf961e4a710950e6d734",
+    "installed-runtime-47b64b8.json": "5b54298a627d202b33cfc1bb58586f5baea633df1f4e777834e4b9bb0a4ae486",
+    "migration-rehearsal-47b64b8.json": "4106ad6ca10b911a98e5ab8b0b6b8df29341017e741f0ba3276597fdbc0a57a1",
+    "retrieval-quality-47b64b8.json": "0e956a55216503f7d43259108d9461af50afea864e0533d53c23f34285f12d3b",
+    "retrieval-development-cutoffs.json": "64efbd6a951877b34a02cf7e302d9cbf9898ba9f7e62857116381a8c6d627ba8",
+    "retrieval-matrix.json": "38129c3ab5e2d0a914110e37cc3b80f5d33b86c4dbbe60da09b360be9e70bd35",
+    "paired-task-strategies-47b64b8.json": "5043a862fb0fd6bb415175419732274c59bce1ca7984627cd053c3d71d50da3f",
+    "paired-service-lifecycle-47b64b8.json": "24de6dacc1fc37ffc916ebdba1b34b9935812f786b5b1b0ebb773b45f7c8929f",
+    "go-verifier-memory.json": "d6a0ef41dc7db9c22d7d3efb5911bed5ad168ddfbd9b9969b6f4f6b9768bcc4e",
+    "service-shutdown-regression.json": "9f77d537c2f85b36376f57acbbf0f67cc5b07b7c69d50461c28368543bbfb57e",
+    "reaped-child-regression.json": "6d206cfd74283f7e353de0b8cb9024e0760bbac2c17bafdbec4421000981ef7b",
+    "concurrent-limit-checks-85e424c.json": "300d62d0d45ef45a7e494ac823a3bd5da02b0d2a4c8bc3a1fd4094a10bad1104"
+  }
+}

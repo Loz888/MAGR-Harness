@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-from collections import Counter
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -20,9 +19,7 @@ from mgar_v3.general_agent.knowledge_gateway import (
     KnowledgeSourceDescriptor,
 )
 from mgar_v3.rag.domain import Search
-from mgar_v3.rag.embedding import Embedder, normalize
-from mgar_v3.rag.rank import bm25, rrf
-from mgar_v3.rag.text import terms
+from mgar_v3.rag.embedding import Embedder
 
 if TYPE_CHECKING:
     from mgar_v3.coordination.engine import Engine, Row
@@ -102,7 +99,8 @@ class TechnicalKnowledge:
 class ProjectKnowledge:
     def __init__(self, memory: PersonalMemoryStore, *, embedder: Embedder | None = None) -> None:
         self.memory = memory
-        self.embedder = embedder
+        if embedder is not None:
+            raise DomainError("MEMORY_PROVIDER_MISMATCH", "Use the indexed personal corpus.", 409)
         self._descriptor = KnowledgeSourceDescriptor(
             source_id="project-memory",
             domain="office",
@@ -136,46 +134,16 @@ class ProjectKnowledge:
     def search(self, principal: KnowledgePrincipal, query: str, top_k: int) -> BackendSearch:
         if principal.account_id is None:
             raise _changed()
-        records = [
-            item
-            for item in self.memory.recall(
-                principal.account_id, project=principal.project_id, limit=100
-            )
-            if item.kind in {"project_fact", "experience"}
-        ]
-        corpus = [item.subject + " " + item.content for item in records]
-        by_id = {str(item.memory_id): item for item in records}
-        documents = []
-        for item, text in zip(records, corpus, strict=True):
-            tokens = terms(text)
-            documents.append(
-                {
-                    "chunk_id": item.memory_id,
-                    "token_count": len(tokens),
-                    "terms": dict(Counter(tokens)),
-                }
-            )
-        lexical = [(key, score) for key, score in bm25(query, documents) if score > 0]
-        embedding = "lexical-bm25"
-        ranking = lexical
-        if self.embedder is not None:
-            embedding = self.embedder.model_id
-            if records:
-                vectors = self.embedder.embed([query, *corpus])
-                if len(vectors) != len(records) + 1:
-                    raise DomainError("EMBEDDING_DIMENSION", "Project embedding response changed.")
-                common = normalize(vectors[0], self.embedder.dimension)
-                dense = []
-                for record, vector in zip(records, vectors[1:], strict=True):
-                    values = normalize(vector, self.embedder.dimension)
-                    overlap = sum(a * b for a, b in zip(common, values, strict=True))
-                    if overlap > 0:
-                        dense.append((str(record.memory_id), overlap))
-                dense.sort(key=lambda item: (-item[1], item[0]))
-                ranking = rrf(lexical, dense)
+        records, trace = self.memory.ranked(
+            principal.account_id,
+            project=principal.project_id,
+            query=query,
+            limit=top_k,
+            kinds=("project_fact", "experience"),
+        )
+        embedding = trace["embedding_signature"] if trace["mode"] == "hybrid" else "lexical-bm25"
         hits = []
-        for key, _ in ranking[:top_k]:
-            row = by_id[key]
+        for row in records:
             # Permissions, validity and the memory revision can change during ranking.
             current = self.memory.get(principal.account_id, row.memory_id)
             if current != row or not self._active(current, principal):

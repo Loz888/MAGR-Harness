@@ -1,14 +1,4 @@
-"""V3.5 M01: persist repair and publication experience as memory.
-
-The V3.4 repair loop and Draft PR delivery only wrote in-process episode logs.
-This module adapts those episode contracts to the existing V3.3 memory writer:
-
-* one episodic record per attempt/outcome, scoped to project and repository;
-* provenance is the real evidence + artifact chain, never an inferred summary;
-* a failed write is audited in ``knowledge.memory_write_attempts`` and can be
-  retried without touching the already recorded business state;
-* no fifth memory store is introduced.
-"""
+"""Report repair and publication jobs, with an explicit legacy writer adapter."""
 
 from __future__ import annotations
 
@@ -44,7 +34,9 @@ if TYPE_CHECKING:
 TRACE_SCHEMA = "v35-memory-trace-v1"
 _TOKEN = re.compile(r"[^A-Za-z0-9]+")
 
-WriteStatus = Literal["written", "duplicate", "rejected", "requires_confirmation", "failed"]
+WriteStatus = Literal[
+    "queued", "written", "duplicate", "rejected", "requires_confirmation", "failed"
+]
 AuditStatus = Literal["written", "duplicate", "rejected", "failed"]
 
 
@@ -136,9 +128,7 @@ class MemoryWriteAudit:
                 (candidate_id,),
             ).fetchone()
         if row is None:
-            raise DomainError(
-                "MEMORY_WRITE_NOT_FOUND", "Memory write attempt was not found", 404
-            )
+            raise DomainError("MEMORY_WRITE_NOT_FOUND", "Memory write attempt was not found", 404)
         return MemoryWriteAttempt.model_validate(row)
 
     def pending(self, *, limit: int = 20) -> list[MemoryWriteAttempt]:
@@ -164,9 +154,7 @@ class MemoryWriteAudit:
                 (candidate_id,),
             ).fetchone()
         if row is None:
-            raise DomainError(
-                "MEMORY_WRITE_NOT_FOUND", "Memory write attempt was not found", 404
-            )
+            raise DomainError("MEMORY_WRITE_NOT_FOUND", "Memory write attempt was not found", 404)
         if row["status"] != "failed":
             raise DomainError(
                 "MEMORY_WRITE_NOT_RETRYABLE",
@@ -226,14 +214,8 @@ class PersistentMemoryLoop:
         self.audit = audit or MemoryWriteAudit(settings)
 
     # -- scope -----------------------------------------------------------
-    def _view(self, repository: str) -> tuple[Settings, MemoryWriter]:
-        repository = repository.lower()
-        scoped = self.settings
-        if self.settings.repository.lower() != repository:
-            scoped = self.settings.model_copy(update={"repository": repository})
-        if self._writer is not None:
-            return scoped, self._writer
-        return scoped, MemoryWriter(scoped, MemoryStore(scoped))
+    def _settings(self, repository: str) -> Settings:
+        return self.settings.model_copy(update={"repository": repository.lower()})
 
     def _artifact(self, payload: Any) -> str:
         data = (
@@ -252,7 +234,14 @@ class PersistentMemoryLoop:
 
     # -- write path ------------------------------------------------------
     def persist(self, candidate: MemoryCandidate) -> MemoryWriteOutcome:
-        scoped, writer = self._view(candidate.repository)
+        if self._writer is None:
+            return MemoryWriteOutcome(
+                status="rejected",
+                candidate_id=candidate.candidate_id,
+                issues=["SOURCE_JOB_REQUIRED"],
+            )
+        scoped = self._settings(candidate.repository)
+        writer = self._writer
         try:
             validation = writer.validate(candidate, actor=scoped.local_actor)
         except DomainError as exc:
@@ -272,18 +261,6 @@ class PersistentMemoryLoop:
                 status="rejected",
                 candidate_id=validation.candidate_id,
                 issues=issues,
-            )
-        if validation.requires_confirmation:
-            self._audit(
-                candidate,
-                status="rejected",
-                code="MEMORY_CONFIRMATION_REQUIRED",
-                message="candidate needs explicit human confirmation",
-            )
-            return MemoryWriteOutcome(
-                status="requires_confirmation",
-                candidate_id=validation.candidate_id,
-                issues=["MEMORY_CONFIRMATION_REQUIRED"],
             )
         try:
             record = writer.write(candidate, actor=scoped.local_actor)
@@ -323,7 +300,7 @@ class PersistentMemoryLoop:
         return self.persist(self.audit.candidate(candidate_id))
 
     def _current(self, candidate: MemoryCandidate) -> MemoryRecord | None:
-        scoped, _ = self._view(candidate.repository)
+        scoped = self._settings(candidate.repository)
         return MemoryStore(scoped).current(
             memory_kind=candidate.memory_kind,
             scope=candidate.scope,
@@ -354,10 +331,39 @@ class PersistentMemoryLoop:
             # avoids silently pretending the experience was persisted.
             logging.getLogger(__name__).exception("memory write audit failed")
 
-    # -- repair ----------------------------------------------------------
-    def record_repair(
-        self, context: MemoryContext, episode: RepairEpisode
+    def _source_job(
+        self, context: MemoryContext, kind: str, expected: dict[str, str]
     ) -> MemoryWriteOutcome:
+        from mgar_v3.memory.jobs import connect
+
+        with connect(self.settings) as conn:
+            job = conn.execute(
+                "SELECT j.job_id FROM knowledge.memory_source_events s JOIN "
+                "knowledge.memory_jobs j USING(source_event_id) LEFT JOIN "
+                "knowledge.memory_source_revocations r USING(source_event_id) "
+                "WHERE s.source_type=%s AND s.run_id=%s AND s.ticket_id=%s AND "
+                "(s.project_id,s.repository,s.actor,s.commit_sha)=(%s,%s,%s,%s) AND "
+                "s.envelope @> %s AND j.job_type='extract' AND r.source_event_id IS NULL "
+                "ORDER BY j.created_at DESC LIMIT 1",
+                (
+                    kind,
+                    context.run_id,
+                    context.ticket_id,
+                    context.project_id,
+                    context.repository,
+                    context.actor,
+                    context.commit,
+                    Jsonb({"task_id": str(context.task_id), **expected}),
+                ),
+            ).fetchone()
+        if job:
+            return MemoryWriteOutcome(status="queued", candidate_id=str(job["job_id"]))
+        return MemoryWriteOutcome(
+            status="rejected", candidate_id="", issues=["SOURCE_RECEIPT_MISSING"]
+        )
+
+    # -- repair ----------------------------------------------------------
+    def record_repair(self, context: MemoryContext, episode: RepairEpisode) -> MemoryWriteOutcome:
         try:
             return self._record_repair(context, episode)
         except Exception as exc:
@@ -367,14 +373,14 @@ class PersistentMemoryLoop:
                 issues=[type(exc).__name__],
             )
 
-    def _record_repair(
-        self, context: MemoryContext, episode: RepairEpisode
-    ) -> MemoryWriteOutcome:
+    def _record_repair(self, context: MemoryContext, episode: RepairEpisode) -> MemoryWriteOutcome:
+        if self._writer is None:
+            return MemoryWriteOutcome(
+                status="rejected", candidate_id="", issues=["SOURCE_JOB_REQUIRED"]
+            )
         mapped = _repair_trigger(episode.status)
         if mapped is None:
-            return MemoryWriteOutcome(
-                status="rejected", candidate_id="", issues=["NOT_REUSABLE"]
-            )
+            return MemoryWriteOutcome(status="rejected", candidate_id="", issues=["NOT_REUSABLE"])
         trigger, outcome = mapped
         trace = {
             "schema_version": TRACE_SCHEMA,
@@ -404,9 +410,7 @@ class PersistentMemoryLoop:
             project_id=context.project_id,
             repository=context.repository,
             actor=context.actor,
-            subject_key=(
-                f"repair:{_token(context.finding_id)}:{episode.attempt}:{episode.status}"
-            ),
+            subject_key=(f"repair:{_token(context.finding_id)}:{episode.attempt}:{episode.status}"),
             summary=summary,
             summary_hash=self._artifact(summary),
             ticket_id=context.ticket_id,
@@ -438,18 +442,23 @@ class PersistentMemoryLoop:
         try:
             return self._record_repair_outcome(context, outcome)
         except Exception as exc:
-            return MemoryWriteOutcome(
-                status="failed", candidate_id="", issues=[type(exc).__name__]
-            )
+            return MemoryWriteOutcome(status="failed", candidate_id="", issues=[type(exc).__name__])
 
     def _record_repair_outcome(
         self, context: MemoryContext, outcome: RepairOutcome
     ) -> MemoryWriteOutcome:
+        if self._writer is None:
+            return self._source_job(
+                context,
+                "repair_receipt",
+                {
+                    "finding": context.finding_id,
+                    "status": outcome.status,
+                },
+            )
         mapped = _outcome_trigger(outcome.status)
         if mapped is None:
-            return MemoryWriteOutcome(
-                status="rejected", candidate_id="", issues=["NOT_REUSABLE"]
-            )
+            return MemoryWriteOutcome(status="rejected", candidate_id="", issues=["NOT_REUSABLE"])
         trigger, result = mapped
         receipts = [
             {
@@ -495,12 +504,8 @@ class PersistentMemoryLoop:
             "evidence_ids": [str(item) for item in context.evidence_ids],
         }
         trace_hash = self._artifact(trace)
-        receipt_hashes = [
-            str(item["artifact_hash"]) for item in receipts if item["artifact_hash"]
-        ]
-        attempt_hashes = [
-            str(item["artifact_hash"]) for item in attempts if item["artifact_hash"]
-        ]
+        receipt_hashes = [str(item["artifact_hash"]) for item in receipts if item["artifact_hash"]]
+        attempt_hashes = [str(item["artifact_hash"]) for item in attempts if item["artifact_hash"]]
         summary = (
             f"repair-outcome status={outcome.status} reason={outcome.reason[:400]} "
             f"base={outcome.base_commit} snapshot={outcome.snapshot_hash[:12]} "
@@ -551,18 +556,30 @@ class PersistentMemoryLoop:
         try:
             return self._record_publication(context, episode)
         except Exception as exc:
-            return MemoryWriteOutcome(
-                status="failed", candidate_id="", issues=[type(exc).__name__]
-            )
+            return MemoryWriteOutcome(status="failed", candidate_id="", issues=[type(exc).__name__])
 
     def _record_publication(
         self, context: MemoryContext, episode: PublicationEpisode
     ) -> MemoryWriteOutcome:
+        if self._writer is None:
+            publication_id, separator, status = episode.episode_id.partition(":")
+            if not separator:
+                return MemoryWriteOutcome(
+                    status="rejected", candidate_id="", issues=["SOURCE_JOB_REQUIRED"]
+                )
+            return self._source_job(
+                context,
+                "publication_receipt",
+                {
+                    "publication_id": publication_id,
+                    "status": status,
+                    "proposal_id": episode.proposal_id,
+                    "payload_hash": episode.payload_hash,
+                },
+            )
         mapped = _publication_trigger(episode.status)
         if mapped is None:
-            return MemoryWriteOutcome(
-                status="rejected", candidate_id="", issues=["NOT_TERMINAL"]
-            )
+            return MemoryWriteOutcome(status="rejected", candidate_id="", issues=["NOT_TERMINAL"])
         trigger, outcome = mapped
         trace = {
             "schema_version": TRACE_SCHEMA,

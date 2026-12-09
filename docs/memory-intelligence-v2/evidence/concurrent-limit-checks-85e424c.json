@@ -1,0 +1,54 @@
+{
+  "source_commit": "85e424c14bed91be1610c87997bc47ea43835f2f",
+  "label": "first 85e424c full-suite execution; sensitive phase overlapped registered checks, a quality replay, and service fixtures",
+  "failed_targeted_phase": {
+    "passed": 17,
+    "failed": [
+      {
+        "node": "tests.test_v35_r03.test_test_run_budget_exhaustion_stops_with_structured_feedback",
+        "pytest_seconds": 37.257,
+        "failure": "AssertionError: assert 'sandbox_error' == 'budget_exhausted'\n  \n  - budget_exhausted\n  + sandbox_error"
+      },
+      {
+        "node": "tests.test_h12_r07_service.test_pg_public_clarification_waits_then_continues_same_run_and_grant",
+        "pytest_seconds": 33.088,
+        "failure": "KeyError: 'candidate_status'"
+      }
+    ],
+    "junit_sha256": "149af7925f457e8e08f50e3f33174d001a72880f72671eecf978c3b919407d37"
+  },
+  "v35_sandbox_timeout": {
+    "cas_sha256": "1f0633cfb2f63c81a160aa92db4854676a975ed0696ebf7b53e1587b1ec08233",
+    "language": "go",
+    "command": [
+      "/usr/local/go/bin/go",
+      "test",
+      "-count=1",
+      "-json",
+      "-vet=off",
+      "-buildvcs=false",
+      "./..."
+    ],
+    "duration_seconds": 32.814,
+    "exit_code": 137,
+    "error": "Sandbox exceeded its time budget",
+    "status": "timeout",
+    "image_id": "sha256:efad10932c12f9d6f2408fe960e9a292c4bdbac0f8365387838acbe4f0fdd2b6",
+    "limits": {
+      "memory_bytes": 536870912,
+      "nano_cpus": 1000000000,
+      "network": "none",
+      "read_only": true,
+      "secrets_injected": false
+    }
+  },
+  "clarification": {
+    "deadline_seconds": 30,
+    "status_at_failure": "running",
+    "last_status_sha256": "a8ed4535cabd651c17dbc236a719ada1d691553a2229a2e25be8df8d3f688772",
+    "started_at": "2026-12-08T11:24:54.905195+00:00",
+    "updated_at": "2026-12-08T11:25:08.798844+00:00",
+    "candidate_status_at_failure": null
+  },
+  "operational_fix": "Serialize the next complete attempt after other experiments. Reuse the two original failing node IDs, quotas, frozen Git source and full selection. Retain each run independently."
+}

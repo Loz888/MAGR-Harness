@@ -1,0 +1,121 @@
+{
+  "source_commit": "618898b052398aab338899a13b10734423b64082",
+  "runtime_sha256": "3b50ee068794828e7983a7295ad0257af559344884ae9b9046b00ed9b794ce52",
+  "run_directory": ".local/dense-service-1af6fb5",
+  "case_freeze_sha256": "ca15eb89561f40385542f9e4d559056deac4e8d37c6e7c38f01645de8780d3a6",
+  "raw_sha256": {
+    "manifest.json": "a281f43297d1d3c0f13dae94821d524f809d8a319a4829b005f66c75da82e957",
+    "tasks.jsonl": "978d27bc6d8edfd266bdc461616749341a72925c6f23db06fb23db8227ab01a8",
+    "operation-budget-receipts.jsonl": "4857f17d49ffe815f9f372002e403e4522601b9efbf231e068c916600745e8dd",
+    "dense-service-1af6fb5.xml": "8a79f1a6ee7e8dd202a957fd6248b00fc109c95f22a116150c9f8a4ba40ebb43"
+  },
+  "strategy_runs": 8,
+  "passed": 8,
+  "native_service_receipts": 16,
+  "operation_receipts": 60,
+  "fixture_calls": 22,
+  "tool_units": 38,
+  "cells": [
+    {
+      "split": "dev",
+      "case": "run-app-invoice",
+      "arm": "original_magr",
+      "calls": 2,
+      "tools": 4,
+      "latency_s": 9.4637,
+      "selected_reference_used": true,
+      "requests_with_references": 2,
+      "reference_bytes": 166,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "dev",
+      "case": "run-app-invoice",
+      "arm": "v2",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 10.5827,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 3630,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "dev",
+      "case": "run-app-invoice",
+      "arm": "summary",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 9.8696,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 4170,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "dev",
+      "case": "run-app-invoice",
+      "arm": "none",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 9.8204,
+      "selected_reference_used": false,
+      "requests_with_references": 0,
+      "reference_bytes": 0,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "holdout",
+      "case": "run-app-orbit",
+      "arm": "none",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 10.0094,
+      "selected_reference_used": false,
+      "requests_with_references": 0,
+      "reference_bytes": 0,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "holdout",
+      "case": "run-app-orbit",
+      "arm": "original_magr",
+      "calls": 2,
+      "tools": 4,
+      "latency_s": 9.3809,
+      "selected_reference_used": true,
+      "requests_with_references": 2,
+      "reference_bytes": 162,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "holdout",
+      "case": "run-app-orbit",
+      "arm": "v2",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 10.7003,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 3624,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "holdout",
+      "case": "run-app-orbit",
+      "arm": "summary",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 9.9004,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 4170,
+      "native_service_receipt_count": 2
+    }
+  ],
+  "provider_calls": 0,
+  "external_cost_usd": 0,
+  "live_business_quality": "NOT_RUN",
+  "product_commit": "1af6fb554af5acc7c1dfae68b51e5ad205418806",
+  "raw_directory": ".local/dense-scope-ef3cff9/evaluation/docs/memory-intelligence-v2/evidence/.local/dense-service-1af6fb5"
+}

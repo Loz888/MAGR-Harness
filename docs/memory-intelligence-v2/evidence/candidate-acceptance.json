@@ -1,0 +1,73 @@
+{
+  "release_candidate": "9acba90ab428ac2e7c535280498bb5077b65bb30",
+  "product_code_commit": "e73797bf87ece38703ed5876a390109abfadce27",
+  "identical_git_trees_or_blobs": {
+    "v3/src": "2ec62526b8b9a1bcb6c77c1e672f79fc2687081b",
+    "v3/migrations": "ad1975c40d76c52abd51681270d4eb5dfc86340a",
+    "v3/web": "8c7f46913de985b3ce960e0d704ed98feb20a23e",
+    "v3/config": "10073556c798da380379ab8f886fda652315e019",
+    "v3/pyproject.toml": "d666dfca59e35787b7aa797e707549b834089976",
+    "v3/uv.lock": "35ac1758c7dc8c4f9024c3d08ce5b9ec72dffd4a",
+    "v3/scripts/build_harness_release.py": "b04ae1304aeec683564ce4323217be1395542566"
+  },
+  "taskbook_sha256": "ae8906984478b828ddd21889febf70fe65a52137cb1bb3e1df65331ccf14d416",
+  "statuses": {
+    "baseline": "PASS",
+    "registered_engineering": "PASS",
+    "full_regression": "FAIL",
+    "real_bge_and_cross_encoder": "PASS",
+    "real_generative_model": "NOT_RUN",
+    "quality_on_primary_1k": "PASS",
+    "quality_across_all_scales": "FAIL",
+    "capacity_all_requests_as_requested": "FAIL",
+    "controlled_task_experiment_execution": "PASS",
+    "live_task_effect": "NOT_RUN",
+    "isolated_database_migration": "PASS",
+    "business_data_migration": "BLOCKED",
+    "overall_acceptance": "FAIL"
+  },
+  "public_receipts_sha256": {
+    "registered-engineering.json": "e1b0a8e6c395c8de20709d2833f75eac0644a6a0ef2f4b37c0344bc04e944ce5",
+    "full-regression-final.json": "3d917f7708d8978708b780e5cad67ec57e1021f1a840e95de63dc1cd9c1008c7",
+    "full-regression-audit.json": "ad52ad029f47b65a093a3a759e7d992e280e7945cdb21ff85efdae30d0d5879e",
+    "installed-runtime.json": "f3fe9f653f26e02662f5a4f46992371c5fb76cbc7f276d8f7ee8867d3f59aa65",
+    "candidate-governance.json": "58fc00caa3a4cf3dc5d5ea353844a6c1a6208b79f08a06e196a26964c2a59db3",
+    "migration-rehearsal.json": "8c6c772e35be387cb98feecbefd2b2b543e3fc60c9b1ad28454d6577a9f47992",
+    "retrieval-matrix.json": "38129c3ab5e2d0a914110e37cc3b80f5d33b86c4dbbe60da09b360be9e70bd35",
+    "retrieval-candidate-audit.json": "199273a6bdcd6af91166b658e8f0588dc7e9930bd856939195479fae37972a5e",
+    "paired-task-strategies-ef42813.json": "0153eb4e54f3e1097199f17c27a415d91112085aece71838fe3de5cd7095db0e",
+    "paired-task-independent-audit.json": "88e3c3fe193a33b31ded6d5c79e6b91d74f4c0d521fc4520c466188b9c55d264",
+    "paired-service-lifecycle.json": "c64bf8becee15bcef5c4a6f5f47177b06bb1a936b275c55f26b4150ddabdec48"
+  },
+  "package_evidence": {
+    "source_commit": "9acba90ab428ac2e7c535280498bb5077b65bb30",
+    "profiles": {
+      "runtime": {
+        "file_count": 1108,
+        "sha256": "c1f49e49b0ec24ae48ff95c3b200d529a868bfea5e9343b94ee9fb26e189d10e",
+        "bytes": 11279077,
+        "repeat_archive_bytes_equal": true,
+        "member_hashes_checked": 1108
+      },
+      "full": {
+        "file_count": 1643,
+        "sha256": "eade1e038107cc19a1efdafe7653f373d67cd5ec4f0d24fe1b2b044aaa8b21e9",
+        "bytes": 12490072,
+        "repeat_archive_bytes_equal": true,
+        "member_hashes_checked": 1643
+      }
+    }
+  },
+  "private_artifact_directory": ".local/release-9acba90",
+  "live_generative_calls": 0,
+  "external_model_cost_usd": 0,
+  "delivery": {
+    "branch": "experiment/memory-intelligence-v2",
+    "pull_request": "https://github.com/Loz888/MAGR-Harness/pull/2",
+    "state_at_creation": "OPEN",
+    "draft": true,
+    "first_published_commit": "a7e6d81a84fe57b09ae32045c2389ae177aa705e",
+    "remote_main": "6a6b19664596a1ed212ea2d51f8205dabfe5a442",
+    "local_main": "d703fc71f0feeaa4e45b997eecf4081d38f73d30"
+  }
+}

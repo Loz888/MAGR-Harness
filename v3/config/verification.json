@@ -2371,5 +2371,209 @@
       "tests/test_harness_h18.py::test_restore_retries_same_target_after_missing_pg_restore"
     ],
     "timeout_seconds": 300
+  },
+  "MI2-00": {
+    "components": {
+      "scope": "Engineering regressions for the Owner-reviewed v2 contract. Quality evidence is recorded separately.",
+      "provider": "Controlled generation; real isolated PostgreSQL; designated BGE tests use pinned local weights."
+    },
+    "tests": [
+      "tests/test_mi2_contract.py"
+    ],
+    "timeout_seconds": 1800
+  },
+  "MI2-01": {
+    "components": {
+      "scope": "Engineering regressions for the Owner-reviewed v2 contract. Quality evidence is recorded separately.",
+      "provider": "Controlled generation; real isolated PostgreSQL; designated BGE tests use pinned local weights."
+    },
+    "tests": [
+      "tests/test_memory_candidate_governance.py",
+      "tests/test_v33_memory_schema.py",
+      "tests/test_mi2_recipe_execution.py"
+    ],
+    "timeout_seconds": 1800
+  },
+  "MI2-02": {
+    "components": {
+      "scope": "Engineering regressions for the Owner-reviewed v2 contract. Quality evidence is recorded separately.",
+      "provider": "Controlled generation; real isolated PostgreSQL; designated BGE tests use pinned local weights."
+    },
+    "tests": [
+      "tests/test_memory_candidate_governance.py",
+      "tests/test_mi2_admission.py",
+      "tests/test_mi2_job_lease.py"
+    ],
+    "timeout_seconds": 1800
+  },
+  "MI2-03": {
+    "components": {
+      "scope": "Engineering regressions for the Owner-reviewed v2 contract. Quality evidence is recorded separately.",
+      "provider": "Controlled generation; real isolated PostgreSQL; designated BGE tests use pinned local weights."
+    },
+    "tests": [
+      "tests/test_memory_candidate_governance.py",
+      "tests/test_mi2_admission.py",
+      "tests/test_v33_memory_write.py"
+    ],
+    "timeout_seconds": 1800
+  },
+  "MI2-04": {
+    "components": {
+      "scope": "Engineering regressions for the Owner-reviewed v2 contract. Quality evidence is recorded separately.",
+      "provider": "Controlled generation; real isolated PostgreSQL; designated BGE tests use pinned local weights."
+    },
+    "tests": [
+      "tests/test_memory_candidate_governance.py",
+      "tests/test_memory_merge_suggestions.py",
+      "tests/test_mi2_index.py"
+    ],
+    "timeout_seconds": 1800
+  },
+  "MI2-05": {
+    "components": {
+      "scope": "Engineering regressions for the Owner-reviewed v2 contract. Quality evidence is recorded separately.",
+      "provider": "Controlled generation; real isolated PostgreSQL; designated BGE tests use pinned local weights."
+    },
+    "tests": [
+      "tests/test_mi2_recipe_execution.py",
+      "tests/test_mi2_service_promotion.py",
+      "tests/test_mi2_service.py"
+    ],
+    "timeout_seconds": 1800
+  },
+  "MI2-06": {
+    "components": {
+      "scope": "Engineering regressions for the Owner-reviewed v2 contract. Quality evidence is recorded separately.",
+      "provider": "Controlled generation; real isolated PostgreSQL; designated BGE tests use pinned local weights."
+    },
+    "tests": [
+      "tests/test_memory_search_v2_contract.py",
+      "tests/test_mi2_index.py",
+      "tests/mi2_bge_acceptance.py",
+      "tests/test_general_agent_ga10.py"
+    ],
+    "timeout_seconds": 1800
+  },
+  "MI2-07": {
+    "components": {
+      "scope": "Engineering regressions for the Owner-reviewed v2 contract. Quality evidence is recorded separately.",
+      "provider": "Controlled generation; real isolated PostgreSQL; designated BGE tests use pinned local weights."
+    },
+    "tests": [
+      "tests/test_memory_search_v2_contract.py",
+      "tests/test_v33_memory_retrieval.py",
+      "tests/mi2_bge_acceptance.py",
+      "tests/mi2_cross_encoder_acceptance.py"
+    ],
+    "timeout_seconds": 1800
+  },
+  "MI2-08": {
+    "components": {
+      "scope": "Engineering regressions for the Owner-reviewed v2 contract. Quality evidence is recorded separately.",
+      "provider": "Controlled generation; real isolated PostgreSQL; designated BGE tests use pinned local weights."
+    },
+    "tests": [
+      "tests/test_v33_memory_agent.py",
+      "tests/test_v33_context_compaction.py",
+      "tests/test_mi2_service.py"
+    ],
+    "timeout_seconds": 1800
+  },
+  "MI2-09": {
+    "components": {
+      "scope": "Engineering regressions for the Owner-reviewed v2 contract. Quality evidence is recorded separately.",
+      "provider": "Controlled generation; real isolated PostgreSQL; designated BGE tests use pinned local weights."
+    },
+    "tests": [
+      "tests/test_mi2_job_lease.py",
+      "tests/test_mi2_index.py",
+      "tests/test_mi2_service.py",
+      "tests/test_v34_security_recovery.py",
+      "tests/test_mi2_observation_recovery.py",
+      "tests/test_harness_runner.py"
+    ],
+    "timeout_seconds": 1800
+  },
+  "MI2-10": {
+    "components": {
+      "scope": "Engineering regressions for the Owner-reviewed v2 contract. Quality evidence is recorded separately.",
+      "provider": "Controlled generation; real isolated PostgreSQL; designated BGE tests use pinned local weights."
+    },
+    "tests": [
+      "tests/test_memory_candidate_governance.py",
+      "tests/test_mi2_workbench.py",
+      "tests/test_general_agent_ga10.py"
+    ],
+    "timeout_seconds": 1800
+  },
+  "MI2-11": {
+    "components": {
+      "scope": "Engineering regressions for the Owner-reviewed v2 contract. Quality evidence is recorded separately.",
+      "provider": "Controlled generation; real isolated PostgreSQL; designated BGE tests use pinned local weights."
+    },
+    "tests": [
+      "tests/test_mi2_service.py",
+      "tests/test_mi2_service_promotion.py",
+      "tests/test_mi2_recipe_execution.py",
+      "tests/test_memory_search_v2_contract.py",
+      "tests/test_memory_candidate_governance.py",
+      "tests/test_mi2_observation_recovery.py"
+    ],
+    "timeout_seconds": 1800
+  },
+  "MI2-12": {
+    "components": {
+      "scope": "Engineering regressions for the Owner-reviewed v2 contract. Quality evidence is recorded separately.",
+      "provider": "Controlled generation; real isolated PostgreSQL; designated BGE tests use pinned local weights."
+    },
+    "tests": [
+      "tests/test_mi2_contract.py",
+      "tests/mi2_bge_acceptance.py",
+      "tests/test_mi2_writer_quality_driver.py"
+    ],
+    "timeout_seconds": 1800
+  },
+  "MI2-13": {
+    "components": {
+      "scope": "Engineering regressions for the Owner-reviewed v2 contract. Quality evidence is recorded separately.",
+      "provider": "Controlled generation; real isolated PostgreSQL; designated BGE tests use pinned local weights."
+    },
+    "tests": [
+      "tests/test_mi2_contract.py"
+    ],
+    "timeout_seconds": 1800
+  },
+  "MI2": {
+    "components": {
+      "scope": "Deduplicated union of the 14 registered engineering card selections",
+      "provider": "No live generative requests; pinned BGE and PostgreSQL where specified."
+    },
+    "tests": [
+      "tests/mi2_bge_acceptance.py",
+      "tests/test_general_agent_ga10.py",
+      "tests/test_memory_candidate_governance.py",
+      "tests/test_memory_merge_suggestions.py",
+      "tests/test_memory_search_v2_contract.py",
+      "tests/test_mi2_admission.py",
+      "tests/test_mi2_contract.py",
+      "tests/test_mi2_index.py",
+      "tests/test_mi2_job_lease.py",
+      "tests/test_mi2_recipe_execution.py",
+      "tests/test_mi2_service.py",
+      "tests/test_mi2_service_promotion.py",
+      "tests/test_mi2_workbench.py",
+      "tests/test_mi2_writer_quality_driver.py",
+      "tests/test_v33_context_compaction.py",
+      "tests/test_v33_memory_agent.py",
+      "tests/test_v33_memory_retrieval.py",
+      "tests/test_v33_memory_schema.py",
+      "tests/test_v33_memory_write.py",
+      "tests/test_v34_security_recovery.py",
+      "tests/test_mi2_observation_recovery.py",
+      "tests/test_harness_runner.py",
+      "tests/mi2_cross_encoder_acceptance.py"
+    ],
+    "timeout_seconds": 7200
   }
 }

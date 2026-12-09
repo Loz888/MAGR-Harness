@@ -212,13 +212,12 @@ def test_migration_is_additive_and_keeps_the_legacy_table(settings: Settings):
         assert {"memory_id", "summary_hash", "evidence_ids", "revoked_at"} <= legacy_columns
 
 
-def test_four_kinds_share_one_identity_model(
+def test_active_long_term_kinds_require_procedural_promotion(
     settings: Settings, artifacts: dict[str, str], store: MemoryStore
 ):
     ticket_id, run_id = _scope(settings)
     now = datetime.now(UTC)
     details = [
-        WorkingDetail(run_id=run_id, expires_at=now + timedelta(hours=1)),
         EpisodicDetail(
             ticket_id=ticket_id,
             run_id=run_id,
@@ -228,7 +227,6 @@ def test_four_kinds_share_one_identity_model(
         SemanticDetail(
             subject="duplicate-count", predicate="appears_in", object_value="paid-events"
         ),
-        ProceduralDetail(task_key="dedupe", recipe_hash=artifacts["recipe"], success_count=2),
     ]
     records = [
         store.create(
@@ -241,25 +239,65 @@ def test_four_kinds_share_one_identity_model(
             )
         )
         for kind, detail in zip(
-            ("working", "episodic", "semantic", "procedural"), details, strict=True
+            ("episodic", "semantic"), details, strict=True
         )
     ]
     assert [record.memory_kind for record in records] == [
-        "working",
         "episodic",
         "semantic",
-        "procedural",
     ]
     assert {record.subject_key for record in records} == {"duplicate-count"}
     assert all(record.repository == settings.repository.lower() for record in records)
     assert all(record.scope == "repository" for record in records)
-    assert isinstance(records[0].detail, WorkingDetail)
-    assert isinstance(records[1].detail, EpisodicDetail)
-    assert isinstance(records[2].detail, SemanticDetail)
-    assert isinstance(records[3].detail, ProceduralDetail)
+    assert isinstance(records[0].detail, EpisodicDetail)
+    assert isinstance(records[1].detail, SemanticDetail)
+    blocked = _draft(
+        settings, artifacts, kind="procedural", subject="duplicate-count",
+        detail=ProceduralDetail(
+            task_key="dedupe", recipe_hash=artifacts["recipe"], success_count=30
+        ),
+    )
+    with pytest.raises(DomainError) as rejected:
+        store.create(blocked)
+    assert rejected.value.code == "MEMORY_PROMOTION_REQUIRED"
     assert {record.memory_id for record in store.recall()} == {
         record.memory_id for record in records
     }
+
+
+def test_sql_cannot_skip_promotion_or_grant_verified(settings, artifacts, store):
+    draft = _draft(
+        settings, artifacts, kind="procedural",
+        detail=ProceduralDetail(
+            task_key="dedupe", recipe_hash=artifacts["recipe"], success_count=30
+        ),
+    )
+    ident = uuid4()
+    with pytest.raises(psycopg.errors.CheckViolation, match="verified promotion"):
+        with store._connection() as conn:
+            store._insert(conn, ident, draft)
+    with store._connection() as conn:
+        store._insert(conn, ident, draft)
+        conn.execute(
+            "UPDATE knowledge.memory_records SET status='stale',stale_at=now(),"
+            "stale_reason='PENDING_V2_VALIDATION' WHERE memory_id=%s", (ident,)
+        )
+    with pytest.raises(psycopg.errors.CheckViolation, match="verified promotion"):
+        with store._connection() as conn:
+            conn.execute(
+                "UPDATE knowledge.memory_records SET status='active' WHERE memory_id=%s", (ident,)
+            )
+    with pytest.raises(DomainError) as error:
+        store.supersede(ident, draft)
+    assert error.value.code == "MEMORY_PROMOTION_REQUIRED"
+    prior = store.get(ident, include_inactive=True)
+    assert prior.status == "stale" and prior.detail.success_count == 30
+    assert store.recall(memory_kinds=["procedural"]) == []
+    with pytest.raises(psycopg.errors.CheckViolation, match="verified memory"):
+        with store._connection() as conn:
+            store._insert(
+                conn, uuid4(), _draft(settings, artifacts, verification_status="verified")
+            )
 
 
 def test_commit_scope_is_explicit_and_filterable(
@@ -361,7 +399,7 @@ def test_legacy_memory_remains_accessible_and_can_be_imported(
     assert record.legacy is True and record.status == "active"
     assert record.evidence_ids == [evidence_id]
     assert record.artifact_hashes == [artifacts["report"]]
-    assert record.verification_status == "verified"
+    assert record.verification_status == "supported"
     imported = store.import_legacy(legacy_id)
     assert imported.memory_id != legacy_id
     assert imported.legacy is True
@@ -510,32 +548,19 @@ def test_working_memory_expiry_is_excluded_from_recall(
 ):
     _, run_id = _scope(settings)
     now = datetime.now(UTC)
-    expired = store.create(
-        _draft(
+    for name, ttl in (("expired-focus", -1), ("live-focus", 5)):
+        draft = _draft(
             settings,
             artifacts,
             kind="working",
-            subject="expired-focus",
-            detail=WorkingDetail(run_id=run_id, expires_at=now - timedelta(minutes=1)),
+            subject=name,
+            detail=WorkingDetail(run_id=run_id, expires_at=now + timedelta(minutes=ttl)),
         )
-    )
-    live = store.create(
-        _draft(
-            settings,
-            artifacts,
-            kind="working",
-            subject="live-focus",
-            detail=WorkingDetail(run_id=run_id, expires_at=now + timedelta(minutes=5)),
-        )
-    )
-    assert [record.memory_id for record in store.recall(memory_kinds=["working"])] == [
-        live.memory_id
-    ]
-    assert store.get(expired.memory_id).status == "active"
-    assert (
-        store.current(memory_kind="working", scope="repository", subject_key="expired-focus")
-        is None
-    )
+        with pytest.raises(DomainError) as exc:
+            store.create(draft)
+        assert exc.value.code == "MEMORY_WORKING_EPHEMERAL"
+        assert store.current(memory_kind="working", scope="repository", subject_key=name) is None
+    assert store.recall(memory_kinds=["working"]) == []
 
 
 def test_references_evidence_and_verification_are_checked(
@@ -561,7 +586,7 @@ def test_references_evidence_and_verification_are_checked(
             confidence=0.95,
         )
     )
-    assert verified.verification_status == "verified"
+    assert verified.verification_status == "supported"
     with pytest.raises(DomainError) as exc:
         store.create(
             _draft(

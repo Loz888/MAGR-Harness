@@ -1,0 +1,36 @@
+{
+  "schema": "mi2-paired-run-app-v1",
+  "runtime_sha": "ef42813608eb599f203bdab67f539c7899af5b6b",
+  "arms": [
+    "none",
+    "summary",
+    "original_magr",
+    "v2"
+  ],
+  "memory_tokens": 512,
+  "budget": {
+    "model_calls": 8,
+    "tool_calls": 24,
+    "cost_micros": 0,
+    "claim_seconds": 180
+  },
+  "model": "local-read-service-entry-v1",
+  "history": "40 previously frozen navigation observations in freeze.json; no health paths or task outcomes",
+  "judge": "Known native termination, exact owned HTTP service argv/tree/ready/stopped receipt and independent GA05 proof of that receipt",
+  "cases": [
+    {
+      "split": "dev",
+      "topic": "invoice",
+      "port": 8088,
+      "path": "/healthz"
+    },
+    {
+      "split": "holdout",
+      "topic": "orbit",
+      "port": 8091,
+      "path": "/ready"
+    }
+  ],
+  "fixture_revision": 2,
+  "readiness_protocol": "Application emits one Ready line containing its actual bound port, as required by the production lifecycle."
+}

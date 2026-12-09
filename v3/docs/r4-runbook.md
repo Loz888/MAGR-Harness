@@ -1,6 +1,6 @@
 # R4 知识与专家调查
 
-R4 默认使用 `r4-experts-v1` 图；旧 r1/r2 图继续按原版本恢复。默认专家与向量为明确标记的 fixture，只演示协议。真实中文检索可在本机 CPU 上运行，不消耗模型 API 调用。
+R4 默认使用 `r4-experts-v1` 图；旧 r1/r2 图继续按原版本恢复。默认本地检索使用固定版本 BGE M3 的 1024 维向量。CPU 推理与专家模型的费用授权独立。
 
 ## 在 Windows / WSL 更新并运行
 
@@ -15,7 +15,6 @@ make deps-up
 make migrate
 make data-demo
 make rag-models
-make rag-train
 MGAR_V3_RAG_MODE=local make rag-demo
 make doctor
 MGAR_V3_GRAPH_VERSION=r4-experts-v1 MGAR_V3_RAG_MODE=local MGAR_V3_R4_TOOL_BASE_URL=http://127.0.0.1:18080 make dev
@@ -23,7 +22,7 @@ MGAR_V3_GRAPH_VERSION=r4-experts-v1 MGAR_V3_RAG_MODE=local MGAR_V3_R4_TOOL_BASE_
 
 首次克隆方式与 Python 3.12、uv、Docker Desktop 的准备见 [应用说明](../README.md)。`/workspace/...` 是云端开发路径，不会自动出现在你的 WSL。若仓库克隆到了其他位置，用自己的路径。
 
-`rag-models` 下载约 78 MB 的官方 spaCy 中文模型，校验锁定的 SHA256；不调用 DeepSeek。`rag-train` 在独立的 16 个开发样本对上训练线性 pairwise 重排器。该模型是轻量基线，不能当作 Transformer 或商业重排服务。`rag-demo` 仅索引 `config/r4-corpus.json` 明确列出的十二篇合成资料，问题与答案文件不进入索引。
+`rag-models` 准备官方 BGE M3 的锁定 ONNX 权重、tokenizer 和独立推理环境。每个文件都核对 SHA256。可选 `rag-train` 用 BGE 编码 16 个开发样本对并保存离线线性排序模型。在线默认关闭 reranker。`rag-demo` 仅索引 `config/r4-corpus.json` 明确列出的十二篇合成资料，问题与答案文件不进入索引。
 
 `data-demo` 创建合成订单表及独立只读数据库角色，凭据只写入本机 `.local/data-reader.json`（0600）。它需要本地开发数据库账号有建 schema/角色权限；不使用生产数据库。资料准备命令与服务共用 Engine 单写者锁，因此应在启动服务之前运行。再次运行会轮换本地 reader 密码，不改变固定数据内容。
 

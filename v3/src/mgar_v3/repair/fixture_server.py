@@ -60,7 +60,9 @@ def get_commit(
             "commit": {"message": "Native MCP minimal shape"},
             "files": [{"filename": v["filename"], "status": "modified"} for v in value["files"]],
         }
-    return value
+    # Full source and Git tree entries are private backing state for push_files.
+    # get_commit exposes only the commit metadata and changed-file receipt.
+    return {k: value[k] for k in ("sha", "parents", "commit", "files") if k in value}
 
 
 @server.tool()

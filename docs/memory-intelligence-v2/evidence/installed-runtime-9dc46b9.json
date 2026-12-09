@@ -1,0 +1,32 @@
+{
+  "source_commit": "9dc46b9f6bba98d293bc55f254e5caee8d1de32c",
+  "wheel_sha256": "dd4c9c9a6bd18d9830e191a8fcac74a9a427137fc212f96280fe4bc741fbb13f",
+  "files": 447,
+  "migrations_verified": 58,
+  "cli_exit": 0,
+  "import_isolated": true,
+  "dense_signature": "d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300",
+  "query_signature": "d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300",
+  "l2_norms": [
+    1.0000000697710174,
+    1.0000000462705447,
+    1.0000000023949003
+  ],
+  "dimensions": [
+    1024,
+    1024,
+    1024
+  ],
+  "encoding_seconds": 4.884009033998154,
+  "reranker_signature": "a7ea7ce71ecd90421d02b2afa895a1ac78457e5c1e8b33fabca8cf636e64b706",
+  "reranker_scores": [
+    4.085293769836426,
+    -7.90841817855835
+  ],
+  "reranker_seconds": 2.3989299870008836,
+  "generative_calls": 0,
+  "paid_cost_usd": 0,
+  "two_independent_builds_identical": true,
+  "raw_directory": ".local/lexical-candidate-0923bf0/wheel",
+  "private_sha256": "7d692a729ca6d639a07a9b34e6b6b5d8604a22c6119d46f72366622680e00fcc"
+}

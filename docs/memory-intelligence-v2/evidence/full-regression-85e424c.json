@@ -1,0 +1,55 @@
+{
+  "commit": "85e424c14bed91be1610c87997bc47ea43835f2f",
+  "status": "FAIL",
+  "unique_nodes": 3277,
+  "counts": {
+    "passed": 3275,
+    "failure": 2
+  },
+  "failed_or_skipped_nodes": [
+    {
+      "node": "tests/test_v35_r03.py::test_test_run_budget_exhaustion_stops_with_structured_feedback",
+      "outcome": "failure"
+    },
+    {
+      "node": "tests/test_h12_r07_service.py::test_pg_public_clarification_waits_then_continues_same_run_and_grant",
+      "outcome": "failure"
+    }
+  ],
+  "source_unchanged": true,
+  "collection_sha256": "f11fac67e7179b8ef73f638ba219d9fc7ba736ae8f6a1d565ca02761bb69ca4b",
+  "junit": {
+    "isolated.xml": {
+      "cases": 19,
+      "counts": {
+        "passed": 17,
+        "failure": 2
+      },
+      "sha256": "149af7925f457e8e08f50e3f33174d001a72880f72671eecf978c3b919407d37"
+    },
+    "shard-1.xml": {
+      "cases": 1648,
+      "counts": {
+        "passed": 1648
+      },
+      "sha256": "a1037ae984f7c99173b8c612690d2fa6aa70da8def4fb6a6c39665044845bf5a"
+    },
+    "shard-2.xml": {
+      "cases": 1610,
+      "counts": {
+        "passed": 1610
+      },
+      "sha256": "b47f501fef6d729f2cd7f7aac696bcba56d9a8760255f9b4971b978216fd8350"
+    }
+  },
+  "summary_sha256": "535175b373245d16eb8c18e9674f23600e9114c137e2858b515dc6032e9a7df7",
+  "private_directory": "20261208T111408Z-proc-reaping-85e424c",
+  "git_blob_check": {
+    "commit": "85e424c14bed91be1610c87997bc47ea43835f2f",
+    "checked_files": 711,
+    "different_or_missing": [],
+    "source_manifest_sha256": "7a2b64a65e38add3e72dffc1348bebc3f3b77f25705b4d05ff06aa66cba4cea3",
+    "migrations_manifest_sha256": "c7d4d517b2e6438de7a3797541aea0dac3d51759cea323a89a5f1d610051c2bf"
+  },
+  "evaluator_inputs": "241 historical evaluator files verified against pinned bytes and modes before execution"
+}

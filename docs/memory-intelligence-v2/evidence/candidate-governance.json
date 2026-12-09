@@ -1,0 +1,168 @@
+{
+  "scope": "isolated PostgreSQL + pgvector, project fixture cases, no external generative provider",
+  "changes": [
+    "fbb1481",
+    "80988aa",
+    "6d726c5"
+  ],
+  "actual_provider_calls": 0,
+  "external_model_cost_usd": 0,
+  "raw_directory": ".local/candidate-governance",
+  "checks": {
+    "governance-01": {
+      "tests": 6,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 22.369,
+      "junit_sha256": "681194d9c208938ab9d1bb2c9fbdc9a991bd06a17beb73a448889e4149678a00",
+      "log_sha256": "8508a8796c620d0a27ef54681ee399cb2e71864ecfa2093edc98a5ed1657f997"
+    },
+    "governance-02": {
+      "tests": 43,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 85.024,
+      "junit_sha256": "d5abb9c567b5d75f284c288f0708e8b90dd51f3c99186e6986a5d8cf2a5cd611",
+      "log_sha256": "a0fb0cea7a20bec1c0b389ecec297d2ed9920274e28b54b10ef9c7274aad7fdd"
+    },
+    "governance-03": {
+      "tests": 11,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 66.646,
+      "junit_sha256": "4dfee8a3fb0538993f1fd9cf052ccdb2c4b833d1a03c20a5a2f245d2bab58da4",
+      "log_sha256": "d19887aa6a889940c995dd085bb05ca16def92ccb3121fda93da59f5967d55d7"
+    },
+    "governance-final": {
+      "tests": 51,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 135.071,
+      "junit_sha256": "e2c39d728c6ce76ec6df98e4e8338271c9c38b3594164709d6808338b05b9fce",
+      "log_sha256": "4967f611258fa9c78a03bc920ab99a9bb602370e63a9916a71519a682f7f55c0"
+    },
+    "origins-01": {
+      "tests": 4,
+      "failures": 4,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 28.776,
+      "junit_sha256": "d6ede4cde4b84083620638c84ba6efa53ccc30cd3ce9ed805dc7a00bbbdc7dc9",
+      "log_sha256": "54bb574cccae63c9cd0e0fd04afbfedaacae42250cb57c016ac4b814ee0fd5e9"
+    },
+    "origins-02": {
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 24.451,
+      "junit_sha256": "67b0f67814114fbdd711a349a568ec94395fe985f67eff4cbebd6487daf795f2",
+      "log_sha256": "d0b4093888af3ddaab93ee88dd56ea90bf940bb740f2941ee575e29a0a77c35b"
+    },
+    "revocation-01": {
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 23.767,
+      "junit_sha256": "51559b2c139c45da2a049dc65703ca92762b0b43397bc18ad06d8c183009ad6a",
+      "log_sha256": "79c941118c3812edf2de42e9aed66c6b367ce136aa8cfb428740e7de74e70694"
+    },
+    "browser-final": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 81.39,
+      "junit_sha256": "d585467fb2c617b0abbdf7060668fcf84e8fbac347cbb16969d07595646442a9",
+      "log_sha256": "e904df93fbca8339aa69247a9113ced028f7e1ab1d0a29db8d3ae11a75614a4c"
+    },
+    "merge-01": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 20.819,
+      "junit_sha256": "425f3e1034f3ef7f44f7212aed4f8ce7405cec324a4047b89857ab3947d0ca2a",
+      "log_sha256": "777258e3149d7b6b2a67c74fd9127a26500bb11078c0ff4c5a2d6404379d6b1a"
+    },
+    "merge-fixture": {
+      "tests": 15,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 74.544,
+      "junit_sha256": "04926a5d818610ca99b8a5b15afb6e81a95b7f922aab4ed622fc03a8c7345345",
+      "log_sha256": "57c55167686f01be7f7b1f7195663404db07f255ae11e1c54146f07e46b2c749"
+    },
+    "merge-browser": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 19.769,
+      "junit_sha256": "38b5c754f9e1873ace346e51e31967ac146fc712b650aded2818d4d42d76e438",
+      "log_sha256": "decebc0bc87f9ccb6189f0b3560f1acd9162bda3d272135e180015e2ff07c8bd"
+    },
+    "merge-checkout": {
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "time_s": 34.983,
+      "junit_sha256": "dfca77d47f2453080eb3c2bc86c95a4d0d84050cc24dec735a37f0a306f1c0b3",
+      "log_sha256": "b011fe841cf96f541aa516dba832ac03aef8fcc0822c3ef807f1391ed69d2d89",
+      "source_sha": "8f765617ecea74d09e62545d5b179b1e761b8428",
+      "runtime": "independent git archive; original locked model and runtime reused by path; real PostgreSQL"
+    }
+  },
+  "candidate_latest_union_unique_test_ids": 53,
+  "failed_attempt_diagnostics": {
+    "governance-01": "Browser fixture used an Origin outside its configured allowlist. Product correctly returned 403. Replayed with configured socket origin.",
+    "origins-01": "Concurrent integration doubled an execution_mode SQL condition and omitted its positional bind before PG execution. Corrected parameter order and reran all affected tests."
+  },
+  "browser_observation": {
+    "browser": "Chrome/158.0.8127.108",
+    "login": 200,
+    "rendered_source": true,
+    "rendered_predecessor": true,
+    "owner_decision": "accepted"
+  },
+  "limitations": [
+    "Controlled provider transport only.",
+    "Snapshots predating the v2 source fence do not retroactively acquire valid execution epochs.",
+    "Legacy source strategies predating migration 0079 retain unknown mode and cannot receive new cross-mode credit."
+  ],
+  "semantic_merge_suggestions": {
+    "detail_parameter": "include_merge_suggestions=true",
+    "trigger": "explicit operator or browser request",
+    "eligible": "unexpired reviewable candidate bound to its source fingerprint",
+    "target": "accepted active governed memory in same actor, project, repo, source mode, commit and kind; current generation and memory version",
+    "minimum_cosine": 0.8,
+    "request_top_k": 12,
+    "candidate_k": 32,
+    "maximum_results": 3,
+    "real_model": "BAAI/bge-m3",
+    "positive_fixture_cosine": 0.9654064199086194,
+    "observed_positive_count": 1,
+    "boundaries_verified": [
+      "other repository",
+      "other mode",
+      "other commit",
+      "opposing structured value",
+      "exact text",
+      "stale target",
+      "expired proposal",
+      "unavailable index",
+      "unavailable encoder"
+    ],
+    "formal_state_review_audit_index_change_counts_unchanged": true,
+    "browser": "Chrome/158.0.8127.108 showed the matching record and cosine before a separately authorized Owner approval",
+    "actual_generative_provider_calls": 0,
+    "quality_threshold_calibration": "not measured; suggestions only"
+  }
+}

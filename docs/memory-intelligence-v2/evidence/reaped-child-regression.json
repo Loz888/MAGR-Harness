@@ -1,0 +1,28 @@
+{
+  "failed_source": "47b64b8ee9385a8663659aba4446f8078dacaabb",
+  "fixed_test_source": "85e424c14bed91be1610c87997bc47ea43835f2f",
+  "failed_test": "test_timeout_kills_only_its_own_spawned_process_group",
+  "first_failure": "FileNotFoundError at /proc/<pid>/stat between successful existence check and reading state.",
+  "failed_junit_sha256": "8454fc49dd8a4c745924f60d6a63d982afff77028a3a6babe30b5437e6cdf423",
+  "scope": "Test observes the same child disappearance or zombie state in one read and still requires unrelated process alive. Product code and execution budgets are unchanged.",
+  "affected_module": {
+    "tests": 11,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "source": "85e424c14bed91be1610c87997bc47ea43835f2f",
+    "junit_sha256": "b2e41607bf30ad547c8dc27a9cb24d1bf15200367972735c9b3003fe36434949",
+    "first_targeted_run_warnings": "pytest cleanup of a previously populated shared temporary directory generated warnings; the new full suite uses fresh per-shard basetemps."
+  },
+  "isolated_module_repeat": {
+    "source": "85e424c14bed91be1610c87997bc47ea43835f2f",
+    "testcases": 11,
+    "failures": 0,
+    "errors": 0,
+    "skips": 0,
+    "junit_sha256": "d95e75a0a4cb3402ed86a01e47ff9530971afa1b6a9897ff6c21e2115c079836",
+    "pytest_log_sha256": "1e29590c734e3070c508ee1346ac2050ae707789b5b91f7bb2c7f9972ef5cadf",
+    "basetemp": "unique task-owned directory",
+    "pytest_cleanup_warnings": 0
+  }
+}

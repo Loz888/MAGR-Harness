@@ -27,6 +27,9 @@ def source_fingerprint(root: Path) -> str:
         "web",
         "eval/final-v1",
         "eval/final-v3",
+        "eval/memory-v2",
+        "eval/memory-experiment",
+        "eval/memory-task-paired",
         "deploy",
     ]:
         for path in sorted((root / subtree).rglob("*")):
@@ -116,8 +119,8 @@ def execute(root: Path, task: str, registry: dict, evidence_root: Path | None = 
         "git_commit": revision.stdout.strip() if revision.returncode == 0 else None,
         "source_sha256": frozen_source,
         "finished_source_sha256": final_source,
-        "log_path": str((directory / "command.log").relative_to(root)),
-        "attempt_path": str(directory.relative_to(root)),
+        "log_path": os.path.relpath(directory / "command.log", root),
+        "attempt_path": os.path.relpath(directory, root),
     }
     (directory / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     (directory.parent / "acceptance.json").write_text(json.dumps(result, indent=2) + "\n")
@@ -130,7 +133,13 @@ def main() -> int:
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     registry = json.loads((root / "config/verification.json").read_text())
-    result = execute(root, args.task, registry)
+    evidence_root = None
+    if args.task == "MI2" or args.task.startswith("MI2-"):
+        docs = root.parent / "docs/memory-intelligence-v2"
+        if not (docs / "IMPLEMENTATION_TASKBOOK.md").is_file():
+            docs = root / "docs/memory-intelligence-v2"
+        evidence_root = docs / "evidence/.local"
+    result = execute(root, args.task, registry, evidence_root)
     print(json.dumps(result, indent=2))
     return result["exit_code"]
 

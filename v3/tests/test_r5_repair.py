@@ -249,6 +249,9 @@ def test_engine_transactions_rollback_and_old_epoch_results_fenced(engine):
 def test_draft_mcp_three_steps_and_exact_reconciliation(engine, tmp_path):
     run_id, action = pending(engine)
     remote, path = transport(engine, tmp_path)
+    snapshot = remote.current(remote.scope(action), action["payload"]["base_branch"])
+    assert set(snapshot) == {"sha", "parents", "commit", "files"}
+    assert snapshot["sha"] == action["payload"]["base_sha"]
     engine.approve(action["action_id"], action["payload_hash"], "owner")
     assert engine.claim_effect("fixture") is None
     Dispatcher(engine, remote).tick()

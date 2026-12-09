@@ -48,20 +48,20 @@ dev:
 
 .PHONY: rag-models rag-train rag-demo rag-eval data-demo
 rag-models:
-	$(UV) sync --frozen --no-editable --no-dev --extra rag-models
-	$(RUNTIME_RUN) --extra rag-models python scripts/install_rag_models.py
+	UV_PROJECT_ENVIRONMENT="$(CURDIR)/.local/bge-runtime" $(UV) sync --frozen --project config/bge-runtime
+	$(RUNTIME_RUN) mgar memory model-prepare --model BAAI/bge-m3 --output .local/models/bge-lock.json
 rag-train:
-	$(RUNTIME_RUN) --extra rag-models python scripts/r4.py train
+	$(RUNTIME_RUN) python scripts/r4.py train
 rag-demo:
-	$(RUNTIME_RUN) --extra rag-models python scripts/r4.py seed
+	$(RUNTIME_RUN) python scripts/r4.py seed
 rag-eval:
-	$(RUNTIME_RUN) --extra rag-models python scripts/r4.py eval
+	$(RUNTIME_RUN) python scripts/r4.py eval
 data-demo:
 	$(RUNTIME_RUN) python scripts/r4.py data
 
 .PHONY: r4-local
 r4-local:
-	$(RUNTIME_RUN) --extra rag-models python scripts/r4_local.py
+	$(RUNTIME_RUN) python scripts/r4_local.py
 
 .PHONY: sandbox-build sandbox-build-r5 sandbox-build-r03 r5-demo
 sandbox-build: sandbox-build-r03

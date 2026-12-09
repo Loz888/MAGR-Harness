@@ -1,0 +1,119 @@
+{
+  "source_commit": "47b64b8ee9385a8663659aba4446f8078dacaabb",
+  "runtime_sha256": "0f654c5936b15c11d4d5ec62c73d18a83c77b22b5d0111ec2dc2a31f52fa6bfa",
+  "run_directory": ".local/task-run-app-47b64b8-01",
+  "case_freeze_sha256": "ca15eb89561f40385542f9e4d559056deac4e8d37c6e7c38f01645de8780d3a6",
+  "raw_sha256": {
+    "manifest.json": "a7872caeefb6dfde7291a6c579c550a4fcc8f394f71a4b653592c3af3cca45ca",
+    "tasks.jsonl": "03d2700f8584854c3fef5fb4b32c9aedb2dc5f8a7dd648fea3d622d6d74d9f8a",
+    "operation-budget-receipts.jsonl": "22b5603e0e875940029b921a5942c80d3de415e5fe1d4b8fb60320d3129a577c",
+    "task-run-app-47b64b8-01.xml": "3429ab171b8988da7a3c722566bddd9e43bbcc200b2916e8d66ce72b6157431f"
+  },
+  "strategy_runs": 8,
+  "passed": 8,
+  "native_service_receipts": 16,
+  "operation_receipts": 60,
+  "fixture_calls": 22,
+  "tool_units": 38,
+  "cells": [
+    {
+      "split": "dev",
+      "case": "run-app-invoice",
+      "arm": "original_magr",
+      "calls": 2,
+      "tools": 4,
+      "latency_s": 14.0783,
+      "selected_reference_used": true,
+      "requests_with_references": 2,
+      "reference_bytes": 166,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "dev",
+      "case": "run-app-invoice",
+      "arm": "v2",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 14.9072,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 3630,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "dev",
+      "case": "run-app-invoice",
+      "arm": "summary",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 14.0655,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 4170,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "dev",
+      "case": "run-app-invoice",
+      "arm": "none",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 13.8512,
+      "selected_reference_used": false,
+      "requests_with_references": 0,
+      "reference_bytes": 0,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "holdout",
+      "case": "run-app-orbit",
+      "arm": "none",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 13.9489,
+      "selected_reference_used": false,
+      "requests_with_references": 0,
+      "reference_bytes": 0,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "holdout",
+      "case": "run-app-orbit",
+      "arm": "original_magr",
+      "calls": 2,
+      "tools": 4,
+      "latency_s": 13.2571,
+      "selected_reference_used": true,
+      "requests_with_references": 2,
+      "reference_bytes": 162,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "holdout",
+      "case": "run-app-orbit",
+      "arm": "v2",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 15.0237,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 3624,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "holdout",
+      "case": "run-app-orbit",
+      "arm": "summary",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 14.0375,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 4170,
+      "native_service_receipt_count": 2
+    }
+  ],
+  "provider_calls": 0,
+  "external_cost_usd": 0,
+  "live_business_quality": "NOT_RUN"
+}

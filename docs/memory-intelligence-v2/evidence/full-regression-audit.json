@@ -1,0 +1,71 @@
+{
+  "status": "FAIL",
+  "commit": "fe18d55b79d2976c3cd633267e87d3137c01a861",
+  "source_unchanged": true,
+  "unique_nodes": 3275,
+  "passed": 3271,
+  "failures": [
+    {
+      "node": "tests.test_h12_r04_service.test_pg_known_lifecycle_cleanup_survives_restart_without_duplicate_start",
+      "status": "failure"
+    },
+    {
+      "node": "tests.test_h12_r04_service.test_pg_ready_and_cleanup_are_independent_final_tree_requirements[False]",
+      "status": "failure"
+    },
+    {
+      "node": "tests.test_harness_v4_h06.test_lease_expiry_stops_a_running_command",
+      "status": "failure"
+    },
+    {
+      "node": "tests.test_h12_r06_baseline.test_real_go_feature_distinguishes_declared_api_absence_from_environment_failure[missing]",
+      "status": "failure"
+    }
+  ],
+  "errors": 0,
+  "skipped": 0,
+  "junit": {
+    "isolated.xml": {
+      "tests": 18,
+      "counts": {
+        "failure": 3,
+        "passed": 15
+      },
+      "sha256": "2430054ef85dcbf142fd35b5427eac8270b7b19c9654bb69a2f8a06d58535183"
+    },
+    "shard-1.xml": {
+      "tests": 1509,
+      "counts": {
+        "passed": 1508,
+        "failure": 1
+      },
+      "sha256": "bdf50f9faef80de4fbaa6d9a8dbcf16cc2f4a97a58c81f8e182baa0a4d98746d"
+    },
+    "shard-2.xml": {
+      "tests": 1748,
+      "counts": {
+        "passed": 1748
+      },
+      "sha256": "e3c0a6888d601b11c9e8bc109ad1b80f47cbe3ba6a3021b33f90bd8c8faa78ab"
+    }
+  },
+  "archived_private_evaluation_inputs": 241,
+  "private_directory": ".local/full-regression/20261208T070857Z-final-fe18d55",
+  "summary_sha256": "9d082642297df9cf14a2fa0123b5162c58f9705eff4fdb865bc65d2be9ebb259",
+  "matched_low_load_replays": [
+    {
+      "commit": "6a6b19664596a1ed212ea2d51f8205dabfe5a442",
+      "unique_nodes": 4,
+      "passed": 4,
+      "directory": "20261208T082023Z-public-6a6b196-replay",
+      "junit_sha256": "de84bae4ba086635d8f58fbe3867a6046ff69db6d869db929af04a7836d9ac89"
+    },
+    {
+      "commit": "fe18d55b79d2976c3cd633267e87d3137c01a861",
+      "unique_nodes": 4,
+      "passed": 4,
+      "directory": "20261208T082202Z-matched-fe18d55-replay",
+      "junit_sha256": "88dcf33f78a4a1ddac2ec0d548a157d9908627c0c782fd67851ed0d30e5d1901"
+    }
+  ]
+}

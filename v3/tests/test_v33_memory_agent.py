@@ -11,7 +11,12 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
+import pytest
+from mi2_service_fixtures import install_model_fixtures
+
+from mgar_v3.context.compactor import estimate_tokens
 from mgar_v3.memory import MemoryStore
+from mgar_v3.memory.hybrid import IndexService
 from mgar_v3.memory.model import EpisodicDetail, MemoryDraft
 from mgar_v3.repository_analysis.agent import (
     RepoAnalysisAgent,
@@ -34,6 +39,20 @@ from mgar_v3.repository_analysis.service import (
 )
 from mgar_v3.repository_analysis.tools import TOOL_NAMES
 from mgar_v3.settings import Settings
+
+
+@pytest.fixture(autouse=True)
+def fixture_extraction_and_index(settings, monkeypatch):
+    settings.memory_intelligence_enabled = True
+    return install_model_fixtures(monkeypatch, settings)
+
+
+def _drain(settings, engine):
+    index = IndexService(settings, engine=engine)
+    for _ in range(100):
+        if not index.run_once():
+            return
+    raise AssertionError("Fixture index did not drain")
 
 
 def _input(task: str, request_id: str) -> CreateAnalysisInput:
@@ -72,7 +91,9 @@ def _seed(
     verification: str = "supported",
     evidence_ids: list[UUID] | None = None,
 ) -> Any:
-    store = _store(settings, spec.repository)
+    # These rows model records that existed before governed admission was enabled.
+    historical = settings.model_copy(update={"memory_intelligence_enabled": False})
+    store = _store(historical, spec.repository)
     draft = MemoryDraft(
         project_id=settings.project_id,
         repository=spec.repository,
@@ -183,6 +204,7 @@ def _invoke(
         prior_report=service.prior_report_text(spec),
         memory=service.memory,
     )
+    _drain(service.settings.model_copy(update={"repository": spec.repository}), service.engine)
     agent = RepoAnalysisAgent(runtime)
     graph = agent.build()
     graph.invoke(initial_state(spec), {"configurable": {"thread_id": str(spec.run_id)}})
@@ -211,14 +233,20 @@ def _first_run(
     first = service.create(_input("trace the startup path", request_id))
     service.execute(first.run_id)
     assert service.store.spec(first.run_id).run_status == "succeeded"
+    from mgar_v3.memory.maintenance import recover_one
+
+    scoped = settings.model_copy(update={"repository": first.repository})
+    outcome = recover_one(engine, scoped)
+    assert outcome and outcome["status"] == "complete", outcome
+    _drain(scoped, engine)
     return service, first, _first_memory(settings, first)
 
 
 def test_second_task_recalls_and_uses_first_verified_experience(engine, settings):
     service, first, source = _first_run(engine, settings, "m05-a1")
-    assert "trace-the-startup-path" in source.subject_key
+    assert source.detail.run_id == first.run_id
     assert source.evidence_ids, "candidate must reference verified evidence"
-    assert source.verification_status == "verified"
+    assert source.verification_status == "supported"
 
     second = service.create(
         _input("trace the startup path and startup route", "m05-a2")
@@ -250,6 +278,29 @@ def test_follow_up_reuses_confirmed_facts_at_exact_commit(engine, settings):
     assert payload["confirmed_facts"], "follow-up must reuse confirmed facts"
     assert any(source.subject_key in fact for fact in payload["confirmed_facts"])
     assert any(source.subject_key in hint for hint in payload["prior_experience"])
+
+def test_follow_up_bounds_the_complete_memory_payload(engine, settings):
+    service, first, source = _first_run(engine, settings, "m05-budget-1")
+    limited = service.follow_up(
+        first.run_id, FollowUpInput(client_request_id="m05-budget-2", body="继续说明分发入口")
+    )
+    service.store.begin_run(limited.run_id)
+    limited = service.store.spec(limited.run_id)
+    agent = RepoAnalysisAgent(service._runtime(limited))
+    payload = agent._payload(limited, initial_state(limited), 1)
+    # Leave space for exactly the primary note. The optional references and
+    # failure excerpts share its allowance.
+    assert payload["prior_experience"] and payload["confirmed_facts"]
+    settings.memory_context_tokens = estimate_tokens(payload["relevant_memories"]) + 3
+    limited_model = RecordingModel()
+    assert _invoke(service, limited, limited_model).run_status == "succeeded"
+    sent = limited_model.payloads[0]
+    assert any(note["memory_id"] == str(source.memory_id) for note in sent["relevant_memories"])
+    memory_fields = ("relevant_memories", "prior_experience", "confirmed_facts", "known_failures")
+    used = sum(estimate_tokens(sent[key]) for key in memory_fields if sent[key])
+    assert used <= settings.memory_context_tokens
+    assert sent["task"] == payload["task"]
+    assert sent["permissions"] == payload["permissions"]
 
 
 def test_poisoned_memory_cannot_change_tools_repository_budget_or_approval(
@@ -356,19 +407,16 @@ def test_unverified_and_stale_memories_are_filtered_or_downweighted(engine, sett
 
     advisories = {item["subject_key"]: item for item in payload["relevant_memories"]}
     assert advisories["startup-path:confirmed"]["requires_reverification"] is False
-    assert advisories["startup-path:obsolete"]["requires_reverification"] is True
-    assert advisories["startup-path:obsolete"]["downweighted"] is True
+    assert "startup-path:obsolete" not in advisories
+    assert _store(settings, first.repository).get(obsolete.memory_id).status == "stale"
     assert not any(
         "startup-path:obsolete" in hint for hint in payload["prior_experience"]
     )
     assert any(
         "startup-path:confirmed" in hint for hint in payload["prior_experience"]
     )
-    excluded = {
-        item["subject_key"]: item["reason"]
-        for item in payload["memory_recall"]["excluded"]
-    }
-    assert excluded["startup-path:unverified"] == "UNVERIFIED"
+    assert "startup-path:unverified" not in advisories
+    assert not any("unreliable run" in hint for hint in payload["prior_experience"])
     assert confirmed.subject_key in advisories
 
 
@@ -411,14 +459,19 @@ def test_known_failure_recalls_historical_failure_attempt(engine, settings):
 
 
 def test_tool_calls_update_working_memory(engine, settings):
-    service, first, _ = _first_run(engine, settings, "m05-f1")
-    store = _store(settings, first.repository)
-    working = store.current(
-        memory_kind="working",
-        scope="commit",
-        subject_key=f"run:{first.run_id}",
-        commit=first.commit,
-    )
-    assert working is not None, "tool observations must update working memory"
-    assert working.evidence_ids, "working memory must cite the run evidence"
-    assert working.detail.run_id == first.run_id
+    service = RepositoryAnalysisService(engine, settings)
+    first = service.create(_input("trace the startup path", "m05-f1"))
+    service.execute(first.run_id)
+    assert service.store.spec(first.run_id).run_status == "succeeded"
+    with engine.transaction() as conn:
+        assert conn.execute(
+            "SELECT count(*) AS n FROM knowledge.memory_records WHERE memory_kind='working'"
+        ).fetchone()["n"] == 0
+        details = conn.execute("SELECT count(*) AS n FROM knowledge.memory_working").fetchone()
+        assert details["n"] == 0
+        receipts = conn.execute(
+            "SELECT evidence_id FROM app.repo_tool_calls WHERE run_id=%s "
+            "AND evidence_id IS NOT NULL",
+            (first.run_id,),
+        ).fetchall()
+        assert receipts

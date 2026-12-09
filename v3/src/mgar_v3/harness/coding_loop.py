@@ -911,6 +911,7 @@ class CodingLoop:
         project_guidance: GuidanceDelivery | None = None,
         baseline_cwd: str = ".",
         model_quote: Callable[[ModelRequest], int] | None = None,
+        memory_references: Callable[[TaskBinding, int], ModelMessage | None] | None = None,
         before_model_request: Callable[[ModelRequest], None] | None = None,
         output_policy: OutputPolicy | None = None,
         tool_error_policy: ToolErrorPolicy | None = None,
@@ -946,6 +947,7 @@ class CodingLoop:
         self.project_guidance = project_guidance
         self.baseline_cwd = baseline_cwd
         self.model_quote = model_quote
+        self.memory_references = memory_references
         self.before_model_request = before_model_request
         self.output_policy = output_policy
         self.tool_error_policy = tool_error_policy
@@ -1634,6 +1636,10 @@ class CodingLoop:
             else:
                 if isinstance(self.context, LongContextManager):
                     try:
+                        if self.memory_references:
+                            from mgar_v3.memory.coding import MESSAGE_NAME
+
+                            history = [msg for msg in history if msg.name != MESSAGE_NAME]
                         overhead = {
                             "task": state.task.model_dump(mode="json"),
                             "tools": [spec.model_dump(mode="json") for spec in declared.values()],
@@ -1651,8 +1657,15 @@ class CodingLoop:
                             if self.project_guidance else (),
                         )
                         history = list(view.messages)
+                        input_estimate = view.estimated_tokens
+                        if self.memory_references:
+                            remaining = self.context.max_tokens - view.estimated_tokens
+                            note = self.memory_references(state.task, remaining)
+                            if note is not None:
+                                history.append(note)
+                                input_estimate += estimate_tokens(note)
                         state.estimated_peak_input_tokens = max(
-                            state.estimated_peak_input_tokens, view.estimated_tokens
+                            state.estimated_peak_input_tokens, input_estimate
                         )
                     except DomainError as exc:
                         return self._finish(

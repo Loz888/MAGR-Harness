@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Protocol, TypedDict, cast
 from uuid import UUID
 
+import psycopg
 from langgraph.graph import END, START, StateGraph
 from pydantic import TypeAdapter
 
@@ -20,7 +21,7 @@ from mgar_v3.context.builder import (
     MemoryNote,
     RemainingBudget,
 )
-from mgar_v3.context.compactor import Observation, PermissionSnapshot, estimate_tokens
+from mgar_v3.context.compactor import PermissionSnapshot, estimate_tokens
 from mgar_v3.context.policy import ContextPolicy, analysis_input_bound
 from mgar_v3.domain import DomainError
 from mgar_v3.repository_analysis.domain import (
@@ -31,6 +32,7 @@ from mgar_v3.repository_analysis.domain import (
     ToolCall,
     ToolObservation,
 )
+from mgar_v3.repository_analysis.memory_loop import AnalysisMemory
 from mgar_v3.repository_analysis.report import (
     ReportVerification,
     insufficient_report,
@@ -68,6 +70,7 @@ class AnalysisState(TypedDict, total=False):
     epoch: int
     round: int
     decision_round: int
+    bound_recipe_read: bool
     history: list[dict[str, Any]]
     evidence: list[dict[str, Any]]
     pending_calls: list[dict[str, Any]]
@@ -77,7 +80,6 @@ class AnalysisState(TypedDict, total=False):
     stop_reason: str | None
     finished: bool
     known_failures: list[dict[str, Any]]
-    working_memory_id: str | None
     memory_write: dict[str, Any] | None
     seen_tools: dict[str, dict[str, Any]]
     seen_results: list[str]
@@ -104,6 +106,55 @@ class AgentRuntime(Protocol):
 
 def remaining_calls(limit: int | None, used: int) -> int | None:
     return max(0, limit - used) if limit is not None else None
+
+
+def _memory_sections(
+    notes: list[MemoryNote],
+    failures: dict[str, dict[str, Any]],
+    excluded: list[dict[str, Any]],
+    *,
+    follow_up: bool,
+    token_limit: int,
+) -> dict[str, list[Any]]:
+    sections: dict[str, list[Any]] = {
+        "relevant_memories": [],
+        "prior_experience": [],
+        "confirmed_facts": [],
+        "known_failures": [],
+        "excluded": [],
+    }
+    # Match the ContextBuilder estimator (three UTF-8 bytes per token).
+    # Fixed empty fields are request metadata. Each nonempty array, including
+    # its JSON punctuation, is charged to the same optional memory allowance.
+    remaining = token_limit * 3
+
+    def append(section: str, item: Any) -> bool:
+        nonlocal remaining
+        encoded = json.dumps(item, ensure_ascii=False, separators=(",", ":")).encode()
+        cost = len(encoded) + (1 if sections[section] else 2)
+        if cost > remaining:
+            return False
+        sections[section].append(item)
+        remaining -= cost
+        return True
+
+    selected = []
+    for note in notes:
+        if append("relevant_memories", note.model_dump(mode="json")):
+            selected.append(note)
+    for note in selected:
+        if note.memory_id in failures:
+            append("known_failures", failures[note.memory_id])
+        if not note.requires_reverification and note.text and len(sections["prior_experience"]) < 3:
+            append("prior_experience", note.subject_key)
+        if (
+            follow_up and note.version_status == "current" and note.evidence_ids and note.text
+            and len(sections["confirmed_facts"]) < 3
+        ):
+            append("confirmed_facts", note.subject_key)
+    for item in excluded:
+        append("excluded", item)
+    return sections
 
 
 def _tool_args_hash(call: Any) -> str:
@@ -540,6 +591,7 @@ class RepoAnalysisAgent:
             return {**state, "stop_reason": exc.code, "finished": True}
         current_round = int(state.get("round", 1))
         state = self._apply_inputs(state, epoch, current_round)
+        state["bound_recipe_read"] = False
         if (
             spec.limits.max_model_calls is not None
             and spec.model_calls_used >= spec.limits.max_model_calls
@@ -553,6 +605,11 @@ class RepoAnalysisAgent:
             self.runtime.store.deadline_check(spec)
         except DomainError as exc:
             return self._stop(state, exc.code)
+        recipe_reader = getattr(self.runtime.store, "recipe_read", None)
+        if current_round == 1 and not state.get("history") and callable(recipe_reader):
+            call = recipe_reader(spec)
+            if call is not None:
+                return {**state, "pending_calls": [call], "bound_recipe_read": True}
         system = self.runtime.system_prompt(spec)
         try:
             payload = self._prepared_payload(spec, state, current_round)
@@ -686,7 +743,7 @@ class RepoAnalysisAgent:
         if memory is not None:
             try:
                 value = memory.recall_task(spec).model_dump(mode="json")
-            except DomainError:
+            except (DomainError, psycopg.Error, OSError):
                 value = None
         self._recall_cache[key] = value
         return value
@@ -705,7 +762,7 @@ class RepoAnalysisAgent:
                     item.model_dump(mode="json")
                     for item in memory.recall_failures(spec, error_code=error_code, tool=tool)
                 ]
-            except DomainError:
+            except (DomainError, psycopg.Error, OSError):
                 value = []
         self._failure_cache[key] = value
         return value
@@ -800,7 +857,7 @@ class RepoAnalysisAgent:
         max_tokens: int | None = None,
         recent_window: int = 6,
     ) -> dict[str, Any]:
-        observations = [Observation.from_mapping(item) for item in state.get("history", [])]
+        observations = AnalysisMemory.record_working(spec, state.get("history", []))
         evidence = [
             EvidenceRef(
                 evidence_id=item.evidence_id,
@@ -813,10 +870,18 @@ class RepoAnalysisAgent:
             if item.evidence_id is not None
         ]
         recall = self._recall(spec) or {}
-        advisories = list(recall.get("advisories") or [])
+        failures = {item["memory_id"]: item for item in state.get("known_failures", [])}
+        # The context budget includes every memory body, including prior error matches.
+        by_id = {**failures, **{item["memory_id"]: item for item in recall.get("advisories", [])}}
+        advisories = list(by_id.values())
         memories = [
             MemoryNote(
                 memory_id=str(item["memory_id"]),
+                retrieval_event=item.get("retrieval_event"),
+                source_commit=item.get("commit"),
+                source_version=item.get("source_version"),
+                artifact_hashes=list(item.get("artifact_hashes") or []),
+                text=str(item.get("text",""))[:600],
                 subject_key=str(item["subject_key"]),
                 version_status=str(item["version_status"]),
                 requires_reverification=bool(item["requires_reverification"]),
@@ -860,6 +925,13 @@ class RepoAnalysisAgent:
             available_tools=list(TOOL_NAMES),
             context_revision=revision,
         )
+        memory_settings = getattr(self._memory(), "settings", None)
+        memory_limit = getattr(memory_settings, "memory_context_tokens", None)
+        planned_limit = recall.get("retrieval_trace", {}).get("planner", {}).get("context_tokens")
+        if isinstance(planned_limit, int):
+            memory_limit = (
+                min(memory_limit, planned_limit) if memory_limit is not None else planned_limit
+            )
         bundle = ContextBuilder(
             max_tokens=max(
                 512,
@@ -870,12 +942,19 @@ class RepoAnalysisAgent:
                 ),
             ),
             recent_window=recent_window,
+            memory_token_limit=memory_limit,
         ).build(request)
         bundle.assert_current(revision)
         expert_advice = self._expert_advice(spec, revision)
         history = [item.model_dump(mode="json") for item in bundle.recent_observations]
         payload = bundle.to_payload()
         payload.pop("recent_observations")
+        sections = _memory_sections(
+            bundle.relevant_memories, failures, list(recall.get("excluded") or []),
+            follow_up=spec.parent_run_id is not None,
+            token_limit=bundle.budget.memory_tokens if bundle.budget else 0,
+        )
+        excluded = sections.pop("excluded")
         metrics = bundle.metrics
         payload.update(
             {
@@ -896,9 +975,7 @@ class RepoAnalysisAgent:
                     "a genuinely new source or range for a specific missing fact."
                     if state.get("no_progress_rounds") else ""
                 ),
-                "prior_experience": list(recall.get("plan_hints") or []),
-                "confirmed_facts": list(recall.get("confirmed_facts") or []),
-                "known_failures": list(state.get("known_failures") or []),
+                **sections,
                 "expert_advice": expert_advice
                 or {
                     "mode": "single_agent",
@@ -923,7 +1000,7 @@ class RepoAnalysisAgent:
                 "memory_recall": {
                     "retrieval_mode": recall.get("retrieval_mode"),
                     "advisory_count": len(advisories),
-                    "excluded": list(recall.get("excluded") or []),
+                    "excluded": excluded,
                 },
                 "memory_policy": {
                     "reference_only": True,
@@ -984,7 +1061,6 @@ class RepoAnalysisAgent:
         history = list(state.get("history", []))
         evidence = list(state.get("evidence", []))
         known_failures = list(state.get("known_failures") or [])
-        observed: list[dict[str, Any]] = []
         seen_tools = dict(state.get("seen_tools") or {})
         seen_results = list(state.get("seen_results") or [])
         source_coverage = {
@@ -1056,7 +1132,6 @@ class RepoAnalysisAgent:
                     progress = progress or changed
                     if changed:
                         history.append(cached)
-                        observed.append(cached)
                     elif not any(
                         item.get("evidence_id") == cached["evidence_id"] for item in history
                     ):
@@ -1075,7 +1150,8 @@ class RepoAnalysisAgent:
                     continue
             if spec.limits.automatic and argument_hash in seen_tools:
                 continue
-            step_key = f"tool:r{decision_round}:{index}"
+            step_key = ("memory-recipe:read-document:v1" if state.get("bound_recipe_read")
+                        else f"tool:r{decision_round}:{index}")
             try:
                 attempt = self.runtime.store.start_tool(
                     UUID(state["run_id"]), epoch, step_key, call.tool, _tool_args_hash(call)
@@ -1214,7 +1290,6 @@ class RepoAnalysisAgent:
             elif result_key not in seen_results:
                 progress = True
                 seen_results.append(result_key)
-            observed.append(item)
             if evidence_id is not None:
                 evidence.append(item)
         stalled = 0 if progress else int(state.get("no_progress_rounds", 0)) + 1
@@ -1230,22 +1305,13 @@ class RepoAnalysisAgent:
                     "no_progress_rounds": stalled,
                 },
             )
-        working_memory_id: str | None = None
-        memory = self._memory()
-        if memory is not None and observed:
-            try:
-                record = memory.record_working(spec, observed)
-            except DomainError:
-                record = None
-            if record is not None:
-                working_memory_id = str(record.memory_id)
         return {
             **state,
             "history": history,
             "evidence": evidence,
             "pending_calls": [],
             "known_failures": known_failures,
-            "working_memory_id": working_memory_id,
+            "bound_recipe_read": False,
             "seen_tools": seen_tools,
             "seen_results": seen_results[-1024:],
             "source_coverage": source_coverage,

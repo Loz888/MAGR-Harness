@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>项目记忆审阅</title>
+  <link rel="stylesheet" href="/static/repo.css">
+</head>
+<body>
+  <main>
+    <nav><a href="/repo">返回仓库分析</a></nav>
+    <h1>项目记忆审阅</h1>
+    <form id="scope">
+      <label>仓库 <input id="repository" placeholder="owner/repository"></label>
+      <button>加载候选</button>
+    </form>
+    <p id="status" role="status"></p>
+    <ul id="list"></ul>
+    <button id="more" hidden>下一页</button>
+    <section id="review" hidden>
+      <h2>候选与证据</h2>
+      <dl id="details"></dl>
+      <button id="neighbors">查看相似记忆建议</button>
+      <div id="suggestions" role="status"></div>
+      <label>审阅理由 <input required maxlength="500" id="reason"></label>
+      <button id="approve">批准记忆</button>
+      <button id="reject">拒绝候选</button>
+      <button id="reconsider">按当前证据重评</button>
+    </section>
+  </main>
+  <script type="module" src="/static/memory_review.js"></script>
+</body>
+</html>

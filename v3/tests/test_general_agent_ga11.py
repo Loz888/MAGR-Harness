@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from mi2_index_fixtures import drain_personal
 from pydantic import SecretStr
 from test_general_agent_ga01 import spec
 from test_general_agent_ga10 import fact, seed
@@ -60,7 +61,9 @@ class ProjectEmbedder:
         return [[1.0, float("retention" in text)] for text in texts]
 
 
-def test_multiple_native_sources_keep_independent_ranking_and_citable_locations(engine):
+def test_multiple_native_sources_keep_independent_ranking_and_citable_locations(
+    engine, monkeypatch
+):
     alice, bob, _ = seed(engine)
     with engine.transaction() as conn:
         conn.execute("UPDATE app.web_accounts SET is_owner=true WHERE user_id=%s", (alice,))
@@ -73,9 +76,12 @@ def test_multiple_native_sources_keep_independent_ranking_and_citable_locations(
     memory.create(alice, fact("north", "Retention", north))
     memory.create(alice, fact("south", "Retention", "hidden sister project", shared=True))
     memory.create(bob, fact("north", "Retention", "hidden second user"))
-    embedder = ProjectEmbedder()
+    encoder = drain_personal(engine, monkeypatch)
+    before = encoder.document_count
+    with pytest.raises(DomainError, match="indexed personal corpus"):
+        ProjectKnowledge(memory, embedder=ProjectEmbedder())
     technical = TechnicalKnowledge(engine.knowledge, projects=("north",))
-    project = ProjectKnowledge(memory, embedder=embedder)
+    project = ProjectKnowledge(memory)
     gateway = KnowledgeGateway(engine, (technical, project))
     task = task_with(engine, "north", None, technical, project)
 
@@ -85,10 +91,11 @@ def test_multiple_native_sources_keep_independent_ranking_and_citable_locations(
     assert len(result.hits) == 2
     labels = {s.source_id: (s.embedding, s.reranker, s.status) for s in result.sources}
     assert labels == {
-        "technical-docs": ("fixture-token-hash-v1:300", "fixture-ranker-v1", "ready"),
-        "project-memory": (embedder.model_id, "none", "ready"),
+        "technical-docs": ("fixture-token-hash-v2:1024", "fixture-ranker-v1", "ready"),
+        "project-memory": (encoder.signature, "none", "ready"),
     }
-    assert embedder.received == ["retention", "Retention " + north]
+    assert encoder.query_texts == ["retention"]
+    assert encoder.document_count == before
 
     for hit, phrase in zip(result.hits, ("seven days", "three days"), strict=True):
         assert hit.authority == "untrusted_reference"
@@ -240,11 +247,12 @@ def test_read_rejects_modified_or_cross_task_ticket_and_rechecks_membership(engi
     assert error.value.status == 404 and source.reads == 1
 
 
-def test_project_search_ticket_cannot_read_superseded_memory(engine):
+def test_project_search_ticket_cannot_read_superseded_memory(engine, monkeypatch):
     alice, _, memberships = seed(engine)
     source = ProjectKnowledge(engine.personal_memory)
     task = task_with(engine, "north", memberships[alice, "north"], source)
     created = engine.personal_memory.create(alice, fact("north", "retention", "7 days"))
+    drain_personal(engine, monkeypatch)
     gateway = engine.general_knowledge
     ticket = gateway.search(task.task_id, question("project-memory"), alice).hits[0].read_ticket
     engine.personal_memory.revise(
@@ -260,13 +268,17 @@ def test_project_search_ticket_cannot_read_superseded_memory(engine):
             task.task_id, KnowledgeReadRequest(expected_revision=1, read_ticket=ticket), alice
         )
     assert error.value.code == "GENERAL_KNOWLEDGE_CHANGED"
+    assert not gateway.search(task.task_id, question("project-memory"), alice).hits
+    drain_personal(engine, monkeypatch)
     assert (
         gateway.search(task.task_id, question("project-memory"), alice).hits[0].location.version
         == "2"
     )
 
 
-def test_browser_uses_task_membership_cookie_and_csrf_for_project_sources(settings, engine):
+def test_browser_uses_task_membership_cookie_and_csrf_for_project_sources(
+    settings, engine, monkeypatch
+):
     settings.local_token = SecretStr(ADMIN["X-MGAR-Token"])
     app = create_app(settings, engine, run_background=False)
     with TestClient(app, base_url=ORIGIN) as operator:
@@ -317,6 +329,7 @@ def test_browser_uses_task_membership_cookie_and_csrf_for_project_sources(settin
                 browser.post(path + "/search", headers={"Origin": ORIGIN}, json=query).status_code
                 == 403
             )
+            drain_personal(engine, monkeypatch)
             response = browser.post(path + "/search", headers=headers, json=query)
             assert response.headers["cache-control"] == "no-store"
             hit = expect(response)["hits"][0]

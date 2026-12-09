@@ -1,0 +1,135 @@
+{
+  "source_commit": "9dc46b9f6bba98d293bc55f254e5caee8d1de32c",
+  "freeze_sha256": "9ea8c8266c303231ec7ff353fdff36b5f2f4c23a4cbbdd57152aacb55230aeff",
+  "files": {
+    "manifest.json": "ceb3d02afe4568b346e9867de22b3211f12e3dfa9644c393d2aed26336b476d1",
+    "completion.json": "6056398eedbcefdfae96bb11380141096fccc1d0e09a0a9505f9664fc0f243a2",
+    "tasks.jsonl": "db4afbca519f3bbf1244cc01bb13c777e74fd6227b7344995f0308621200c405",
+    "operation-budget-receipts.jsonl": "218644ef406cb8f27864e9c70f6959f61c91d91a356e9513ff6a012e6e5b0331"
+  },
+  "tasks": 42,
+  "strategy_runs": 168,
+  "coding_runs": 160,
+  "distinct_receipts": 1364,
+  "cells": {
+    "dev/none": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 90,
+      "tool_units": 100,
+      "with_observed_reference_use": 0,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 48.8154,
+      "latency_seconds_p95_nearest_rank": 56.4964
+    },
+    "dev/summary": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 77,
+      "tool_units": 87,
+      "with_observed_reference_use": 13,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 46.9052,
+      "latency_seconds_p95_nearest_rank": 54.978
+    },
+    "dev/original_magr": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 70,
+      "tool_units": 80,
+      "with_observed_reference_use": 20,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 47.3166,
+      "latency_seconds_p95_nearest_rank": 54.422
+    },
+    "dev/v2": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 84,
+      "tool_units": 94,
+      "with_observed_reference_use": 6,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 49.4204,
+      "latency_seconds_p95_nearest_rank": 56.7698
+    },
+    "holdout/none": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 90,
+      "tool_units": 100,
+      "with_observed_reference_use": 0,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 54.4766,
+      "latency_seconds_p95_nearest_rank": 60.9147
+    },
+    "holdout/summary": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 77,
+      "tool_units": 87,
+      "with_observed_reference_use": 13,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 52.5233,
+      "latency_seconds_p95_nearest_rank": 60.5624
+    },
+    "holdout/original_magr": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 70,
+      "tool_units": 80,
+      "with_observed_reference_use": 20,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 51.9507,
+      "latency_seconds_p95_nearest_rank": 57.2805
+    },
+    "holdout/v2": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 84,
+      "tool_units": 94,
+      "with_observed_reference_use": 6,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 54.0258,
+      "latency_seconds_p95_nearest_rank": 59.9184
+    }
+  },
+  "provider_calls": 0,
+  "provider_tokens": null,
+  "provider_cache_tokens": null,
+  "external_cost_usd": 0,
+  "live_business_quality": "NOT_RUN",
+  "raw_directory": ".local/lexical-candidate-0923bf0/evaluation/docs/memory-intelligence-v2/evidence/.local/lexical-task-9dc46b9",
+  "terminal_junit_sha256": "1654213eaf701e06f7a8216920ad369bc25d3462c74174aafe8066330721e480"
+}

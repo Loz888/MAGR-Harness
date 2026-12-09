@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Literal, Self
+from typing import TYPE_CHECKING, Any, Literal, Self
 from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
@@ -13,6 +13,7 @@ from pydantic import AwareDatetime, model_validator
 from mgar_v3.domain import DomainError, Model, digest
 from mgar_v3.general_agent.contracts import Identifier, Revision, Sha256, Text
 from mgar_v3.harness.tenancy import active_membership
+from mgar_v3.memory.hybrid import IndexService
 from mgar_v3.memory.model import MemoryKind
 from mgar_v3.memory.write import contains_memory_secret
 
@@ -328,6 +329,9 @@ class PersonalMemoryStore:
         include_personal: bool = False,
         query: str = "",
         limit: int = 20,
+        wait_through_revision: int | None = None,
+        timeout_seconds: float = 5,
+        trace: dict[str, Any] | None = None,
     ) -> list[PersonalMemory]:
         if (
             source_project is not None
@@ -336,6 +340,33 @@ class PersonalMemoryStore:
             or len(query) > 200
         ):
             raise DomainError("PERSONAL_MEMORY_SCOPE", "记忆检索范围无效。", 422)
+        if query.strip():
+            records, ranking = self.ranked(
+                user,
+                project=project,
+                source_project=source_project,
+                include_personal=include_personal,
+                query=query,
+                limit=limit,
+                wait_through_revision=wait_through_revision,
+                timeout_seconds=timeout_seconds,
+            )
+            if trace is not None:
+                trace.update(
+                    {
+                        k: ranking[k]
+                        for k in (
+                            "mode",
+                            "generation_id",
+                            "source_revision",
+                            "indexed_revision",
+                            "freshness",
+                            "pending_changes",
+                            "degraded_reason",
+                        )
+                    }
+                )
+            return records
         with self.engine.transaction() as conn:
             owner = self._account(conn, user)
             self._project(conn, user, project, owner)
@@ -346,8 +377,6 @@ class PersonalMemoryStore:
                 "AND (i.project_id IS NOT DISTINCT FROM %s OR "
                 "(%s AND i.project_id IS NULL) OR "
                 "(i.project_id=%s AND v.recall_policy='explicit_projects')) "
-                "AND (strpos(lower(i.subject),lower(%s))>0 OR "
-                "strpos(lower(v.content),lower(%s))>0 OR %s='') "
                 "ORDER BY v.created_at DESC,i.memory_id LIMIT %s",
                 (
                     self.tenant_id,
@@ -355,10 +384,60 @@ class PersonalMemoryStore:
                     project,
                     include_personal,
                     source_project,
-                    query,
-                    query,
-                    query,
                     limit,
                 ),
             ).fetchall()
             return [_view(row) for row in rows]
+
+    def ranked(
+        self,
+        user: UUID,
+        *,
+        project: str | None,
+        query: str,
+        limit: int,
+        source_project: str | None = None,
+        include_personal: bool = False,
+        kinds: tuple[str, ...] | None = None,
+        wait_through_revision: int | None = None,
+        timeout_seconds: float = 5,
+    ) -> tuple[list[PersonalMemory], dict[str, Any]]:
+        with self.engine.transaction() as conn:
+            owner = self._account(conn, user)
+            self._project(conn, user, project, owner)
+            self._project(conn, user, source_project, owner)
+        index = IndexService(self.engine.settings)
+        if wait_through_revision is not None:
+            index.wait(
+                wait_through_revision, timeout_seconds, ["personal", self.tenant_id, str(user)]
+            )
+        result = index.search_personal(
+            self.tenant_id, user, project, source_project, include_personal, query, limit, kinds
+        )
+        hits: list[PersonalMemory] = []
+        with self.engine.transaction() as conn:
+            owner = self._account(conn, user)
+            self._project(conn, user, project, owner)
+            self._project(conn, user, source_project, owner)
+            for hit in result["hits"]:
+                row = conn.execute(
+                    _CURRENT
+                    + "WHERE "
+                    + _OWNER
+                    + " AND i.memory_id=%s AND v.version=i.current_version AND v.version=%s "
+                    "AND v.status='active' AND (v.valid_until IS NULL OR v.valid_until>now()) "
+                    "AND (i.project_id IS NOT DISTINCT FROM %s OR (%s AND i.project_id IS NULL) "
+                    "OR (i.project_id=%s AND v.recall_policy='explicit_projects'))",
+                    (
+                        self.tenant_id,
+                        user,
+                        hit["memory_id"],
+                        hit["version"],
+                        project,
+                        include_personal,
+                        source_project,
+                    ),
+                ).fetchone()
+                if row:
+                    hits.append(_view(row))
+        return hits, result

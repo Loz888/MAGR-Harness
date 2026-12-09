@@ -1,0 +1,263 @@
+{
+  "source_commit": "9dc46b9f6bba98d293bc55f254e5caee8d1de32c",
+  "private_directory": ".local/lexical-candidate-0923bf0",
+  "requests": 1168,
+  "successes": 1120,
+  "warmups": 64,
+  "cells": 64,
+  "per_scale": {
+    "1k": {
+      "requests": 320,
+      "successes": 320,
+      "warmups": 16,
+      "generation": "967d39b5-5059-4edb-ad95-3ee42e8ef497",
+      "concurrency_50": {
+        "bm25": {
+          "requests": 50,
+          "successes": 50,
+          "successful_qps": 95.47340481062085,
+          "service_latency_ms": {
+            "p50": 367.2503390007478,
+            "p95": 416.19405900019046,
+            "p99": 433.44575700029964
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense": {
+          "requests": 50,
+          "successes": 50,
+          "successful_qps": 15.692901827796895,
+          "service_latency_ms": {
+            "p50": 1532.2979089996807,
+            "p95": 3037.5000330004696,
+            "p99": 3133.923825000238
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid": {
+          "requests": 50,
+          "successes": 50,
+          "successful_qps": 16.095699575159482,
+          "service_latency_ms": {
+            "p50": 1599.6923149996292,
+            "p95": 2932.2773960011546,
+            "p99": 3048.9324829995894
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank": {
+          "requests": 50,
+          "successes": 50,
+          "successful_qps": 4.912398268166149,
+          "service_latency_ms": {
+            "p50": 5888.138287000402,
+            "p95": 9771.174456998779,
+            "p99": 10129.499533999478
+          },
+          "failures": {},
+          "unauthorized": 0
+        }
+      },
+      "audit_sha256": "0b26869e08335aa20d622da3d84951795254a7d728192d5a70eff62f6cc8f9cc",
+      "raw_sha256": "7626abe06abb56715f4c1f0b71cddb12fb1460b605744f393731a17aec6be369"
+    },
+    "10k": {
+      "requests": 320,
+      "successes": 320,
+      "warmups": 16,
+      "generation": "b1f2eff4-d0b1-444d-8208-879c37c4b374",
+      "concurrency_50": {
+        "bm25": {
+          "requests": 50,
+          "successes": 50,
+          "successful_qps": 49.74269986605706,
+          "service_latency_ms": {
+            "p50": 744.9277649993746,
+            "p95": 895.8765940005833,
+            "p99": 921.4526599989767
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense": {
+          "requests": 50,
+          "successes": 50,
+          "successful_qps": 13.33719013573699,
+          "service_latency_ms": {
+            "p50": 1958.6154909993638,
+            "p95": 3636.4552349987207,
+            "p99": 3704.4010980007442
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid": {
+          "requests": 50,
+          "successes": 50,
+          "successful_qps": 13.18023304323843,
+          "service_latency_ms": {
+            "p50": 2072.1458840016567,
+            "p95": 3669.4668529999035,
+            "p99": 3757.4750230014615
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank": {
+          "requests": 50,
+          "successes": 50,
+          "successful_qps": 4.159128591648897,
+          "service_latency_ms": {
+            "p50": 6849.46718700121,
+            "p95": 11614.72828800106,
+            "p99": 11974.0240250012
+          },
+          "failures": {},
+          "unauthorized": 0
+        }
+      },
+      "audit_sha256": "683822589a29279d1b68e567cf97ca0c18fc12f85b2fe4672b6b086ef7e9532e",
+      "raw_sha256": "b93f5a3492b4d6fe2e7f614dfb6daf9d57c0c1c503a5d03798e29407b6ff03ab"
+    },
+    "100k": {
+      "requests": 264,
+      "successes": 264,
+      "warmups": 16,
+      "generation": "9d2ad8f5-4d85-407c-9fe4-a818c310acde",
+      "concurrency_50": {
+        "bm25": {
+          "requests": 50,
+          "successes": 50,
+          "successful_qps": 16.220615811876893,
+          "service_latency_ms": {
+            "p50": 2316.5885679991334,
+            "p95": 2945.5967960002454,
+            "p99": 2972.432815000502
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense": {
+          "requests": 50,
+          "successes": 50,
+          "successful_qps": 6.585791814608944,
+          "service_latency_ms": {
+            "p50": 6295.243259999552,
+            "p95": 7239.199929999813,
+            "p99": 7539.643963000344
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid": {
+          "requests": 50,
+          "successes": 50,
+          "successful_qps": 4.953258309005101,
+          "service_latency_ms": {
+            "p50": 8451.921765999941,
+            "p95": 9837.783013999797,
+            "p99": 10050.119641000492
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank": {
+          "requests": 50,
+          "successes": 50,
+          "successful_qps": 3.3444068834716965,
+          "service_latency_ms": {
+            "p50": 11228.871430001163,
+            "p95": 14723.152677999678,
+            "p99": 14902.152286000273
+          },
+          "failures": {},
+          "unauthorized": 0
+        }
+      },
+      "audit_sha256": "c5cb0391ac64b7856eac47711ccfe031b55389e0d8c202814cd6f1df98305289",
+      "raw_sha256": "094952f24602c712e835cc7996c3fad6b56c6443de4536f4369fe1902f856ba9"
+    },
+    "1m": {
+      "requests": 264,
+      "successes": 216,
+      "warmups": 16,
+      "generation": "0e0a9ff5-8d8a-4fed-a921-6c85c62905f0",
+      "concurrency_50": {
+        "bm25": {
+          "requests": 50,
+          "successes": 34,
+          "successful_qps": 1.116833327912423,
+          "service_latency_ms": {
+            "p50": 26350.274106000143,
+            "p95": 30317.352965999817,
+            "p99": 30338.05756700167
+          },
+          "failures": {
+            "57014": 16
+          },
+          "unauthorized": 0
+        },
+        "dense": {
+          "requests": 50,
+          "successes": 50,
+          "successful_qps": 2.646159472686619,
+          "service_latency_ms": {
+            "p50": 17941.034248000506,
+            "p95": 18739.583734000917,
+            "p99": 18849.357192000753
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid": {
+          "requests": 50,
+          "successes": 34,
+          "successful_qps": 0.8814942595994044,
+          "service_latency_ms": {
+            "p50": 36489.011170000595,
+            "p95": 38449.75359000091,
+            "p99": 38527.83468800044
+          },
+          "failures": {
+            "57014": 16
+          },
+          "unauthorized": 0
+        },
+        "hybrid_rerank": {
+          "requests": 50,
+          "successes": 34,
+          "successful_qps": 0.7946023793566781,
+          "service_latency_ms": {
+            "p50": 38090.95658899969,
+            "p95": 42341.52456999982,
+            "p99": 42741.59061899991
+          },
+          "failures": {
+            "57014": 16
+          },
+          "unauthorized": 0
+        }
+      },
+      "audit_sha256": "2ef9b936c990d8088b984fb8440360a0445b68bf7e1227d3807f2a224f9f3966",
+      "raw_sha256": "66e501ad565afaea3bd9aa144c8641f97da07e469f495cfc0f50560aa90d919e"
+    }
+  },
+  "million_failures_by_arm_and_case_language": {
+    "bm25": {
+      "symbol": 16
+    },
+    "dense": {},
+    "hybrid": {
+      "symbol": 16
+    },
+    "hybrid_rerank": {
+      "symbol": 16
+    }
+  },
+  "million_failed_distinct_cases": 16,
+  "generative_calls": 0,
+  "external_cost_usd": 0
+}

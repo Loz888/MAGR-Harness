@@ -146,9 +146,9 @@ def main() -> None:
             "mechanical_verification": "PASS",
             "duration_seconds": round(time.monotonic() - started, 3),
             "components": {
-                "embedding": "real_local_pretrained_zh_core_web_md_3.8.0",
+                "embedding": audit["knowledge_config"]["embedding_model"],
                 "retrieval": "real_pgvector_chinese_BM25_RRF",
-                "reranker": "real_local_trained_pairwise_linear",
+                "reranker": audit["knowledge_config"]["reranker_mode"],
                 "mcp": "actual_HTTP_SDK_knowledge_and_data",
                 "sql": "actual_independent_readonly_PostgreSQL_role",
                 "experts": "fixture_deterministic",

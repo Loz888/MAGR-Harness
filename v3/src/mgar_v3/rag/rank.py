@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from mgar_v3.domain import DomainError, digest
+from mgar_v3.rag.bge import BGEClient
 from mgar_v3.rag.embedding import Embedder
 from mgar_v3.rag.text import terms
 
@@ -58,7 +59,7 @@ class PairwiseRanker:
         self.weights, self.model_id, self.mode = weights, model_id, mode
 
     @classmethod
-    def fixture(cls, dimension: int = 300) -> "PairwiseRanker":
+    def fixture(cls, dimension: int = 1024) -> "PairwiseRanker":
         return cls([1, 1, 0.2, 0] + [0] * dimension, "fixture-ranker-v1", "fixture")
 
     @classmethod
@@ -83,12 +84,18 @@ class PairwiseRanker:
         return sum(w * x for w, x in zip(self.weights, values, strict=True))
 
 
-def train(pairs: list[dict[str, str]], embedder: Embedder, output: Path) -> dict[str, Any]:
+def train(
+    pairs: list[dict[str, str]], embedder: Embedder | BGEClient, output: Path
+) -> dict[str, Any]:
     if not 8 <= len(pairs) <= 256:
         raise DomainError("RANK_TRAINING_BOUND", "Training needs 8 to 256 independent pairs")
     training = []
     for pair in pairs:
-        q, p, n = embedder.embed([pair["query"], pair["positive"], pair["negative"]])
+        if isinstance(embedder, BGEClient):
+            (q,) = embedder.encode_queries([pair["query"]]).vectors
+            p, n = embedder.encode_documents([pair["positive"], pair["negative"]]).vectors
+        else:
+            q, p, n = embedder.embed([pair["query"], pair["positive"], pair["negative"]])
         pos = features(pair["query"], pair["positive"], q, p)
         neg = features(pair["query"], pair["negative"], q, n)
         training.append([a - b for a, b in zip(pos, neg, strict=True)])

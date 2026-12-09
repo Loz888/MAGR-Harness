@@ -51,10 +51,22 @@ class WorkingDetail(Model):
 
 class EpisodicDetail(Model):
     kind: Literal["episodic"] = "episodic"
-    ticket_id: UUID
-    run_id: UUID
+    ticket_id: UUID | None = None
+    run_id: UUID | None = None
+    general_task_id: UUID | None = None
+    general_revision: int | None = Field(default=None, ge=1)
     event_kind: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$")]
     occurred_at: datetime
+
+    @model_validator(mode="after")
+    def one_task_identity(self) -> EpisodicDetail:
+        run_pair = (self.ticket_id is not None, self.run_id is not None)
+        general_pair = (self.general_task_id is not None, self.general_revision is not None)
+        if (run_pair,general_pair) not in (
+            ((True, True), (False, False)), ((False, False), (True, True))
+        ):
+            raise ValueError("Episode requires one complete source identity")
+        return self
 
 
 class SemanticDetail(Model):

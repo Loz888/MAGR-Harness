@@ -10,6 +10,7 @@ from typing import Any, Protocol, TypeVar, cast
 from uuid import UUID
 
 import httpx
+import psycopg
 from pydantic import ValidationError
 
 from mgar_v3.context.policy import ContextPolicy, message_input_bound
@@ -226,6 +227,31 @@ class DeepSeekAnalysisModel:
             if callable(recorder):
                 recorder(run_id, epoch, kind, **data)
 
+        def filter_references() -> None:
+            check = getattr(ledger, "inspect_memory_request", None)
+            if not callable(check):
+                return
+            try:
+                check(run_id, {"messages": messages})
+            except (DomainError, psycopg.Error, OSError) as exc:
+                if isinstance(exc, DomainError) and exc.code not in {
+                    "MEMORY_SOURCE_REVOKED", "MEMORY_FAMILY_UNKNOWN",
+                }:
+                    raise
+                current = json.loads(messages[1]["content"])
+                for section in (
+                    "relevant_memories", "prior_experience", "known_failures", "confirmed_facts",
+                ):
+                    current.pop(section, None)
+                current.pop("memory_recall", None)
+                messages[1] = {
+                    "role": "user",
+                    "content": json.dumps(current, ensure_ascii=False, separators=(",", ":")),
+                }
+                emit("memory_context_unavailable", reason=(
+                    exc.code if isinstance(exc, DomainError) else type(exc).__name__
+                ))
+
         for attempt in range(3):
             attempt_key = step_key + ":retry" * attempt
             existing = ledger.repository_model_result(
@@ -234,6 +260,10 @@ class DeepSeekAnalysisModel:
             if existing is not None:
                 return existing
             deadline_check()
+            inspect_memory = getattr(ledger, "inspect_memory_request", None)
+            has_references = payload.get("relevant_memories") or payload.get("known_failures")
+            if has_references:
+                filter_references()
             input_bound = message_input_bound(messages)
             maximum_output = self.config.max_output_tokens
             spec_reader = getattr(ledger, "spec", None)
@@ -271,7 +301,8 @@ class DeepSeekAnalysisModel:
                 "messages": messages,
                 **deepseek_request_options(),
             }
-            ledger.record_model_input(run_id, epoch, attempt_key, body)
+            if not has_references:
+                ledger.record_model_input(run_id, epoch, attempt_key, body)
             for waiting in range(13):
                 try:
                     self.rate_limit(
@@ -321,6 +352,11 @@ class DeepSeekAnalysisModel:
                     emit("answer_delta", step_key=step, field=field, text=text, offset=offset)
 
                 relay = PreviewRelay(send_preview)
+                if has_references:
+                    # Revocation may have happened during rate limiting or reservation.
+                    # The existing upper bound covers the smaller request.
+                    filter_references()
+                    ledger.record_model_input(run_id, epoch, attempt_key, body)
                 requested = True
                 with client.stream(
                     "POST", "https://api.deepseek.com/v1/chat/completions", json=body,
@@ -328,6 +364,8 @@ class DeepSeekAnalysisModel:
                 ) as response:
                     response_opened = True
                     status = response.status_code
+                    if callable(inspect_memory):
+                        inspect_memory(run_id, body, call=call_id)
                     if not response.is_success:
                         if status in {400, 401, 403, 404, 422, 429}:
                             cost = 0  # Definitive rejection before model generation.
@@ -416,7 +454,8 @@ class DeepSeekAnalysisModel:
                             messages[1] = {
                                 "role": "user",
                                 "content": json.dumps(
-                                    _retry_payload(payload), ensure_ascii=False,
+                                    _retry_payload(json.loads(messages[1]["content"])),
+                                    ensure_ascii=False,
                                     separators=(",", ":"),
                                 ),
                             }
@@ -439,6 +478,8 @@ class DeepSeekAnalysisModel:
                             "MODEL_OUTPUT_TRUNCATED", "Provider reached the output token limit"
                         )
                     raise DomainError("MODEL_INVALID_RESPONSE", "Output failed schema validation")
+                if callable(inspect_memory):
+                    inspect_memory(run_id, body, call=call_id, decision=result)
                 accepted_result = result
                 return result
             except (httpx.ConnectError, httpx.ConnectTimeout):

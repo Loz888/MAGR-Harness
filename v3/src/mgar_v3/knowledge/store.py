@@ -6,16 +6,17 @@ import threading
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID, uuid4, uuid5
 
+import psycopg
 from psycopg.types.json import Jsonb
 from redis import Redis
 from redis.exceptions import RedisError
 
 from mgar_v3.domain import DomainError, digest
+from mgar_v3.rag.bge import BGEClient
 from mgar_v3.rag.domain import ACLUpdate, Search, Upload
-from mgar_v3.rag.embedding import Embedder, FixtureEmbedding, SpacyEmbedding, normalize
+from mgar_v3.rag.embedding import Embedder, FixtureEmbedding, normalize
 from mgar_v3.rag.rank import PairwiseRanker, bm25, features, rrf
 from mgar_v3.rag.text import frequencies, parse, terms
-from mgar_v3.settings import ROOT
 
 if TYPE_CHECKING:
     from mgar_v3.coordination.engine import Engine, Row
@@ -29,7 +30,7 @@ class Knowledge:
     def __init__(self, engine: "Engine"):
         self.engine = engine
         self._backend_lock = threading.Lock()
-        self.embedder: Embedder | None = None
+        self.embedder: Embedder | BGEClient | None = None
         self.ranker: PairwiseRanker | None = None
 
     def actor(self, actor: str | None = None) -> str:
@@ -38,33 +39,34 @@ class Knowledge:
             raise DomainError("ACTOR_DENIED", "Knowledge actor is no longer authorized", 403)
         return value
 
-    def backend(self) -> tuple[Embedder, PairwiseRanker]:
+    def backend(self) -> tuple[Embedder | BGEClient, PairwiseRanker | None]:
         with self._backend_lock:
             if self.embedder is None:
                 self.embedder = (
-                    SpacyEmbedding()
+                    BGEClient(self.engine.settings)
                     if self.engine.settings.rag_mode == "local"
                     else FixtureEmbedding()
                 )
-            if self.ranker is None:
-                self.ranker = (
-                    PairwiseRanker.load(ROOT / ".local/models/reranker-linear.json", self.embedder)
-                    if self.embedder.mode != "fixture"
-                    else PairwiseRanker.fixture(self.embedder.dimension)
-                )
+            if self.ranker is None and self.embedder.mode == "fixture":
+                self.ranker = PairwiseRanker.fixture(self.embedder.dimension)
             return self.embedder, self.ranker
 
     def config(self) -> dict[str, Any]:
         embedder, ranker = self.backend()
         return {
+            **(
+                {"embedding_signature": embedder.signature}
+                if isinstance(embedder, (BGEClient, FixtureEmbedding))
+                else {}
+            ),
             "embedding_model": embedder.model_id,
             "embedding_mode": embedder.mode,
             "dimension": embedder.dimension,
             "normalization": "l2",
             "distance": "cosine",
             "tokenizer": "jieba-0.42.1:hmm-off:identifiers-v1",
-            "reranker": ranker.model_id,
-            "reranker_mode": ranker.mode,
+            "reranker": ranker.model_id if ranker else "none",
+            "reranker_mode": ranker.mode if ranker else "disabled",
             "rrf_k": 60,
             "parser": "r4-text-v1",
         }
@@ -209,6 +211,23 @@ class Knowledge:
                 (self.engine.settings.project_id, actor),
             ).fetchall()
 
+    def _document_vectors(
+        self,
+        embedder: Embedder | BGEClient,
+        chunks: list["Row"],
+    ) -> list[list[float]]:
+        if not chunks:
+            return []
+        texts = []
+        for chunk in chunks:
+            content = self.engine.artifacts.read(chunk["content_hash"])
+            if content != chunk["text_content"].encode():
+                raise DomainError("KNOWLEDGE_SOURCE_MISMATCH", "Index projection differs from CAS")
+            texts.append(content.decode())
+        if isinstance(embedder, BGEClient):
+            return embedder.encode_documents(texts).vectors
+        return embedder.embed(texts)
+
     def index(self, job_id: UUID) -> UUID:
         with self.engine.transaction() as conn:
             job = conn.execute(
@@ -277,7 +296,7 @@ class Knowledge:
                 )
             if len(chunks) + len(previous) > 1024:
                 raise DomainError("SNAPSHOT_SIZE_LIMIT", "Snapshot exceeds 1024 chunks")
-            vectors = embedder.embed([c["text_content"] for c in chunks])
+            vectors = self._document_vectors(embedder, chunks)
             if len(vectors) != len(chunks):
                 raise DomainError("EMBEDDING_COUNT", "Embedding result count differs")
             for item, vector in zip(chunks, vectors, strict=True):
@@ -292,7 +311,7 @@ class Knowledge:
                 reused = (
                     [json.loads(c["vector_text"]) for c in previous]
                     if reuse
-                    else embedder.embed([c["text_content"] for c in previous])
+                    else self._document_vectors(embedder, previous)
                 )
                 for c, v in zip(previous, reused, strict=True):
                     c["vector"] = normalize(v, embedder.dimension)
@@ -404,7 +423,7 @@ class Knowledge:
         with self.engine.transaction() as conn:
             snapshot = conn.execute(
                 "SELECT * FROM knowledge.snapshots WHERE snapshot_id=%s AND project_id=%s "
-                "AND repository=%s AND actor=%s",
+                "AND repository=%s AND actor=%s FOR SHARE",
                 (snapshot_id, s.project_id, s.repository.lower(), actor),
             ).fetchone()
             if not snapshot:
@@ -451,6 +470,25 @@ class Knowledge:
             raise DomainError(
                 "KNOWLEDGE_NOT_INDEXED", "No searchable knowledge snapshot is active", 409
             )
+        # Hold a session read lease across encoding, cache lookup and final ACL validation.
+        # Autocommit leaves no database transaction open during model inference.
+        with psycopg.connect(
+            self.engine.settings.database_url.get_secret_value(), autocommit=True
+        ) as lease:
+            lease.execute(
+                "SELECT pg_advisory_lock_shared(hashtextextended(%s, 0))",
+                (f"knowledge-snapshot:{snapshot_id}",),
+            )
+            return self._search_snapshot(request, actor, snapshot_id, run_id, benchmark_no_reranker)
+
+    def _search_snapshot(
+        self,
+        request: Search,
+        actor: str,
+        snapshot_id: UUID,
+        run_id: UUID | None,
+        benchmark_no_reranker: bool,
+    ) -> dict[str, Any]:
         snapshot, rows, scope = self.eligible(snapshot_id, actor)
         embedder, ranker = self.backend()
         if snapshot["config_hash"] != digest(self.config()):
@@ -503,7 +541,11 @@ class Knowledge:
         except (RedisError, OSError, ValueError, KeyError, TypeError):
             cache_state = "unavailable"
         if cached is None:
-            qvec = embedder.embed([request.query])[0]
+            qvec = (
+                embedder.encode_queries([request.query]).vectors[0]
+                if isinstance(embedder, BGEClient)
+                else embedder.embed([request.query])[0]
+            )
             with self.engine.transaction() as conn:
                 # MATERIALIZED enforces authorization/snapshot filtering before vector distance.
                 vector = conn.execute(
@@ -522,11 +564,15 @@ class Knowledge:
                         request.candidate_k,
                     ),
                 ).fetchall()
-                all_vectors = conn.execute(
-                    "SELECT chunk_id,embedding::text AS vector_text FROM knowledge.snapshot_chunks "
-                    "WHERE snapshot_id=%s AND chunk_id=ANY(%s)",
-                    (snapshot_id, [r["chunk_id"] for r in rows]),
-                ).fetchall()
+                all_vectors = (
+                    conn.execute(
+                        "SELECT chunk_id,embedding::text AS vector_text "
+                        "FROM knowledge.snapshot_chunks WHERE snapshot_id=%s AND chunk_id=ANY(%s)",
+                        (snapshot_id, [r["chunk_id"] for r in rows]),
+                    ).fetchall()
+                    if ranker and not benchmark_no_reranker
+                    else []
+                )
             vectors = {str(r["chunk_id"]): json.loads(r["vector_text"]) for r in all_vectors}
             vector_scores = [(str(r["chunk_id"]), float(r["similarity"])) for r in vector]
             lexical = bm25(request.query, rows)[: request.candidate_k]
@@ -536,7 +582,7 @@ class Knowledge:
                 row = by_id[chunk_id]
                 score = (
                     fused_score
-                    if benchmark_no_reranker
+                    if benchmark_no_reranker or ranker is None
                     else ranker.score(
                         features(request.query, row["text_content"], qvec, vectors[chunk_id])
                     )
@@ -585,7 +631,9 @@ class Knowledge:
                 "snapshot_id": str(snapshot_id),
                 "observed_at": snapshot["created_at"].isoformat(),
                 "embedding_mode": embedder.mode,
-                "reranker_mode": "benchmark_disabled" if benchmark_no_reranker else ranker.mode,
+                "reranker_mode": "benchmark_disabled"
+                if benchmark_no_reranker
+                else (ranker.mode if ranker else "disabled"),
                 "vector_ranking": vector_scores,
                 "bm25_ranking": lexical,
             }

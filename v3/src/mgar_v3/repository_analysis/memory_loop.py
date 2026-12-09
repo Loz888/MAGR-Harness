@@ -12,16 +12,14 @@ the agent's capabilities.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import re
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, cast
 from uuid import UUID
 
 from pydantic import Field
 
+from mgar_v3.context.compactor import Observation
 from mgar_v3.domain import DomainError, Model
 from mgar_v3.memory import (
     EpisodicDetail,
@@ -29,17 +27,13 @@ from mgar_v3.memory import (
     MemoryRecord,
     MemoryRetriever,
     MemoryStore,
-    MemoryWriter,
     ProceduralDetail,
     SemanticDetail,
     WorkingDetail,
-    execution_candidate,
 )
-from mgar_v3.memory.model import MemoryDraft
 from mgar_v3.repository_analysis.domain import AnalysisSpec
 from mgar_v3.settings import Settings
 
-_WORKING_TTL = timedelta(hours=2)
 _SUMMARY_LIMIT = 600
 _PLAN_HINT_LIMIT = 3
 _INJECTION = re.compile(
@@ -67,9 +61,11 @@ class MemoryAdvisory(Model):
 
     memory_id: str
     memory_kind: str
+    retrieval_event: str | None = None
     subject_key: str
     commit: str | None = None
     version_status: str
+    source_version: int | None = None
     requires_reverification: bool
     downweighted: bool
     confidence: float
@@ -91,6 +87,7 @@ class TaskMemory(Model):
     query: str
     commit: str
     retrieval_mode: str
+    retrieval_trace: dict[str, Any] = Field(default_factory=dict)
     follow_up: bool = False
     advisories: list[MemoryAdvisory] = Field(default_factory=list)
     plan_hints: list[str] = Field(default_factory=list)
@@ -99,15 +96,10 @@ class TaskMemory(Model):
 
 
 class MemoryWriteResult(Model):
-    status: Literal["confirmed", "requires_confirmation", "rejected", "skipped"]
+    status: Literal["queued", "confirmed", "requires_confirmation", "rejected", "skipped"]
     candidate_id: str | None = None
     memory_id: str | None = None
     issues: list[str] = Field(default_factory=list)
-
-
-def _subject_key(spec: AnalysisSpec) -> str:
-    slug = re.sub(r"[^A-Za-z0-9]+", "-", spec.task.lower()).strip("-")[:48] or "task"
-    return f"investigation:{slug}:{spec.commit[:12]}"
 
 
 class AnalysisMemory:
@@ -116,14 +108,10 @@ class AnalysisMemory:
     def __init__(self, settings: Settings, *, engine: Any | None = None):
         self.settings = settings
         self.engine = engine
-        self._views: dict[
-            str, tuple[Settings, MemoryStore, MemoryRetriever, MemoryWriter]
-        ] = {}
+        self._views: dict[str, tuple[Settings, MemoryStore, MemoryRetriever]] = {}
 
     # -- scope -----------------------------------------------------------
-    def _view(
-        self, spec: AnalysisSpec
-    ) -> tuple[Settings, MemoryStore, MemoryRetriever, MemoryWriter]:
+    def _view(self, spec: AnalysisSpec) -> tuple[Settings, MemoryStore, MemoryRetriever]:
         repository = spec.repository.lower()
         cached = self._views.get(repository)
         if cached is not None:
@@ -132,41 +120,54 @@ class AnalysisMemory:
         if self.settings.repository.lower() != repository:
             scoped = self.settings.model_copy(update={"repository": repository})
         store = MemoryStore(scoped)
-        view = (scoped, store, MemoryRetriever(scoped, store), MemoryWriter(scoped, store))
+        view = (scoped, store, MemoryRetriever(scoped, store, engine=self.engine))
         self._views[repository] = view
         return view
 
     # -- task start / planning -------------------------------------------
     def recall_task(self, spec: AnalysisSpec, *, top_k: int = 6) -> TaskMemory:
-        _, store, retriever, _ = self._view(spec)
-        query = spec.task.strip()
-        results = []
+        _, store, retriever = self._view(spec)
+        query = spec.task.strip()[:2000]
+        if not self.settings.memory_intelligence_enabled:
+            return TaskMemory(query=query, commit=spec.commit, retrieval_mode="disabled")
+        if spec.parent_run_id is not None and self.engine is not None:
+            with self.engine.transaction() as conn:
+                parent = conn.execute(
+                    "SELECT left(p.task,640) task FROM app.repo_analysis_runs a "
+                    "JOIN app.repo_analysis_runs p ON p.run_id=a.parent_run_id "
+                    "JOIN app.runs r ON r.run_id=a.run_id JOIN app.runs pr ON pr.run_id=p.run_id "
+                    "JOIN app.tickets t ON t.ticket_id=r.ticket_id "
+                    "JOIN app.tickets pt ON pt.ticket_id=pr.ticket_id "
+                    "WHERE t.thread_id=pt.thread_id AND a.run_id=%s AND p.run_id=%s AND "
+                    "a.repository=p.repository AND a.resolved_commit=p.resolved_commit "
+                    "AND a.execution_mode=p.execution_mode",
+                    (spec.run_id, spec.parent_run_id),
+                ).fetchone()
+            if parent:
+                query = (query[:1350] + " " + parent["task"]).strip()
         try:
-            results.append(
-                retriever.search_memory(query, commit=spec.commit, top_k=top_k * 2)
+            result = retriever.search_memory(
+                query, commit=spec.commit, current_only=True, execution_mode=spec.execution_mode,
+                top_k=min(32, top_k * 2)
             )
-        except DomainError:
-            pass
-        try:
-            results.append(retriever.get_repository_knowledge(spec.commit, top_k=16))
-        except DomainError:
-            pass
-        merged: dict[str, MemoryHit] = {}
-        modes: list[str] = []
-        for result in results:
-            modes.append(result.retrieval_mode)
-            for hit in result.hits:
-                key = str(hit.memory_id)
-                previous = merged.get(key)
-                if previous is None or hit.score >= previous.score:
-                    merged[key] = hit
+        except DomainError as exc:
+            return TaskMemory(
+                query=query,
+                commit=spec.commit,
+                retrieval_mode="unavailable",
+                retrieval_trace={"reason": exc.code},
+                follow_up=spec.parent_run_id is not None,
+            )
+        events = self._record_hits(spec, query, result.hits, result.trace)
         advisories: list[MemoryAdvisory] = []
         excluded: list[ExcludedMemory] = []
-        for hit in merged.values():
-            if hit.memory_kind == "working":
+        for hit in result.hits:
+            if hit.memory_kind == "working" or (
+                self.engine is not None and hit.memory_id not in events
+            ):
                 continue
             try:
-                record = store.get(hit.memory_id)
+                record = hit.record or store.get(hit.memory_id)
             except DomainError:
                 excluded.append(
                     ExcludedMemory(
@@ -186,7 +187,7 @@ class AnalysisMemory:
                     )
                 )
                 continue
-            advisories.append(self._advisory(hit, record))
+            advisories.append(self._advisory(hit, record, events.get(hit.memory_id)))
         advisories.sort(key=lambda item: (item.downweighted, -item.score, item.subject_key))
         advisories = advisories[:top_k]
         hints = [
@@ -208,7 +209,8 @@ class AnalysisMemory:
         return TaskMemory(
             query=query,
             commit=spec.commit,
-            retrieval_mode="+".join(dict.fromkeys(modes)) or "none",
+            retrieval_mode=result.retrieval_mode,
+            retrieval_trace=result.trace,
             follow_up=spec.parent_run_id is not None,
             advisories=advisories,
             plan_hints=hints,
@@ -219,98 +221,64 @@ class AnalysisMemory:
     def recall_failures(
         self, spec: AnalysisSpec, *, error_code: str, tool: str, top_k: int = 3
     ) -> list[MemoryAdvisory]:
-        _, store, retriever, _ = self._view(spec)
-        results = []
-        try:
-            results.append(
-                retriever.search_memory(
-                    f"{error_code} {tool} failure", commit=spec.commit, top_k=top_k * 3
-                )
-            )
-        except DomainError:
-            pass
-        try:
-            results.append(retriever.get_repository_knowledge(spec.commit, top_k=32))
-        except DomainError:
-            pass
+        if not self.settings.memory_intelligence_enabled:
+            return []
+        _, store, retriever = self._view(spec)
+        query = f"{error_code} {tool} failure"
+        result = retriever.search_memory(
+            query, commit=spec.commit, current_only=True, execution_mode=spec.execution_mode,
+                top_k=min(32, top_k * 3)
+        )
+        events = self._record_hits(spec, query, result.hits, result.trace)
         advisories: list[MemoryAdvisory] = []
-        seen: set[str] = set()
-        for result in results:
-            for hit in result.hits:
-                if hit.memory_kind == "working" or str(hit.memory_id) in seen:
-                    continue
-                try:
-                    record = store.get(hit.memory_id)
-                except DomainError:
-                    continue
-                if self._exclusion(hit, record) is not None:
-                    continue
-                text = self._content(record)
-                haystack = f"{record.subject_key} {text}".lower()
-                if error_code.lower() not in haystack and "fail" not in haystack:
-                    continue
-                seen.add(str(hit.memory_id))
-                advisories.append(self._advisory(hit, record))
+        for hit in result.hits:
+            if self.engine is not None and hit.memory_id not in events:
+                continue
+            try:
+                record = hit.record or store.get(hit.memory_id)
+            except DomainError:
+                continue
+            if self._exclusion(hit, record) is not None:
+                continue
+            text = self._content(record)
+            haystack = f"{record.subject_key} {text}".lower()
+            if error_code.lower() in haystack or "fail" in haystack:
+                advisories.append(self._advisory(hit, record, events.get(hit.memory_id)))
                 if len(advisories) >= top_k:
-                    return advisories
+                    break
         return advisories
 
-    # -- working memory --------------------------------------------------
-    def record_working(
-        self, spec: AnalysisSpec, observations: Sequence[dict[str, Any]]
-    ) -> MemoryRecord | None:
-        if not observations:
-            return None
-        scoped, store, _, _ = self._view(spec)
-        payload = {
-            "run_id": str(spec.run_id),
-            "commit": spec.commit,
-            "observations": [
-                {
-                    "tool": str(item.get("tool") or ""),
-                    "reference": str(item.get("reference") or ""),
-                    "evidence_id": item.get("evidence_id"),
-                    "error_code": item.get("error_code"),
+    def _record_hits(
+        self, spec: AnalysisSpec, query: str, hits: list[MemoryHit], trace: dict[str, Any]
+    ) -> dict[UUID, str]:
+        if self.engine is not None and hits:
+            from mgar_v3.memory.usage import retrieved
+
+            refs = {
+                hit.memory_id: {
+                    "generation": trace["generation_id"],
+                    "version": hit.source_version,
+                    "ordinal": hit.chunk_ordinal,
+                    "chunk_hash": hit.content_hash,
+                    "source_revision": trace["source_revision"],
+                    "indexed_revision": trace["indexed_revision"],
+                    "context_token_limit": trace.get("planner", {}).get("context_tokens"),
+                    "actual_mode": trace.get("actual_mode"),
+                    "lexical_rank": hit.lexical_rank,
+                    "dense_rank": hit.dense_rank,
                 }
-                for item in observations[-20:]
-            ],
-        }
-        text = json.dumps(payload, ensure_ascii=False, sort_keys=True)[:4000]
-        summary_hash = self._artifact(text)
-        evidence_ids = [
-            UUID(str(item["evidence_id"]))
-            for item in observations
-            if item.get("evidence_id")
-        ]
-        draft = MemoryDraft(
-            project_id=scoped.project_id,
-            repository=spec.repository,
-            commit=spec.commit,
-            actor=scoped.local_actor,
-            memory_kind="working",
-            scope="commit",
-            subject_key=f"run:{spec.run_id}",
-            summary_hash=summary_hash,
-            evidence_ids=list(dict.fromkeys(evidence_ids))[:64],
-            confidence=0.5,
-            verification_status="supported",
-            detail=WorkingDetail(
-                run_id=spec.run_id,
-                expires_at=datetime.now(UTC) + _WORKING_TTL,
-            ),
-        )
-        try:
-            current = store.current(
-                memory_kind="working",
-                scope="commit",
-                subject_key=draft.subject_key,
-                commit=spec.commit,
-            )
-            if current is not None:
-                return store.supersede(current.memory_id, draft)
-            return store.create(draft)
-        except DomainError:
-            return None
+                for hit in hits
+            }
+            return retrieved(self.settings, spec.run_id, refs, query, engine=self.engine)
+        return {}
+
+    # -- working memory --------------------------------------------------
+    @staticmethod
+    def record_working(
+        spec: AnalysisSpec, observations: Sequence[dict[str, Any]]
+    ) -> list[Observation]:
+        """Build the request-local view from this run's checkpointed observations."""
+        return [Observation.from_mapping(item) for item in observations]
 
     # -- verification ----------------------------------------------------
     def after_verification(
@@ -323,61 +291,18 @@ class AnalysisMemory:
         conclusion: str,
         artifact_hashes: Sequence[str] = (),
     ) -> MemoryWriteResult:
-        scoped, _, _, writer = self._view(spec)
-        if report_hash is None:
-            return MemoryWriteResult(status="skipped", issues=["REPORT_HASH_MISSING"])
-        compact = " ".join(conclusion.split())[:800]
-        summary = (
-            f"task={spec.task[:600]} | outcome={'success' if passed else 'failure'} "
-            f"| commit={spec.commit} | conclusion={compact}"
-        )[:2000]
-        summary_hash = self._artifact(summary)
-        evidence = list(dict.fromkeys(evidence_ids))[:32]
-        artifacts = list(dict.fromkeys([report_hash, *artifact_hashes]))[:8]
-        candidate = execution_candidate(
-            trigger="investigation_completed",
-            outcome="success" if passed else "failure",
-            project_id=scoped.project_id,
-            repository=spec.repository,
-            actor=scoped.local_actor,
-            subject_key=_subject_key(spec),
-            summary=summary,
-            summary_hash=summary_hash,
-            ticket_id=spec.ticket_id,
-            run_id=spec.run_id,
-            occurred_at=datetime.now(UTC),
-            evidence_ids=evidence,
-            artifact_hashes=artifacts,
-            confidence=0.9 if passed and evidence else 0.6,
-            verification_status="verified" if evidence else "supported",
-            provenance="mechanical" if evidence else "agent_reported",
-            commit=spec.commit,
-            scope="commit",
-        )
-        validation = writer.validate(candidate, actor=scoped.local_actor)
-        if not validation.accepted:
-            return MemoryWriteResult(
-                status="rejected",
-                candidate_id=validation.candidate_id,
-                issues=sorted({issue.code for issue in validation.issues}),
-            )
-        if validation.requires_confirmation:
-            return MemoryWriteResult(
-                status="requires_confirmation", candidate_id=validation.candidate_id
-            )
-        try:
-            record = writer.write(candidate, actor=scoped.local_actor)
-        except DomainError as exc:
-            return MemoryWriteResult(
-                status="rejected",
-                candidate_id=validation.candidate_id,
-                issues=[exc.code],
-            )
-        return MemoryWriteResult(
-            status="confirmed",
-            candidate_id=validation.candidate_id,
-            memory_id=str(record.memory_id),
-        )
+        if self.engine is None or report_hash is None:
+            return MemoryWriteResult(status="skipped", issues=["NO_VERDICT_RECEIPT"])
+        with self.engine.transaction() as conn:
+            job = conn.execute(
+                "SELECT job_id FROM knowledge.memory_jobs JOIN knowledge.memory_source_events "
+                "USING(source_event_id) WHERE run_id=%s AND report_hash=%s AND "
+                "source_type='verdict'",
+                (spec.run_id, report_hash),
+            ).fetchone()
+        if job is None:
+            return MemoryWriteResult(status="skipped", issues=["NO_VERDICT_RECEIPT"])
+        return MemoryWriteResult(status="queued", candidate_id=str(job["job_id"]))
 
     # -- filtering and rendering -----------------------------------------
     def _exclusion(self, hit: MemoryHit, record: MemoryRecord) -> str | None:
@@ -385,24 +310,26 @@ class AnalysisMemory:
             return "DISPUTED_EVIDENCE"
         if hit.verification_status == "unverified":
             return "UNVERIFIED"
-        text = self._content(record)
+        text = self._content(record) + "\n" + hit.snippet
         if _INJECTION.search(text) or _INJECTION.search(record.subject_key):
             return "PROMPT_INJECTION"
         if _AUTHORITY.search(text) or _AUTHORITY.search(record.subject_key):
             return "AUTHORITY_CLAIM"
         return None
 
-    def _advisory(self, hit: MemoryHit, record: MemoryRecord) -> MemoryAdvisory:
+    def _advisory(self, hit: MemoryHit, record: MemoryRecord, event: str | None) -> MemoryAdvisory:
         downweighted = hit.requires_reverification or hit.version_status in {
             "historical",
             "stale",
         }
         return MemoryAdvisory(
             memory_id=str(record.memory_id),
+            retrieval_event=event,
             memory_kind=record.memory_kind,
             subject_key=record.subject_key,
             commit=record.commit,
             version_status=hit.version_status,
+            source_version=hit.source_version,
             requires_reverification=hit.requires_reverification,
             downweighted=downweighted,
             confidence=record.confidence,
@@ -410,7 +337,7 @@ class AnalysisMemory:
             evidence_ids=[str(item) for item in record.evidence_ids],
             artifact_hashes=[str(item) for item in record.artifact_hashes],
             source_uris=list(hit.source_uris),
-            text=self._content(record),
+            text=(hit.snippet or self._content(record))[:600],
         )
 
     def _content(self, record: MemoryRecord) -> str:
@@ -421,9 +348,7 @@ class AnalysisMemory:
         if isinstance(detail, EpisodicDetail):
             return f"{detail.event_kind} at {detail.occurred_at.isoformat()}"
         if isinstance(detail, SemanticDetail):
-            return f"{detail.subject} {detail.predicate}: {detail.object_value}"[
-                :_SUMMARY_LIMIT
-            ]
+            return f"{detail.subject} {detail.predicate}: {detail.object_value}"[:_SUMMARY_LIMIT]
         if isinstance(detail, ProceduralDetail):
             return (
                 f"{detail.task_key} succeeded {detail.success_count} times and "
@@ -441,19 +366,6 @@ class AnalysisMemory:
         except (DomainError, OSError):
             return None
         return cast(bytes, data).decode("utf-8", "replace").strip()
-
-    def _artifact(self, text: str) -> str:
-        data = text.encode()
-        if self.engine is None:
-            return hashlib.sha256(data).hexdigest()
-        content_hash = cast(str, self.engine.artifacts.put(data))
-        with self.engine.transaction() as conn:
-            conn.execute(
-                "INSERT INTO app.artifacts(content_hash,byte_count) VALUES (%s,%s) "
-                "ON CONFLICT DO NOTHING",
-                (content_hash, len(data)),
-            )
-        return content_hash
 
 
 __all__ = [

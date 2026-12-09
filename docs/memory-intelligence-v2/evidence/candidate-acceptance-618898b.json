@@ -1,0 +1,38 @@
+{
+  "product_source_commit": "1af6fb554af5acc7c1dfae68b51e5ad205418806",
+  "test_and_controlled_execution_commit": "618898b052398aab338899a13b10734423b64082",
+  "taskbook_sha256": "ae8906984478b828ddd21889febf70fe65a52137cb1bb3e1df65331ccf14d416",
+  "branch": "experiment/memory-intelligence-v2",
+  "overall": "FAIL",
+  "gates": {
+    "G1_registered_engineering": "PASS",
+    "whole_repository_regression": "PASS",
+    "lint_and_typecheck": "PASS",
+    "G2_local_BGE_and_reranker": "PASS",
+    "G3_live_generation": "NOT_RUN",
+    "G4_retrieval_quality_all_scales": "FAIL",
+    "G4_capacity_all_requested_modes": "FAIL",
+    "G4_controlled_tasks": "PASS",
+    "G4_live_task_effect": "NOT_RUN",
+    "isolated_migration_rehearsal": "PASS",
+    "G5_business_database": "BLOCKED"
+  },
+  "external_generative_calls": 0,
+  "external_cost_usd": 0,
+  "provider_token_counts": null,
+  "raw_roots": [
+    ".local/dense-scope-ef3cff9/",
+    ".local/full-regression/20261209T020514Z-dense-query-1af6fb5/"
+  ],
+  "public_receipts_sha256": {
+    "dense-candidate-checks-1af6fb5.json": "1a971c2476d025ee1fcff3bbbdc24f49223c37282878c9457fa16a1ad23abb27",
+    "dense-capacity-1af6fb5.json": "741bf0cefc995e53cc398ceb2fcc859f56c7cf88441ae667898398336a355f0c",
+    "retrieval-replay-1af6fb5.json": "15ec1b41d3d541cb2827b75adc9f8878dca7335ff116f101800a00bd77088146",
+    "full-regression-618898b.json": "574add6c8470ef9e437f453c7a782a5513d1d574cef2bf8103e57cdba51b76e9",
+    "registered-engineering-618898b.json": "b4fc53702444677a95c0e3d3a9b42b048014d201d9c841a8c21ffcaed146f2bd",
+    "migration-rehearsal-618898b.json": "f9e60225816ed2fb419cd200aa7fb72f8c1725e1c8d1e0a78fac0059ff07220e",
+    "paired-task-strategies-618898b.json": "f0f90c3aeef8e7f3497275b9ef98d7495aaa708f6b52ba5b0f5f329676d6342e",
+    "paired-service-lifecycle-618898b.json": "411896d41b18b479ecde5bad378f60c07203cd15f509785d245f2e5e0b46e65d",
+    "bm25-development-waves-1af6fb5.json": "0e6fcb7ad06dc7f8585bb973f98c7bd3ba4e98ebbe90a866f011c8d8ff546e3f"
+  }
+}

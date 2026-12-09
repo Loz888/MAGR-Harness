@@ -357,7 +357,8 @@ class CommandSession:
                 "HARNESS_PROCESS_OBSERVATION_INVALID", "OS receipt invalid", 409
             ) from exc
 
-    def signal_service(self, handle_id: str) -> None:
+    def signal_service(self, handle_id: str) -> tuple[float, str]:
+        """Return the start of the signal request on the monotonic and audit clocks."""
         with self._lock:
             record = self._record(handle_id)
             self.assert_authority(handle_id)
@@ -367,7 +368,12 @@ class CommandSession:
                 raise DomainError(
                     "HARNESS_CONTROL_SESSION_REQUIRED", "Not a supervised handle", 409
                 )
-            self.broker._docker(["kill", "--signal=SIGTERM", record.launched.name])
+            started = time.monotonic()
+            sent_at = datetime.now(UTC).isoformat()
+            response = self.broker._docker(["kill", "--signal=SIGTERM", record.launched.name])
+            if response.returncode:
+                raise DomainError("HARNESS_SERVICE_SIGNAL_FAILED", "Service SIGTERM failed", 409)
+            return started, sent_at
 
     def controlled_container_removed(self, handle_id: str) -> bool:
         with self._lock:

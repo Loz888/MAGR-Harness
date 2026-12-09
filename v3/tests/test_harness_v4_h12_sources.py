@@ -146,7 +146,12 @@ def test_timeout_kills_only_its_own_spawned_process_group(tmp_path):
         assert result["timed_out"] and b"kept stderr" in result["stderr"]
         child_pid = int(result["stdout"].strip())
         state = Path(f"/proc/{child_pid}/stat")
-        assert not state.exists() or state.read_text().split()[2] == "Z"
+        try:
+            proc_stat = state.read_text()
+        except (FileNotFoundError, ProcessLookupError):
+            pass  # The kernel already reaped this child.
+        else:
+            assert proc_stat.split()[2] == "Z"
         assert unrelated.poll() is None
     finally:
         unrelated.kill()

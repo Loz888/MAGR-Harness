@@ -1,0 +1,57 @@
+{
+  "commit": "fe18d55b79d2976c3cd633267e87d3137c01a861",
+  "status": "FAIL",
+  "unique_nodes": 3275,
+  "passed": 3274,
+  "failed": 1,
+  "errors": 0,
+  "skipped": 0,
+  "failed_nodes": [
+    "tests.test_h12_r08_native_baseline.test_real_go_passing_error_named_tests_are_not_infrastructure_failures"
+  ],
+  "source_unchanged": true,
+  "private_directory": ".local/full-regression/20261208T082454Z-bounded-lowload-fe18d55",
+  "junit": {
+    "isolated.xml": {
+      "cases": 19,
+      "counts": {
+        "passed": 19
+      },
+      "sha256": "acad95656b29ab3d6c43dad1381b1ef2ad25bb32bb5243cb4e1a80a4b0bf41db"
+    },
+    "shard-1.xml": {
+      "cases": 1704,
+      "counts": {
+        "passed": 1703,
+        "failure": 1
+      },
+      "sha256": "c543b5df03dc047586b25c40360bfd1ce1ee9ba86b0db0817efe7a56208687e7"
+    },
+    "shard-2.xml": {
+      "cases": 1552,
+      "counts": {
+        "passed": 1552
+      },
+      "sha256": "e49cf8f8d763f1f69b4eb0d1d4153656cd6d578708a9035c0b4d1cba79368a53"
+    }
+  },
+  "summary_sha256": "78e56fa0f5b096bbeee638733ce50c613baf780c05d66ffd9e08ea8315178b1d",
+  "prior_full_run": "full-regression-audit.json",
+  "prior_four_failures_passed_in_this_same_run": true,
+  "matched_low_load_replays": [
+    {
+      "commit": "6a6b19664596a1ed212ea2d51f8205dabfe5a442",
+      "tests": 1,
+      "passed": 1,
+      "directory": "20261208T094217Z-public-6a6b196-bounded-controls",
+      "junit_sha256": "9d66792d77bbf7a9b34546c852c069dc095e60275e5693e7c058cbb1a853622e"
+    },
+    {
+      "commit": "fe18d55b79d2976c3cd633267e87d3137c01a861",
+      "tests": 1,
+      "passed": 1,
+      "directory": "20261208T094248Z-matched-fe18d55-bounded-controls",
+      "junit_sha256": "ff6b23d5d118db4265689b7154f1fc5f32728af709fe003fcf692cf9ca219ea2"
+    }
+  ]
+}

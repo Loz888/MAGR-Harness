@@ -1,0 +1,24 @@
+{
+  "model_id": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+  "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+  "architecture": "xlm-roberta-sequence-classification-cross-encoder",
+  "files": {
+    "ranker.onnx": "6c2513767fb63d008a4377bef7a7a3555433d9436342bb53e35a3a72ffc52d4b",
+    "tokenizer.json": "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626"
+  },
+  "remote_files": {
+    "ranker.onnx": "onnx/model_quint8_avx2.onnx",
+    "tokenizer.json": "tokenizer.json"
+  },
+  "versions": {"onnxruntime": "1.32.0", "numpy": "2.5.5", "tokenizers": "0.23.3"},
+  "device": "CPUExecutionProvider",
+  "precision": "quint8-avx2",
+  "score": "raw-relevance-logit",
+  "max_pair_tokens": 384,
+  "truncation": "longest_first",
+  "batch_size": 8,
+  "intra_op_threads": 2,
+  "inter_op_threads": 1,
+  "pad_id": 1,
+  "graph_optimization": "ORT_ENABLE_ALL"
+}

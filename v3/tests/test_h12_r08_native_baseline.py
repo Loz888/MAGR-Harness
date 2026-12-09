@@ -5,6 +5,7 @@ import json
 from test_h12_r05_reporters import EXPRESS
 from test_h12_r06_baseline import LOCK, go_policy, go_project
 
+from mgar_v3.domain import digest
 from mgar_v3.evidence.artifacts import ArtifactStore
 from mgar_v3.harness.regression_types import IndependentTestReceipt
 from mgar_v3.quality_eval import h12_judge
@@ -33,6 +34,34 @@ def test_real_go_passing_error_named_tests_are_not_infrastructure_failures(tmp_p
         frozen_tests=h12_judge.test_hashes(source),
     )
     assert assessment.status == "PASS" and assessment.target_observation == "GREEN"
+
+
+def test_go_verifier_records_the_runtime_limit_observed_in_the_container(tmp_path):
+    source = tmp_path / "project"
+    source.mkdir()
+    (source / "heap_test.go").write_text(
+        'package heap\nimport ("os"; "testing")\n'
+        'func TestBudget(t *testing.T) { if os.Getenv("GOMEMLIMIT") != "128MiB" '
+        '{ t.Fatal("unexpected runtime memory limit") } }\n'
+    )
+    artifacts = ArtifactStore(tmp_path / "cas")
+    runner = IndependentRegressionRunner(
+        artifacts, LOCK, repository="toy/go", task_id="heap", experiment_id="heap"
+    )
+    plan = regression_plan([("go", "test", "-buildvcs=false", "heap_test.go")])
+    _, report = runner.execute(
+        source, plan, tmp_path / "proof", phase="baseline",
+        expected_tree=h12_judge.tree_hash(source), frozen_tests=h12_judge.test_hashes(source),
+    )
+    assert report.status == "PASS"
+    assert report.environment_spec_hash == digest(
+        {"base": runner.environment_spec_hash, "go_memory_limit_mib": 128}
+    )
+    receipt = IndependentTestReceipt.model_validate_json(artifacts.read(report.receipt_refs[0]))
+    assert receipt.environment_spec_hash == report.environment_spec_hash
+    assert receipt.diagnostics is not None
+    assert receipt.diagnostics.peaks["memory.max"] == 256 * 1024 * 1024
+    assert receipt.diagnostics.event_deltas.get("memory.oom_kill", 0) == 0
 
 
 def test_actual_go_compile_diagnostic_still_blocks_the_feature_baseline(tmp_path):
@@ -89,6 +118,7 @@ def test_real_pytest_existing_exceptions_keep_non_pass_cases_in_cas(tmp_path):
     )
     assert report.status == "PASS"
     receipt = IndependentTestReceipt.model_validate_json(artifacts.read(report.receipt_refs[0]))
+    assert report.environment_spec_hash == runner.environment_spec_hash
     assert receipt.result.tests_run == 3 and receipt.result.tests_skipped == 1
     assert receipt.result.tests_xfailed == 1
     assert [c.outcome for c in receipt.result.cases] == ["passed", "skipped", "xfailed"]

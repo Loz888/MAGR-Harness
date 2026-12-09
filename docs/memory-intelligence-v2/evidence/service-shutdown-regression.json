@@ -1,0 +1,49 @@
+{
+  "initial_candidate": "27e504205e3e3d593a86694db7ed6716e874cbd1",
+  "fixed_candidate": "47b64b8ee9385a8663659aba4446f8078dacaabb",
+  "previous_exclusive": {
+    "status": "FAIL",
+    "full_run_completed": false,
+    "completed_exclusive_tests": 19,
+    "failed_exclusive_tests": 1,
+    "bulk_shards_started": false,
+    "replaced_by": "47b64b8ee9385a8663659aba4446f8078dacaabb",
+    "reason": "service shutdown timing repaired after reproduction on this candidate"
+  },
+  "previous_junit_sha256": "1e2f4d63752f3c43950c539110fb1ea4d74314761290edcbd0b8c99c69b428ba",
+  "observations": {
+    "signal": "SIGTERM",
+    "grace_seconds": 1.0,
+    "graceful": false,
+    "forced": false,
+    "processes_exited": true,
+    "port_released": true,
+    "container_removed": true,
+    "orphan_pids": []
+  },
+  "prior_root_exit_code": 0,
+  "targeted": {
+    "atomic-ownership": {
+      "tests": 18,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "lifecycle-focused": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "mocha-repaired": {
+      "tests": 1,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "private_evidence": [
+    ".local/go-heap-validation-01",
+    ".local/full-regression/20261208T100110Z-go-heap-27e5042"
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "source_commit": "3896dbbd5c555ce1719ffff821a391e3d2172166",
+  "cases": 160,
+  "rows": 640,
+  "sha256": {
+    "manifest.json": "e23b529d99e4c963beb48a2875271bb0771457dfcdd3c8b7baedd6d0e021c70f",
+    "cases.jsonl": "1ceae5d668919f7c8f8958a891b8bf3ff47fb48886a78f00721df6c9d8def40c",
+    "raw.jsonl": "ecd86fd82cc39fb7b782bf1d411d7dceddecbcc0fd69cae5ca9b53e89fc9259a",
+    "metrics.json": "7f90015071faa9fc03d3b5fc3691e64ad86415f5b918e5331afc06139c9c3c54"
+  },
+  "metrics": {
+    "bm25:dev": {
+      "recall5": 0.625,
+      "precision5": 0.125,
+      "mrr5": 0.6046296296296296,
+      "ndcg5": 0.609539622322702,
+      "answerable": 72,
+      "empty": 8,
+      "queries": 80,
+      "false_returns": 4,
+      "no_answer_false_return": 0.5,
+      "unauthorized": 0,
+      "completed_as_requested": 80,
+      "pass": false
+    },
+    "bm25:holdout": {
+      "recall5": 0.6527777777777778,
+      "precision5": 0.13055555555555556,
+      "mrr5": 0.6074074074074074,
+      "ndcg5": 0.6185495155779445,
+      "answerable": 72,
+      "empty": 8,
+      "queries": 80,
+      "false_returns": 4,
+      "no_answer_false_return": 0.5,
+      "unauthorized": 0,
+      "completed_as_requested": 80,
+      "pass": false
+    },
+    "dense:dev": {
+      "recall5": 0.9861111111111112,
+      "precision5": 0.19722222222222224,
+      "mrr5": 0.9629629629629629,
+      "ndcg5": 0.9689147153769849,
+      "answerable": 72,
+      "empty": 8,
+      "queries": 80,
+      "false_returns": 8,
+      "no_answer_false_return": 1,
+      "unauthorized": 0,
+      "completed_as_requested": 80,
+      "pass": false
+    },
+    "dense:holdout": {
+      "recall5": 0.9722222222222222,
+      "precision5": 0.19444444444444445,
+      "mrr5": 0.9722222222222222,
+      "ndcg5": 0.9722222222222222,
+      "answerable": 72,
+      "empty": 8,
+      "queries": 80,
+      "false_returns": 8,
+      "no_answer_false_return": 1,
+      "unauthorized": 0,
+      "completed_as_requested": 80,
+      "pass": false
+    },
+    "hybrid:dev": {
+      "recall5": 0.9861111111111112,
+      "precision5": 0.19722222222222224,
+      "mrr5": 0.9629629629629629,
+      "ndcg5": 0.9689147153769849,
+      "answerable": 72,
+      "empty": 8,
+      "queries": 80,
+      "false_returns": 8,
+      "no_answer_false_return": 1,
+      "unauthorized": 0,
+      "completed_as_requested": 80,
+      "pass": false
+    },
+    "hybrid:holdout": {
+      "recall5": 1.0,
+      "precision5": 0.2,
+      "mrr5": 0.9930555555555556,
+      "ndcg5": 0.9948740243551591,
+      "answerable": 72,
+      "empty": 8,
+      "queries": 80,
+      "false_returns": 8,
+      "no_answer_false_return": 1,
+      "unauthorized": 0,
+      "completed_as_requested": 80,
+      "pass": false
+    },
+    "hybrid_rerank:dev": {
+      "recall5": 0.8194444444444444,
+      "precision5": 0.1638888888888889,
+      "mrr5": 0.8055555555555556,
+      "ndcg5": 0.8091924931547627,
+      "answerable": 72,
+      "empty": 8,
+      "queries": 80,
+      "false_returns": 0,
+      "no_answer_false_return": 0,
+      "unauthorized": 0,
+      "completed_as_requested": 80,
+      "pass": true
+    },
+    "hybrid_rerank:holdout": {
+      "recall5": 0.8194444444444444,
+      "precision5": 0.1638888888888889,
+      "mrr5": 0.8125,
+      "ndcg5": 0.8143184687996036,
+      "answerable": 72,
+      "empty": 8,
+      "queries": 80,
+      "false_returns": 0,
+      "no_answer_false_return": 0,
+      "unauthorized": 0,
+      "completed_as_requested": 80,
+      "pass": true
+    }
+  },
+  "unknown_reverification_field_observations": {
+    "True": 682
+  },
+  "public_version_fields": {
+    "present": 2361
+  }
+}

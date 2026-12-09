@@ -72,6 +72,18 @@
         <div id="runs" class="runs"></div>
       </section>
 
+      <section class="card">
+        <h2>工程记忆</h2>
+        <label>仓库（owner/repo）
+          <input id="memory-repository" placeholder="默认项目仓库" />
+        </label>
+        <a href="/memory-intelligence/review">审阅项目记忆候选</a>
+        <button id="memory-status" type="button">查看整理与索引状态</button>
+        <pre id="memory-result" class="output" aria-live="polite"></pre>
+        <div id="memory-records" class="runs"></div>
+        <pre id="memory-detail" class="output" aria-live="polite" hidden></pre>
+      </section>
+
       <section class="card" id="detail-card" hidden>
         <h2>任务详情</h2>
         <div class="row">

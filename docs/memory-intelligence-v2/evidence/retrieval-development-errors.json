@@ -1,0 +1,58 @@
+{
+  "source_commit": "3896dbbd5c555ce1719ffff821a391e3d2172166",
+  "scope": "Previously frozen development queries with one relevant record. Same-query arm comparisons at Top-5, no model or threshold changes.",
+  "tiers": {
+    "1K": {
+      "dev_answerable": {
+        "questions": 72,
+        "hybrid_top5_target": 71,
+        "reranked_top5_target": 59,
+        "retained": 59,
+        "rerank_gained": 0,
+        "rerank_lost_after_hybrid": 12,
+        "lost_with_empty_rerank": 9,
+        "both_missed": 1
+      },
+      "raw_sha256": "ecd86fd82cc39fb7b782bf1d411d7dceddecbcc0fd69cae5ca9b53e89fc9259a"
+    },
+    "10K": {
+      "dev_answerable": {
+        "questions": 72,
+        "hybrid_top5_target": 66,
+        "reranked_top5_target": 56,
+        "retained": 54,
+        "rerank_gained": 2,
+        "rerank_lost_after_hybrid": 12,
+        "lost_with_empty_rerank": 11,
+        "both_missed": 4
+      },
+      "raw_sha256": "76ce59ca5d4c1fd541fb35a1521764a17d58a0ba738752e42cc9ec5cb260a7c2"
+    },
+    "100K": {
+      "dev_answerable": {
+        "questions": 72,
+        "hybrid_top5_target": 46,
+        "reranked_top5_target": 43,
+        "retained": 41,
+        "rerank_gained": 2,
+        "rerank_lost_after_hybrid": 5,
+        "lost_with_empty_rerank": 5,
+        "both_missed": 24
+      },
+      "raw_sha256": "6cc88475f699b9eeb6f844896cd7998f9307853ff84f20aad6453872aa72b2d0"
+    },
+    "1M": {
+      "dev_answerable": {
+        "questions": 72,
+        "hybrid_top5_target": 58,
+        "reranked_top5_target": 50,
+        "retained": 50,
+        "rerank_gained": 0,
+        "rerank_lost_after_hybrid": 8,
+        "lost_with_empty_rerank": 7,
+        "both_missed": 14
+      },
+      "raw_sha256": "d6a642d5e1a60a4f0c38868c9df23be658f2f65a627cf98fd7326ade5be696b7"
+    }
+  }
+}
