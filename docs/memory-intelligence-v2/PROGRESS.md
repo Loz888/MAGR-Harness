@@ -2,7 +2,7 @@
 
 ## 当前进度
 
-冻结候选 `9dc46b9` 已接入窄化中间表的 BM25 正式入口。真实 PostgreSQL 索引模块 20/20，通过 16/16 个跨作用域和来源模式探针。四档容量与相关性正在独立测量，其余工程和任务实验按同一冻结版本顺序运行。当前队列和首轮环境诊断在 `evidence/.local/lexical-candidate-0923bf0/`。[本轮范围及初次回执](evidence/bm25-candidate-checks-9dc46b9.json)
+冻结候选 `9dc46b9` 已接入窄化中间表的 BM25 正式入口。真实 PostgreSQL 索引模块 20/20，通过 16/16 个跨作用域和来源模式探针。四档容量实测 1,120/1,168，百万档 216/264，有 16 个代码符号查询分别在三个含词法的臂上超时。相关性、全仓工程和任务实验按同一冻结版本顺序运行。[当前容量](evidence/bm25-capacity-9dc46b9.json)当前队列和首轮环境诊断在 `evidence/.local/lexical-candidate-0923bf0/`。[本轮范围及初次回执](evidence/bm25-candidate-checks-9dc46b9.json)
 
 ## 上一冻结候选 1af6fb5
 
