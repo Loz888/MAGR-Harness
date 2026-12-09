@@ -1,0 +1,59 @@
+{
+  "product": "1af6fb554af5acc7c1dfae68b51e5ad205418806",
+  "test_selection_commit": "618898b052398aab338899a13b10734423b64082",
+  "wheel": {
+    "source_commit": "1af6fb554af5acc7c1dfae68b51e5ad205418806",
+    "wheel_sha256": "50b15375051201d942504d4bb20b6131afda578d1055e21290d5244ef33dc35d",
+    "files": 447,
+    "migrations_verified": 58,
+    "cli_exit": 0,
+    "import_isolated": true,
+    "dense_signature": "d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300",
+    "query_signature": "d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300",
+    "l2_norms": [
+      1.0000000697710174,
+      1.0000000462705447,
+      1.0000000023949003
+    ],
+    "dimensions": [
+      1024,
+      1024,
+      1024
+    ],
+    "encoding_seconds": 4.1225808270000925,
+    "reranker_signature": "a7ea7ce71ecd90421d02b2afa895a1ac78457e5c1e8b33fabca8cf636e64b706",
+    "reranker_scores": [
+      4.085293769836426,
+      -7.90841817855835
+    ],
+    "reranker_seconds": 1.1696351699999923,
+    "generative_calls": 0,
+    "paid_cost_usd": 0
+  },
+  "scope_checks": {
+    "passed": 16,
+    "foreign_namespaces": 3,
+    "checked_modes": [
+      "bm25",
+      "dense",
+      "hybrid",
+      "hybrid_rerank"
+    ]
+  },
+  "plan_regression": {
+    "old_product": "ef3cff97ed9c00aa3c2d67a6ebcf453bb22a2656",
+    "old_actual_document_rows": 192,
+    "total_documents": 192,
+    "bound": "strictly fewer than 192 document rows for 100 authorized hits",
+    "old_test": "FAIL",
+    "new_test": "PASS"
+  },
+  "index_tests": 20,
+  "private_files_sha256": {
+    "control-old.xml": "da226d3cacaa2b149c45131887259f29df15c9b3afc7e9f3b56657a3de1db477",
+    "control-new.xml": "7dcc9971ab180183c4e282059ff95357a2ce8015f22e2b0e3b027fa283500596",
+    "scope-checks/checks.json": "12ff856bda17548a7ac4c62d5312ba3cde0768886377f5400a47bf2078e46191",
+    "wheel/verified.json": "91d0284c7fb65281b1e205bcb7fca4d74c333b2e952658c501447b06c33c1423",
+    "index.xml": "4131fdadaad5a278995e9e2ebaf792d3241a22d6227a449caf00b933fb7638b7"
+  }
+}
