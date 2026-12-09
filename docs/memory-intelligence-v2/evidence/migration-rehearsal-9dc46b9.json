@@ -1,0 +1,42 @@
+{
+  "result": "PASS",
+  "tested_head": "9dc46b9f6bba98d293bc55f254e5caee8d1de32c",
+  "isolated": true,
+  "source_intact": true,
+  "signature": "d99ef4c231bfffbf031623d9e81d56fdea8b50f52858bf89f868ef7e91847300",
+  "personal": {
+    "backup_and_restore_rows": 3,
+    "tenant_scoped_generations": 2,
+    "cross_account_or_tenant_reads_denied": 4,
+    "owner_scoped_exports_verified": 2,
+    "engineering_index_personal_hits": 0,
+    "delete_isolation": "PASS"
+  },
+  "actual_data_gate": "BLOCKED",
+  "archive_sha256": "d09d23c0fe5c7eb8036cfbbac38a0f1164e9323931ad17b0ec0518e348925c46",
+  "applied": [
+    "0064_memory_intelligence.sql",
+    "0065_memory_search.sql",
+    "0066_ephemeral_working.sql",
+    "0067_knowledge_snapshot_retirement.sql",
+    "0068_memory_evidence_guards.sql",
+    "0069_memory_index_acl.sql",
+    "0070_memory_index_expiration.sql",
+    "0071_coding_memory_receipts.sql",
+    "0072_workbench_memory_receipts.sql",
+    "0073_memory_activation.sql",
+    "0074_partial_memory_source_outcome.sql",
+    "0075_memory_candidate_governance.sql",
+    "0076_memory_search_maintenance.sql",
+    "0077_recipe_execution.sql",
+    "0078_observation_recovery.sql",
+    "0079_governed_adoption_origins.sql",
+    "0080_optional_context_dispatch.sql"
+  ],
+  "raw_sha256": "a974733273ca312fd109ed77e1db0f9f14d6d6ff4c9ce15242820e7285718862",
+  "raw_directory": ".local/lexical-candidate-0923bf0/evaluation/docs/memory-intelligence-v2/evidence/.local/mi2-migration-20261209T053543Z-192564",
+  "generations_distinct": true,
+  "legacy_target_count": 2,
+  "source_revision": "0063",
+  "target_revision": "0080"
+}
