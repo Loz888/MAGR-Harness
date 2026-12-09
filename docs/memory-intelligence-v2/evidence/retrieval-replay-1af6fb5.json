@@ -2655,5 +2655,44 @@
   "timed_cell_metrics": {
     "file": "dense-capacity-1af6fb5.json",
     "sha256": "741bf0cefc995e53cc398ceb2fcc859f56c7cf88441ae667898398336a355f0c"
+  },
+  "ordered_result_comparison": {
+    "previous_source": "47b64b8ee9385a8663659aba4446f8078dacaabb",
+    "method": "Paired by scale, arm and frozen case. SHA-256 over compact, sorted-key UTF-8 JSON arrays in arm/case order, with array fields arm, case, split, qrels, ordered IDs, recorded scores, source modes and reverification flags. Absent optional arrays are null. Both measured runs checked for actual mode and no reported unauthorized IDs.",
+    "scales": {
+      "1k": {
+        "prior_raw_sha256": "36bef1691529a4b4eaf8e422a54fad55f8b4d75f8fc4e27f72a4aee5f8da2ae9",
+        "prior_ranked_records_sha256": "c691dd750147212f59d382f0610b9f2a19d4c2c87725b6c19e87514c1a17a27c",
+        "candidate_raw_sha256": "0c24d06267838abf082fb1248ac50015e432f34a5b7eef97685329bcbebf1a1a",
+        "candidate_ranked_records_sha256": "c691dd750147212f59d382f0610b9f2a19d4c2c87725b6c19e87514c1a17a27c",
+        "paired_requests": 640,
+        "different_ranked_records": 0
+      },
+      "10k": {
+        "prior_raw_sha256": "ff5aebd5fe990089c012303a25300df693164dcc2dd488f396c67994c0741e6c",
+        "prior_ranked_records_sha256": "494364e0451559c2331c6b6d1ee95422dca2ce35b42c943f00faf592e7c3b4bc",
+        "candidate_raw_sha256": "16ced98ee9e3e20e2598aa7eea658f41eef14dd0dea20cf2ca61425f4bb82529",
+        "candidate_ranked_records_sha256": "494364e0451559c2331c6b6d1ee95422dca2ce35b42c943f00faf592e7c3b4bc",
+        "paired_requests": 640,
+        "different_ranked_records": 0
+      },
+      "100k": {
+        "prior_raw_sha256": "23d2d7ec6b05cba0836c8a2e19689020a536b7cee0b8914c7fd879d9a4d81b55",
+        "prior_ranked_records_sha256": "37932d545ae01366a1c16872ca8472af1a771de2161417bd68f292c8f1b6ff17",
+        "candidate_raw_sha256": "ab32a4119110a8da9ea038f0be4a23cc35bb351eb8104cb13e994a0edd7e3bf5",
+        "candidate_ranked_records_sha256": "37932d545ae01366a1c16872ca8472af1a771de2161417bd68f292c8f1b6ff17",
+        "paired_requests": 640,
+        "different_ranked_records": 0
+      },
+      "1m": {
+        "prior_raw_sha256": "362b62f888ec2f9b6e8bcad6ec1e8054f71561013951949ce0112f1568963faf",
+        "prior_ranked_records_sha256": "99d696200b6eaacbaba3fd34d9b99e2e06d2a82056a1b67140cabc0a9de596e5",
+        "candidate_raw_sha256": "07418cb86b969fc194f147d185662a7aa6a67c81691332840540876ea3693572",
+        "candidate_ranked_records_sha256": "99d696200b6eaacbaba3fd34d9b99e2e06d2a82056a1b67140cabc0a9de596e5",
+        "paired_requests": 640,
+        "different_ranked_records": 0
+      }
+    },
+    "audit_script_sha256": "3e8ca47d6c9c1dbbda8b6d5ea7a9d7a12bf7cde712d84519761f0eb731798684"
   }
 }
