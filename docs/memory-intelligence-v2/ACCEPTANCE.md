@@ -4,7 +4,7 @@
 
 | 当前候选验收范围 | 已取得的结果 |
 |---|---|
-| 工程 | PostgreSQL 索引模块 20/20，作用域检查 16/16。全仓回归的独占分组 19/19，其余分片执行中。[索引、权限与安装实测](evidence/dense-candidate-checks-1af6fb5.json) |
+| 工程 | PostgreSQL 索引模块 20/20，作用域检查 16/16。全仓 3,277/3,277，零失败、错误或跳过，711 个文件与 Git 匹配。[本次全仓回执](evidence/full-regression-618898b.json) [索引、权限与安装实测](evidence/dense-candidate-checks-1af6fb5.json) |
 | 本地模型 | 从两次构建得到的相同 wheel 核验 447 个成员。安装后实际生成 3 个 1024 维单位向量，并运行本地交叉编码器。[安装回执](evidence/dense-candidate-checks-1af6fb5.json) |
 | 检索质量 | 四档共 2,560 次真实请求。重排臂持出命中依次为 59/72、50/72、40/72、45/72，无答案误返为 0/8、1/8、1/8、1/8。这是对已揭盲题组的复验。[四档质量和逐请求比对](evidence/retrieval-replay-1af6fb5.json) |
 | 容量 | 64 个单元、1,168 个计时请求。1M 并发 50 时 Dense 完成 50/50，P95 为 18.75 秒；BM25 与两个 Hybrid 臂各完成 0/50。1M 全部并发档合计完成 104/264。[逐单元容量](evidence/dense-capacity-1af6fb5.json) |
