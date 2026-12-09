@@ -20,5 +20,18 @@
   "finished_at": "2026-12-09T03:21:46.196068+00:00",
   "raw_directory": ".local/dense-scope-ef3cff9/evaluation/docs/memory-intelligence-v2/evidence/.local/MI2/20261209T031059Z-c444838c",
   "registered_node_set_sha256": "48814bb2bccc4db53f03185adb823eb325571007a83bd03409f8e38f973c74c8",
-  "identical_registration_to": "47b64b8ee9385a8663659aba4446f8078dacaabb"
+  "identical_registration_to": "47b64b8ee9385a8663659aba4446f8078dacaabb",
+  "lint": {
+    "status": "PASS",
+    "exit_code": 0,
+    "raw_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+    "log": ".local/dense-scope-ef3cff9/lint-run.log"
+  },
+  "typecheck": {
+    "status": "PASS",
+    "exit_code": 0,
+    "raw_sha256": "7b864252f818c37409eed7823437565bf3d4aa2c3cfe23b7edc8d439dd567d31",
+    "log": ".local/dense-scope-ef3cff9/typecheck-run.log"
+  },
+  "mypy_checked_source_files": 368
 }

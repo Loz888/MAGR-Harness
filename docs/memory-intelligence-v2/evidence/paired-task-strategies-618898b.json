@@ -1,0 +1,136 @@
+{
+  "source_commit": "618898b052398aab338899a13b10734423b64082",
+  "freeze_sha256": "9ea8c8266c303231ec7ff353fdff36b5f2f4c23a4cbbdd57152aacb55230aeff",
+  "files": {
+    "manifest.json": "053a5c1e1691b7739f177c1fba3e21fff1fa8a75bc4a3f5b15d0e401c238d955",
+    "completion.json": "081567092c99528722b2a42917f64a20592502d1d8180e7588bab6e70b401050",
+    "tasks.jsonl": "44536118c436cd3e678b1cfbfc4475f9748858072616ac3d75c45fe6070ef2cf",
+    "operation-budget-receipts.jsonl": "ef52b34bfc4d238c124d65efbbf8076f996d4d095dfa6206785373a29372984f"
+  },
+  "tasks": 42,
+  "strategy_runs": 168,
+  "coding_runs": 160,
+  "distinct_receipts": 1364,
+  "cells": {
+    "dev/none": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 90,
+      "tool_units": 100,
+      "with_observed_reference_use": 0,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 38.1981,
+      "latency_seconds_p95_nearest_rank": 43.091
+    },
+    "dev/summary": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 77,
+      "tool_units": 87,
+      "with_observed_reference_use": 13,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 37.3552,
+      "latency_seconds_p95_nearest_rank": 44.6192
+    },
+    "dev/original_magr": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 70,
+      "tool_units": 80,
+      "with_observed_reference_use": 20,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 37.2471,
+      "latency_seconds_p95_nearest_rank": 42.3833
+    },
+    "dev/v2": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 85,
+      "tool_units": 95,
+      "with_observed_reference_use": 5,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 39.0513,
+      "latency_seconds_p95_nearest_rank": 44.4433
+    },
+    "holdout/none": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 90,
+      "tool_units": 100,
+      "with_observed_reference_use": 0,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 47.8172,
+      "latency_seconds_p95_nearest_rank": 56.1721
+    },
+    "holdout/summary": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 77,
+      "tool_units": 87,
+      "with_observed_reference_use": 13,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 46.2131,
+      "latency_seconds_p95_nearest_rank": 56.3626
+    },
+    "holdout/original_magr": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 70,
+      "tool_units": 80,
+      "with_observed_reference_use": 20,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 46.1215,
+      "latency_seconds_p95_nearest_rank": 53.4256
+    },
+    "holdout/v2": {
+      "tasks": 21,
+      "outcomes": {
+        "completed": 21
+      },
+      "passed": 21,
+      "fixture_calls": 83,
+      "tool_units": 93,
+      "with_observed_reference_use": 7,
+      "wrong_reference_uses": 0,
+      "human_reviews": 0,
+      "latency_seconds_median": 48.0221,
+      "latency_seconds_p95_nearest_rank": 56.3264
+    }
+  },
+  "provider_calls": 0,
+  "provider_tokens": null,
+  "provider_cache_tokens": null,
+  "external_cost_usd": 0,
+  "live_business_quality": "NOT_RUN",
+  "product_commit": "1af6fb554af5acc7c1dfae68b51e5ad205418806",
+  "raw_directory": ".local/dense-scope-ef3cff9/evaluation/docs/memory-intelligence-v2/evidence/.local/dense-task-1af6fb5",
+  "terminal_junit_sha256": "9da606e1a71f985d45d5b33b22389ed9927ee7c7ae811794712bcc70b8219429"
+}

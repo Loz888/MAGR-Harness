@@ -5,7 +5,8 @@
 | 当前候选验收范围 | 已取得的结果 |
 |---|---|
 | 工程 | PostgreSQL 索引模块 20/20，作用域检查 16/16。全仓 3,277/3,277，零失败、错误或跳过，711 个文件与 Git 匹配。[本次全仓回执](evidence/full-regression-618898b.json) [索引、权限与安装实测](evidence/dense-candidate-checks-1af6fb5.json) |
-| 注册工程门 | 189/189，零失败、错误或跳过。注册节点与上一版逐项相同，运行前后源码摘要一致。[注册回执](evidence/registered-engineering-618898b.json) |
+| 注册工程门 | 189/189，零失败、错误或跳过。注册节点与上一版逐项相同。Ruff 通过，mypy 检查 368 个源码文件通过。[注册回执](evidence/registered-engineering-618898b.json) |
+| G4 受控任务及真实效果 | 受控四策略 168/168，642 次受控调用、722 个工具单位、1,364 条预算收据。另有 8/8 个服务任务、16 条服务回执。四臂在这些题上的成功率相同。真实业务任务效果 NOT_RUN。[逐策略计量](evidence/paired-task-strategies-618898b.json) · [服务生命周期](evidence/paired-service-lifecycle-618898b.json) |
 | 隔离迁移 | 从 0063 备份恢复后应用 17 个迁移至 0080，完成两次 generation 的验证与切换。两个个人命名空间完成导出，4 次越界读取全部被拒。实际业务库仍缺授权目标。[本轮演练](evidence/migration-rehearsal-618898b.json) |
 | 本地模型 | 从两次构建得到的相同 wheel 核验 447 个成员。安装后实际生成 3 个 1024 维单位向量，并运行本地交叉编码器。[安装回执](evidence/dense-candidate-checks-1af6fb5.json) |
 | 检索质量 | 四档共 2,560 次真实请求。重排臂持出命中依次为 59/72、50/72、40/72、45/72，无答案误返为 0/8、1/8、1/8、1/8。这是对已揭盲题组的复验。[四档质量和逐请求比对](evidence/retrieval-replay-1af6fb5.json) |
