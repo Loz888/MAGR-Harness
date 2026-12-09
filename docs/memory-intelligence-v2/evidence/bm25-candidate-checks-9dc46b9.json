@@ -1,0 +1,15 @@
+{
+  "source_commit": "9dc46b9f6bba98d293bc55f254e5caee8d1de32c",
+  "index_module_tests": 20,
+  "new_regression_coverage": "one memory indexed in two generations; verify the requested generation, version, ordinal, hash and BM25 score together",
+  "security_probes": 16,
+  "decoy_namespaces": 3,
+  "private_root": ".local/lexical-candidate-0923bf0",
+  "sha256": {
+    "index.xml": "301cbaba1aca707943d3e29eb9a15268e522edb4342337d63894ccd56622d167",
+    "scope-checks/checks.json": "8cdfa0097c2d77d2928c480e198e76367af01630dcede9579bb1dc27581a7ef3",
+    "evaluation-assets.json": "80b7dfb2a4dfda2eb26f95165e075773a5d427032ea980b5665c3f3fbc4d468a",
+    "queue.py": "4dd06e43ca4c5fe8f4d75c8a03c5dcd529be6e34483075f5fc73d1894135eb6c",
+    "replay.sh": "b43f2f86b89b3105664fb5faed1f7ff1ba440eb8d2c62ce2c30fe25f5e51dbfc"
+  }
+}

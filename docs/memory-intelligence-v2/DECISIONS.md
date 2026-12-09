@@ -20,3 +20,5 @@
 - 服务退出宽限从已授权的 Docker 信号请求发出前开始，归属检查在它之前。Docker 命令未成功发送信号时记录失败。单次 inspect 同时读取该容器的标签和状态，原退出时限继续生效。[故障和复验](evidence/service-shutdown-regression.json)
 - 重新运行任务级对照时同时固定产品 Git SHA 和题集 SHA。服务题集的历史参考 SHA 继续留在原始字节中，实际执行版本逐文件验证。独立审计把每条原生 HTTP/进程清理回执绑定到同一个 Run、进程句柄和工作树，另行逐笔核对工具和模型账本。
 - 跨规模质量修复只在开发集比较 HNSW 候选、精确余弦及重排阈值。既有持出结果完整保留。再次正式验收调整后的策略需要重新冻结独立持出标签。[开发对照](evidence/retrieval-development-cutoffs.json)
+
+- `9dc46b9` 的 BM25 在同一 SQL 快照汇总全部授权分块，保留文档总数、平均长度、词频、逆文档频率与原排序。中间表只携带文档 ID、分块序号和长度，依照 generation 与主键为最终候选补取版本和内容哈希。已有双代共存的 PostgreSQL 用例检查返回的版本、序号、哈希和分数。[开发对照](evidence/bm25-development-waves-1af6fb5.json) · [候选检查](evidence/bm25-candidate-checks-9dc46b9.json)

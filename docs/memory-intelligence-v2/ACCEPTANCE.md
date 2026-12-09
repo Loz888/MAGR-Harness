@@ -1,8 +1,8 @@
 # Memory Intelligence v2 验收
 
-分支为 `experiment/memory-intelligence-v2`。**整体验收 FAIL**。当前产品为 `1af6fb5`，工程回归使用测试树 `618898b`。1K 达到预注册质量门槛，10K、100K 与 1M 持出集未达标，百万档仍有并发超时。G3 和 G4 的真实业务模型调用按本轮范围记为 NOT_RUN。G5 实际业务数据迁移缺少授权目标，状态为 BLOCKED。[完整任务书](IMPLEMENTATION_TASKBOOK.md)
+分支为 `experiment/memory-intelligence-v2`。**整体验收 FAIL**。新候选 `9dc46b9` 已通过真实 PG 索引模块 20/20、作用域探针 16/16，完整复验进行中。最近一次结算的产品为 `1af6fb5`，工程回归使用测试树 `618898b`。1K 达到预注册质量门槛，10K、100K 与 1M 持出集未达标，百万档仍有并发超时。G3 和 G4 的真实业务模型调用按本轮范围记为 NOT_RUN。G5 实际业务数据迁移缺少授权目标，状态为 BLOCKED。[完整任务书](IMPLEMENTATION_TASKBOOK.md)
 
-| 当前候选验收范围 | 已取得的结果 |
+| 已结算产品 1af6fb5 的验收范围 | 已取得的结果 |
 |---|---|
 | 工程 | PostgreSQL 索引模块 20/20，作用域检查 16/16。全仓 3,277/3,277，零失败、错误或跳过，711 个文件与 Git 匹配。[本次全仓回执](evidence/full-regression-618898b.json) [索引、权限与安装实测](evidence/dense-candidate-checks-1af6fb5.json) |
 | 注册工程门 | 189/189，零失败、错误或跳过。注册节点与上一版逐项相同。Ruff 通过，mypy 检查 368 个源码文件通过。[注册回执](evidence/registered-engineering-618898b.json) |
