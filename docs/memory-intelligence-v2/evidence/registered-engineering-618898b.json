@@ -1,0 +1,24 @@
+{
+  "git_commit": "618898b052398aab338899a13b10734423b64082",
+  "status": "PASS",
+  "engineering_gate": "PASS",
+  "live_gate": "NOT_RUN",
+  "counts": {
+    "tests": 189,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "duration_seconds": 646.832,
+  "source_sha256": "92b798a8b739001588a5930c95d975b2bad2e7b2ea3d1166a824bd3e0db8e20f",
+  "finished_source_sha256": "92b798a8b739001588a5930c95d975b2bad2e7b2ea3d1166a824bd3e0db8e20f",
+  "command_exit_code": 0,
+  "junit_sha256": "9c17ac9dc7bc2f3df1267ba2be1b03e7d858ea574c1e0d2ecb547667fd67f3c8",
+  "command_log_sha256": "f72b6fadbe0ce11c690949dde1a9fe3b398241e2cb49a12ceedae3c1acee1cb0",
+  "product_commit": "1af6fb554af5acc7c1dfae68b51e5ad205418806",
+  "started_at": "2026-12-09T03:10:59.297914+00:00",
+  "finished_at": "2026-12-09T03:21:46.196068+00:00",
+  "raw_directory": ".local/dense-scope-ef3cff9/evaluation/docs/memory-intelligence-v2/evidence/.local/MI2/20261209T031059Z-c444838c",
+  "registered_node_set_sha256": "48814bb2bccc4db53f03185adb823eb325571007a83bd03409f8e38f973c74c8",
+  "identical_registration_to": "47b64b8ee9385a8663659aba4446f8078dacaabb"
+}
