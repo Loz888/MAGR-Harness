@@ -1,8 +1,15 @@
 # Memory Intelligence v2 验收
 
-分支为 `experiment/memory-intelligence-v2`。**整体验收 FAIL**。注册工程门与完整回归均通过。1K 通过检索主门，大规模相关性与并发容量未达标。G3 和真实业务任务效果本轮关闭，G5 尚缺实际数据范围。[完整任务书](IMPLEMENTATION_TASKBOOK.md) · [当前候选、阶段与证据哈希](evidence/candidate-acceptance-85e424c.json)
+分支为 `experiment/memory-intelligence-v2`。**整体验收 FAIL**。当前产品为 `1af6fb5`，工程回归使用测试树 `618898b`。1K 达到预注册质量门槛，10K、100K 与 1M 持出集未达标，百万档仍有并发超时。G3 和 G4 的真实业务模型调用按本轮范围记为 NOT_RUN。G5 实际业务数据迁移缺少授权目标，状态为 BLOCKED。[完整任务书](IMPLEMENTATION_TASKBOOK.md)
 
-候选产品 `1af6fb5` 已完成 64 个容量单元、20 个 PG 索引用例和 16 个作用域检查。1M 并发 50 时 Dense 为 50/50，BM25 与两个 Hybrid 臂均为 0/50。1M 全部单元为 104/264。含回归断言的测试树为 `618898b`。新候选已完成 2,560 个实际质量请求，四档持出命中依次为 59/72、50/72、40/72、45/72，无答案误返为 0/8、1/8、1/8、1/8；1K 达标，跨规模质量门 FAIL。当前完整工程回归单列结算。[四档质量与资源计时](evidence/retrieval-replay-1af6fb5.json) 下表保留此前已交付源码的验收成绩。[本轮容量](evidence/dense-capacity-1af6fb5.json) · [安装和作用域检查](evidence/dense-candidate-checks-1af6fb5.json)
+| 当前候选验收范围 | 已取得的结果 |
+|---|---|
+| 工程 | PostgreSQL 索引模块 20/20，作用域检查 16/16。全仓回归的独占分组 19/19，其余分片执行中。[索引、权限与安装实测](evidence/dense-candidate-checks-1af6fb5.json) |
+| 本地模型 | 从两次构建得到的相同 wheel 核验 447 个成员。安装后实际生成 3 个 1024 维单位向量，并运行本地交叉编码器。[安装回执](evidence/dense-candidate-checks-1af6fb5.json) |
+| 检索质量 | 四档共 2,560 次真实请求。重排臂持出命中依次为 59/72、50/72、40/72、45/72，无答案误返为 0/8、1/8、1/8、1/8。这是对已揭盲题组的复验。[四档质量和逐请求比对](evidence/retrieval-replay-1af6fb5.json) |
+| 容量 | 64 个单元、1,168 个计时请求。1M 并发 50 时 Dense 完成 50/50，P95 为 18.75 秒；BM25 与两个 Hybrid 臂各完成 0/50。1M 全部并发档合计完成 104/264。[逐单元容量](evidence/dense-capacity-1af6fb5.json) |
+
+下表记录上一冻结产品 `47b64b8` 和其测试树 `85e424c` 已结算的门。[历史候选清单](evidence/candidate-acceptance-85e424c.json)
 
 | 此前冻结版本验收范围 | 状态 | 证据 |
 |---|---|---|
