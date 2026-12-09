@@ -1,0 +1,834 @@
+{
+  "commit": "1af6fb554af5acc7c1dfae68b51e5ad205418806",
+  "previous_measured_product": "47b64b8ee9385a8663659aba4446f8078dacaabb",
+  "private_root": ".local/dense-scope-ef3cff9",
+  "timed_requests": 1168,
+  "warmups": 64,
+  "source_generations": {
+    "1k": "967d39b5-5059-4edb-ad95-3ee42e8ef497",
+    "10k": "b1f2eff4-d0b1-444d-8208-879c37c4b374",
+    "100k": "9d2ad8f5-4d85-407c-9fe4-a818c310acde",
+    "1m": "0e0a9ff5-8d8a-4fed-a921-6c85c62905f0"
+  },
+  "per_scale": {
+    "1k": {
+      "successes": 320,
+      "requests": 320,
+      "cells": {
+        "bm25:1": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 21.842914240203537,
+          "service_latency_ms": {
+            "p50": 44.886858999973356,
+            "p95": 62.7886660000172,
+            "p99": 62.7886660000172
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "bm25:5": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 74.51166396648483,
+          "service_latency_ms": {
+            "p50": 59.220612999979494,
+            "p95": 68.41413699999066,
+            "p99": 68.41413699999066
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "bm25:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 90.05086604215265,
+          "service_latency_ms": {
+            "p50": 86.8971639999927,
+            "p95": 96.17327799998066,
+            "p99": 96.17327799998066
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "bm25:50": {
+          "successes": 50,
+          "requests": 50,
+          "successful_qps": 82.45596734668376,
+          "service_latency_ms": {
+            "p50": 430.03381400001217,
+            "p95": 484.2608559999917,
+            "p99": 501.0909570000308
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:1": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 8.68872185292232,
+          "service_latency_ms": {
+            "p50": 113.50825199997416,
+            "p95": 128.22874200003298,
+            "p99": 128.22874200003298
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:5": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 13.875189779122952,
+          "service_latency_ms": {
+            "p50": 297.6035789999969,
+            "p95": 360.2738810000119,
+            "p99": 360.2738810000119
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 15.052416450286966,
+          "service_latency_ms": {
+            "p50": 358.87092799998754,
+            "p95": 646.8486539999958,
+            "p99": 646.8486539999958
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:50": {
+          "successes": 50,
+          "requests": 50,
+          "successful_qps": 15.568151091357395,
+          "service_latency_ms": {
+            "p50": 1622.7923750000173,
+            "p95": 3054.117056999985,
+            "p99": 3159.8870920000195
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:1": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 7.718345685845764,
+          "service_latency_ms": {
+            "p50": 126.42655799999147,
+            "p95": 138.5486579999906,
+            "p99": 138.5486579999906
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:5": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 13.466349208616126,
+          "service_latency_ms": {
+            "p50": 321.7867409999826,
+            "p95": 431.3190550000172,
+            "p99": 431.3190550000172
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 14.120898507010237,
+          "service_latency_ms": {
+            "p50": 375.4706990000045,
+            "p95": 691.1871010000255,
+            "p99": 691.1871010000255
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:50": {
+          "successes": 50,
+          "requests": 50,
+          "successful_qps": 15.483707731502452,
+          "service_latency_ms": {
+            "p50": 1539.9481219999984,
+            "p95": 3034.337985000036,
+            "p99": 3171.877911000024
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank:1": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 3.133804355764883,
+          "service_latency_ms": {
+            "p50": 279.20160200000055,
+            "p95": 402.1799559999977,
+            "p99": 402.1799559999977
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank:5": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 4.620353164761229,
+          "service_latency_ms": {
+            "p50": 899.1427430000272,
+            "p95": 1253.2125500000006,
+            "p99": 1253.2125500000006
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 4.8541008277970334,
+          "service_latency_ms": {
+            "p50": 1297.8688439999928,
+            "p95": 2043.4412349999889,
+            "p99": 2043.4412349999889
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank:50": {
+          "successes": 50,
+          "requests": 50,
+          "successful_qps": 4.733776308273186,
+          "service_latency_ms": {
+            "p50": 5999.255215999994,
+            "p95": 10274.393326999983,
+            "p99": 10510.883864999982
+          },
+          "failures": {},
+          "unauthorized": 0
+        }
+      },
+      "raw_sha256": "3b252e4570973bb0b2553742dfe952e75973ab4acae4aa01cdc9a520b24908b6",
+      "audit_sha256": "1718de73a0cbcdda999b82fbb39a12fae4d92f6c9446545c101964c232bb0080",
+      "resource_sha256": "9a030e4d9cbfee6cd6d47a67c5d2c3b83fb35a37390bf34ce6721d014ed3ab33"
+    },
+    "10k": {
+      "successes": 320,
+      "requests": 320,
+      "cells": {
+        "bm25:1": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 6.641227930103845,
+          "service_latency_ms": {
+            "p50": 141.37109000000692,
+            "p95": 220.1056069999936,
+            "p99": 220.1056069999936
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "bm25:5": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 25.217081116709327,
+          "service_latency_ms": {
+            "p50": 180.060549000018,
+            "p95": 208.9907989999915,
+            "p99": 208.9907989999915
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "bm25:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 35.353037268524005,
+          "service_latency_ms": {
+            "p50": 207.26526400000012,
+            "p95": 266.36327500000334,
+            "p99": 266.36327500000334
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "bm25:50": {
+          "successes": 50,
+          "requests": 50,
+          "successful_qps": 40.42799935955902,
+          "service_latency_ms": {
+            "p50": 904.7596350000049,
+            "p95": 1121.0557940000285,
+            "p99": 1158.9423940000074
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:1": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 2.9942358462766507,
+          "service_latency_ms": {
+            "p50": 276.8561160000331,
+            "p95": 676.8905029999814,
+            "p99": 676.8905029999814
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:5": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 11.114813677844033,
+          "service_latency_ms": {
+            "p50": 345.6501709999884,
+            "p95": 570.5790569999749,
+            "p99": 570.5790569999749
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 11.49534610740396,
+          "service_latency_ms": {
+            "p50": 609.4533319999869,
+            "p95": 858.4600129999558,
+            "p99": 858.4600129999558
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:50": {
+          "successes": 50,
+          "requests": 50,
+          "successful_qps": 13.00964324454125,
+          "service_latency_ms": {
+            "p50": 2161.791414999982,
+            "p95": 3692.4439680000205,
+            "p99": 3798.9993110000455
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:1": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 3.089422802683651,
+          "service_latency_ms": {
+            "p50": 310.94840499997645,
+            "p95": 398.6797819999879,
+            "p99": 398.6797819999879
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:5": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 9.365662200644433,
+          "service_latency_ms": {
+            "p50": 437.3802719999844,
+            "p95": 669.8351509999725,
+            "p99": 669.8351509999725
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 10.241837550181364,
+          "service_latency_ms": {
+            "p50": 704.1724949999661,
+            "p95": 963.4343259999696,
+            "p99": 963.4343259999696
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:50": {
+          "successes": 50,
+          "requests": 50,
+          "successful_qps": 12.137509056050336,
+          "service_latency_ms": {
+            "p50": 2271.374504999983,
+            "p95": 3978.3074200000215,
+            "p99": 4064.3577280000045
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank:1": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 1.8514089382629897,
+          "service_latency_ms": {
+            "p50": 558.7022390000129,
+            "p95": 624.1123009999683,
+            "p99": 624.1123009999683
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank:5": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 3.533503117757662,
+          "service_latency_ms": {
+            "p50": 1119.1636199999948,
+            "p95": 1707.3583170000006,
+            "p99": 1707.3583170000006
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 3.6343371048839908,
+          "service_latency_ms": {
+            "p50": 1644.1901389999884,
+            "p95": 2736.726336000004,
+            "p99": 2736.726336000004
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank:50": {
+          "successes": 50,
+          "requests": 50,
+          "successful_qps": 3.9576478786973226,
+          "service_latency_ms": {
+            "p50": 7178.924259000041,
+            "p95": 12057.662154000012,
+            "p99": 12575.734966000027
+          },
+          "failures": {},
+          "unauthorized": 0
+        }
+      },
+      "raw_sha256": "441ce4c29bcfbf892d376250d098138917d5b76fd9327d0377751e79398f82c9",
+      "audit_sha256": "429d9c592db0c67fa0bb4d1608f26c37c60858f0c1a5839588bd2748f7c98940",
+      "resource_sha256": "2190c054b82328b1d6a99592d1e824702e1d59e0eba3df404bca31a86e7f53c4"
+    },
+    "100k": {
+      "successes": 264,
+      "requests": 264,
+      "cells": {
+        "bm25:1": {
+          "successes": 1,
+          "requests": 1,
+          "successful_qps": 2.23019335950381,
+          "service_latency_ms": {
+            "p50": 445.38841700000376,
+            "p95": 445.38841700000376,
+            "p99": 445.38841700000376
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "bm25:5": {
+          "successes": 5,
+          "requests": 5,
+          "successful_qps": 1.9823827917076573,
+          "service_latency_ms": {
+            "p50": 554.5656049999934,
+            "p95": 2516.300425000054,
+            "p99": 2516.300425000054
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "bm25:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 8.166420497678894,
+          "service_latency_ms": {
+            "p50": 784.5704989999831,
+            "p95": 1210.3041309999867,
+            "p99": 1210.3041309999867
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "bm25:50": {
+          "successes": 50,
+          "requests": 50,
+          "successful_qps": 10.680039796690451,
+          "service_latency_ms": {
+            "p50": 3767.2687320000477,
+            "p95": 4468.608903000018,
+            "p99": 4598.4887770000005
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:1": {
+          "successes": 1,
+          "requests": 1,
+          "successful_qps": 0.9411332360345788,
+          "service_latency_ms": {
+            "p50": 1060.350948000007,
+            "p95": 1060.350948000007,
+            "p99": 1060.350948000007
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:5": {
+          "successes": 5,
+          "requests": 5,
+          "successful_qps": 2.772241137864233,
+          "service_latency_ms": {
+            "p50": 1678.1170190000125,
+            "p95": 1797.234627000023,
+            "p99": 1797.234627000023
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 4.261241765454413,
+          "service_latency_ms": {
+            "p50": 2003.115365000042,
+            "p95": 2337.3612359999925,
+            "p99": 2337.3612359999925
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:50": {
+          "successes": 50,
+          "requests": 50,
+          "successful_qps": 5.704242853002894,
+          "service_latency_ms": {
+            "p50": 6931.99327100001,
+            "p95": 8541.01362600005,
+            "p99": 8720.189211000048
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:1": {
+          "successes": 1,
+          "requests": 1,
+          "successful_qps": 0.6749066519230863,
+          "service_latency_ms": {
+            "p50": 1479.5117139999547,
+            "p95": 1479.5117139999547,
+            "p99": 1479.5117139999547
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:5": {
+          "successes": 5,
+          "requests": 5,
+          "successful_qps": 2.105187916262591,
+          "service_latency_ms": {
+            "p50": 1947.0698179999886,
+            "p95": 2370.1789050000457,
+            "p99": 2370.1789050000457
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 3.146474047228058,
+          "service_latency_ms": {
+            "p50": 2721.5232379999748,
+            "p95": 3165.357212999993,
+            "p99": 3165.357212999993
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:50": {
+          "successes": 50,
+          "requests": 50,
+          "successful_qps": 3.950351911443135,
+          "service_latency_ms": {
+            "p50": 10551.970980000022,
+            "p95": 12390.132574999996,
+            "p99": 12611.583660000008
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank:1": {
+          "successes": 1,
+          "requests": 1,
+          "successful_qps": 0.6174288554527253,
+          "service_latency_ms": {
+            "p50": 1614.481124000008,
+            "p95": 1614.481124000008,
+            "p99": 1614.481124000008
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank:5": {
+          "successes": 5,
+          "requests": 5,
+          "successful_qps": 1.694463152513201,
+          "service_latency_ms": {
+            "p50": 2645.7625460000145,
+            "p95": 2941.205966000041,
+            "p99": 2941.205966000041
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 2.3846716744417136,
+          "service_latency_ms": {
+            "p50": 3436.3784170000145,
+            "p95": 4179.158142999995,
+            "p99": 4179.158142999995
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank:50": {
+          "successes": 50,
+          "requests": 50,
+          "successful_qps": 2.81496594111144,
+          "service_latency_ms": {
+            "p50": 13605.752276999965,
+            "p95": 17483.476941999983,
+            "p99": 17702.425596000012
+          },
+          "failures": {},
+          "unauthorized": 0
+        }
+      },
+      "raw_sha256": "b35b1bd20c129180abcc601ef50a4c16d8848cc5c7f8e4aaa9529364cf0b970a",
+      "audit_sha256": "d6279f719e0b767884a64bc8610bbc37e372febdbf5b6943000e9590ee9e579d",
+      "resource_sha256": "47b986ae890e96dcabbff9a6606ca2d5215da8b8e6ba954b1059c67a6fa29a62"
+    },
+    "1m": {
+      "successes": 104,
+      "requests": 264,
+      "cells": {
+        "bm25:1": {
+          "successes": 1,
+          "requests": 1,
+          "successful_qps": 0.25223925015970383,
+          "service_latency_ms": {
+            "p50": 3961.9946509999977,
+            "p95": 3961.9946509999977,
+            "p99": 3961.9946509999977
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "bm25:5": {
+          "successes": 5,
+          "requests": 5,
+          "successful_qps": 0.22631748061771698,
+          "service_latency_ms": {
+            "p50": 6135.46498300002,
+            "p95": 22087.51608399996,
+            "p99": 22087.51608399996
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "bm25:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 0.6278923052986803,
+          "service_latency_ms": {
+            "p50": 8654.045914999984,
+            "p95": 15916.507095999918,
+            "p99": 15916.507095999918
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "bm25:50": {
+          "successes": 0,
+          "requests": 50,
+          "successful_qps": 0.0,
+          "service_latency_ms": {
+            "p50": 30534.560866999982,
+            "p95": 30646.717114000014,
+            "p99": 30674.186163999933
+          },
+          "failures": {
+            "57014": 50
+          },
+          "unauthorized": 0
+        },
+        "dense:1": {
+          "successes": 1,
+          "requests": 1,
+          "successful_qps": 0.40566536393875346,
+          "service_latency_ms": {
+            "p50": 2462.541387999977,
+            "p95": 2462.541387999977,
+            "p99": 2462.541387999977
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:5": {
+          "successes": 5,
+          "requests": 5,
+          "successful_qps": 1.173015134603952,
+          "service_latency_ms": {
+            "p50": 3793.2418360001066,
+            "p95": 4257.802234999986,
+            "p99": 4257.802234999986
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 1.793683905491294,
+          "service_latency_ms": {
+            "p50": 4566.878892000091,
+            "p95": 5565.302512000017,
+            "p99": 5565.302512000017
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "dense:50": {
+          "successes": 50,
+          "requests": 50,
+          "successful_qps": 2.650630387597967,
+          "service_latency_ms": {
+            "p50": 17460.753103999992,
+            "p95": 18750.27537400001,
+            "p99": 18817.824940000035
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:1": {
+          "successes": 1,
+          "requests": 1,
+          "successful_qps": 0.15921320464326333,
+          "service_latency_ms": {
+            "p50": 6278.825532999917,
+            "p95": 6278.825532999917,
+            "p99": 6278.825532999917
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:5": {
+          "successes": 5,
+          "requests": 5,
+          "successful_qps": 0.28479077442550094,
+          "service_latency_ms": {
+            "p50": 13741.45341999997,
+            "p95": 17480.49748599999,
+            "p99": 17480.49748599999
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:10": {
+          "successes": 10,
+          "requests": 10,
+          "successful_qps": 0.6057044676186737,
+          "service_latency_ms": {
+            "p50": 11634.006086,
+            "p95": 16502.452873999915,
+            "p99": 16502.452873999915
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid:50": {
+          "successes": 0,
+          "requests": 50,
+          "successful_qps": 0.0,
+          "service_latency_ms": {
+            "p50": 32595.83011899997,
+            "p95": 36250.712930000074,
+            "p99": 36263.36051600004
+          },
+          "failures": {
+            "57014": 50
+          },
+          "unauthorized": 0
+        },
+        "hybrid_rerank:1": {
+          "successes": 1,
+          "requests": 1,
+          "successful_qps": 0.16603831252204646,
+          "service_latency_ms": {
+            "p50": 6016.447771999992,
+            "p95": 6016.447771999992,
+            "p99": 6016.447771999992
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank:5": {
+          "successes": 5,
+          "requests": 5,
+          "successful_qps": 0.34286219551739633,
+          "service_latency_ms": {
+            "p50": 10588.869139000053,
+            "p95": 14574.447252000027,
+            "p99": 14574.447252000027
+          },
+          "failures": {},
+          "unauthorized": 0
+        },
+        "hybrid_rerank:10": {
+          "successes": 0,
+          "requests": 10,
+          "successful_qps": 0.0,
+          "service_latency_ms": {
+            "p50": 42361.13251799998,
+            "p95": 43436.03277300008,
+            "p99": 43436.03277300008
+          },
+          "failures": {
+            "57014": 10
+          },
+          "unauthorized": 0
+        },
+        "hybrid_rerank:50": {
+          "successes": 0,
+          "requests": 50,
+          "successful_qps": 0.0,
+          "service_latency_ms": {
+            "p50": 47177.067282000055,
+            "p95": 47735.52686199991,
+            "p99": 47740.534112999965
+          },
+          "failures": {
+            "57014": 50
+          },
+          "unauthorized": 0
+        }
+      },
+      "raw_sha256": "3b3ddb7e50e338b077d46e5c603ab7b73f51d0d4b4706664b14e4ddb35806a12",
+      "audit_sha256": "1f8078e1e6115fa605ed5b9228a7cecebf52384f6c3ef9a9fb98f3b9d61e5843",
+      "resource_sha256": "7b5edba4bc86f682c1a08a5cf0d2b60a86f4b4eaa6c33134a22d8a66dbd4e9ff"
+    }
+  },
+  "external_model_requests": 0,
+  "cost_usd": 0,
+  "query_plan_sample": {
+    "scope": "single development query, paired SQL experiments, 4 broad and 4 version-filtered queries",
+    "raw_sha256": "7b1be81273943a67b6b8203f39e10e741d86387b2dac542eeec9cd03f5daccbb",
+    "observer_sha256": "baeef61bb390a8b1ac482eb81ed41fb80b5a72043fea6dd2d8b2f42ecd7b5850"
+  }
+}
