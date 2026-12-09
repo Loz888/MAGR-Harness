@@ -1,0 +1,33 @@
+{
+  "git_commit": "9dc46b9f6bba98d293bc55f254e5caee8d1de32c",
+  "status": "PASS",
+  "engineering_gate": "PASS",
+  "live_gate": "NOT_RUN",
+  "counts": {
+    "tests": 189,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "duration_seconds": 416.535,
+  "source_sha256": "b71e7729f4f989b2fec9c0b865fe4ce13a97234e1788bfaddef275bfdb85456d",
+  "finished_source_sha256": "b71e7729f4f989b2fec9c0b865fe4ce13a97234e1788bfaddef275bfdb85456d",
+  "command_exit_code": 0,
+  "junit_sha256": "706c791fbd13dc083754ab4c500e1de8d8fb1bdb99581c2195420bcf9f2e4b96",
+  "command_log_sha256": "86f53ddaeb9e28becf4ab3df4453acef021c6dd70eac9e49021c8cfd020a813f",
+  "raw_directory": ".local/lexical-candidate-0923bf0/evaluation/docs/memory-intelligence-v2/evidence/.local/MI2/20261209T052846Z-a0b200a1",
+  "registered_node_set_sha256": "48814bb2bccc4db53f03185adb823eb325571007a83bd03409f8e38f973c74c8",
+  "lint": {
+    "status": "PASS",
+    "log": ".local/lexical-candidate-0923bf0/lint-run.log",
+    "sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18",
+    "exit_code": 0
+  },
+  "typecheck": {
+    "status": "PASS",
+    "log": ".local/lexical-candidate-0923bf0/typecheck-run.log",
+    "sha256": "7b864252f818c37409eed7823437565bf3d4aa2c3cfe23b7edc8d439dd567d31",
+    "exit_code": 0
+  },
+  "mypy_checked_source_files": 368
+}

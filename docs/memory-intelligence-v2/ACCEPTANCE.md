@@ -1,32 +1,19 @@
 # Memory Intelligence v2 验收
 
-分支为 `experiment/memory-intelligence-v2`。**整体验收 FAIL**。新候选 `9dc46b9` 已通过真实 PG 索引模块 20/20、作用域探针 16/16，已完成 2,560 次质量请求与 1,168 个计时请求，整仓回归 3,277/3,277，711 个文件与 Git 匹配。[新候选全仓实测](evidence/full-regression-9dc46b9.json) 最近一次结算的产品为 `1af6fb5`，工程回归使用测试树 `618898b`。1K 达到预注册质量门槛，10K、100K 与 1M 持出集未达标，百万档仍有并发超时。G3 和 G4 的真实业务模型调用按本轮范围记为 NOT_RUN。G5 实际业务数据迁移缺少授权目标，状态为 BLOCKED。[完整任务书](IMPLEMENTATION_TASKBOOK.md)
+**整体验收 FAIL**。当前交付的产品和测试冻结于 `9dc46b9`，目标分支为 `experiment/memory-intelligence-v2`。工程回归、本地推理、受控任务和隔离迁移均已结算。1K 检索达到主质量门槛，10K、100K 和 1M 未达到。百万档留下 48 个超时请求。G3、G4 真实业务效果按本轮范围为 NOT_RUN，G5 实际业务库缺少授权范围，为 BLOCKED。[完整任务书](IMPLEMENTATION_TASKBOOK.md) · [当前候选证据和文件哈希](evidence/candidate-acceptance-9dc46b9.json)
 
-产品 `9dc46b9` 在相同题集上的命中、排序与分数与 `1af6fb5` 全部一致。百万档并发 50 时，四臂按指定模式完成 34/50、50/50、34/50、34/50。三个含 BM25 的臂各有 16 次代码符号查询超时，百万档全并发合计 216/264。[本轮相关性](evidence/retrieval-replay-9dc46b9.json) · [本轮容量](evidence/bm25-capacity-9dc46b9.json)
-
-| 已结算产品 1af6fb5 的验收范围 | 已取得的结果 |
-|---|---|
-| 工程 | PostgreSQL 索引模块 20/20，作用域检查 16/16。全仓 3,277/3,277，零失败、错误或跳过，711 个文件与 Git 匹配。[本次全仓回执](evidence/full-regression-618898b.json) [索引、权限与安装实测](evidence/dense-candidate-checks-1af6fb5.json) |
-| 注册工程门 | 189/189，零失败、错误或跳过。注册节点与上一版逐项相同。Ruff 通过，mypy 检查 368 个源码文件通过。[注册回执](evidence/registered-engineering-618898b.json) |
-| G4 受控任务及真实效果 | 受控四策略 168/168，642 次受控调用、722 个工具单位、1,364 条预算收据。另有 8/8 个服务任务、16 条服务回执。四臂在这些题上的成功率相同。真实业务任务效果 NOT_RUN。[逐策略计量](evidence/paired-task-strategies-618898b.json) · [服务生命周期](evidence/paired-service-lifecycle-618898b.json) |
-| 隔离迁移 | 从 0063 备份恢复后应用 17 个迁移至 0080，完成两次 generation 的验证与切换。两个个人命名空间完成导出，4 次越界读取全部被拒。实际业务库仍缺授权目标。[本轮演练](evidence/migration-rehearsal-618898b.json) |
-| 本地模型 | 从两次构建得到的相同 wheel 核验 447 个成员。安装后实际生成 3 个 1024 维单位向量，并运行本地交叉编码器。[安装回执](evidence/dense-candidate-checks-1af6fb5.json) |
-| 检索质量 | 四档共 2,560 次真实请求。重排臂持出命中依次为 59/72、50/72、40/72、45/72，无答案误返为 0/8、1/8、1/8、1/8。这是对已揭盲题组的复验。[四档质量和逐请求比对](evidence/retrieval-replay-1af6fb5.json) |
-| 容量 | 64 个单元、1,168 个计时请求。1M 并发 50 时 Dense 完成 50/50，P95 为 18.75 秒；BM25 与两个 Hybrid 臂各完成 0/50。1M 全部并发档合计完成 104/264。[逐单元容量](evidence/dense-capacity-1af6fb5.json) |
-
-下表记录上一冻结产品 `47b64b8` 和其测试树 `85e424c` 已结算的门。[历史候选清单](evidence/candidate-acceptance-85e424c.json)
-
-| 此前冻结版本验收范围 | 状态 | 证据 |
+| 当前门或实验 | 状态 | 当前冻结提交的实际证据 |
 |---|---|---|
-| G1 注册工程门 | PASS | 固定产品 47b64b8，从 14 个工程卡选择合并出 189 个不同用例，189/189、零 skip。真实 PG 和本地模型路径已运行。源码指纹前后一致，lint 通过，mypy 检查 368 个源码文件。[本次回执](evidence/registered-engineering-47b64b8.json) |
-| 全仓回归 | PASS | 85e424c，在其他实验结束后独立运行 3,277/3,277，零失败、零 error、零 skip。选中节点与三份真实 JUnit 逐一对应，711 个文件逐一匹配 Git。相同源树较早在同机负载下为 3,275/3,277。[当前完整复验](evidence/full-regression-quiet-85e424c.json) · [先前完整运行](evidence/full-regression-85e424c.json) |
-| G2 本地 BGE 与 reranker | PASS | 47b64b8 的干净安装与评测环境构建出字节相同的运行 wheel，校验 447 个包成员。在独立安装环境实际执行固定 1024 维 BGE 与本地交叉编码器。先前两次独立 1K 重建在 PG 中的 966 个分块向量字节一致。[本次安装态回执](evidence/installed-runtime-47b64b8.json) |
-| G3 真实生成模型 | NOT_RUN | 用户本轮明确不调用真实大模型。供应商请求 0、实际收费 0；供应商 Token 无观测。 |
-| G4 检索质量 | FAIL（跨规模） | 47b64b8 实跑 2,560 次四臂请求，160 个冻结问题，零越权。每档 72 个持出正例，重排臂依次命中 59、50、40、45 个；8 个无答案问题依次误返 0、1、1、1 个。1K 预注册门槛通过。后两档 @5 来自实际 Top-10 前缀。[当前复验](evidence/retrieval-quality-47b64b8.json) · [数据与方法](RETRIEVAL_SCALE_QUALITY.md) |
-| G4 容量和延迟 | FAIL（全规模按请求模式完成） | 固定产品 47b64b8 在相同四个隔离索引复测，64 个并发单元、1,168 个计时请求、64 个预热。百万历史版本档按指定模式完成 74/264，并发 50 时 10/200。早期独立压测 3896dbb 的对应结果为 37/264 和 0/200。[本轮复验与复现命令](RETRIEVAL_SCALE_RESULTS.md#当前产品的并发复验) · [逐单元回执](evidence/retrieval-performance-47b64b8.json) |
-| G4 任务效果 | NOT_RUN（真实生成模型） | 固定 47b64b8，各臂开发 21/21、持出 21/21，四种策略的任务成功率相同。168 个策略单元、641 次受控模型调用、721 个工具预算单位、1,362 条独立账本逐项相符。另有 8/8 个 run_app 和 16 条原生服务回执。[当前任务对照](TASK-STRATEGY-EXPERIMENT.md) · [独立复核](evidence/paired-task-strategies-47b64b8.json) |
-| 隔离源库迁移 | PASS | 47b64b8 在两座新建隔离库再次从 0063 恢复至 0080，用真实 BGE 验证工程与两个个人 namespace 的两代切换。3 条个人记录随完整备份恢复，4 次跨账号或租户读取全部拒绝，2 个账号各自导出校验通过；删除后索引消费者清除了对应分块。300/384 维旧快照只在读者排空后定向清理，模拟源库保持原样。[当前候选脱敏回执](evidence/migration-rehearsal-47b64b8.json) |
-| G5 实际业务数据迁移 | BLOCKED | 未指定有权操作的实际目标库、项目及数据范围。本轮隔离演练不改变真实库。 |
+| G1 注册工程、静态检查 | PASS | 189/189，无跳过，Ruff 通过，mypy 覆盖 368 个源码文件。[注册和静态回执](evidence/registered-engineering-9dc46b9.json) |
+| 独立全仓回归 | PASS | 3,277/3,277，无失败、错误或跳过。三个 JUnit 逐节点匹配预先声明的选择，711 个文件匹配 Git。[完整结算](evidence/full-regression-9dc46b9.json) |
+| G2 实际本地模型 | PASS | 安装两次构建结果相同的 wheel 并核验 447 个成员，实际生成 3 个 1024 维单位向量并执行本地重排。16 个作用域检查通过。[安装态推理](evidence/installed-runtime-9dc46b9.json) · [索引与权限](evidence/bm25-candidate-checks-9dc46b9.json) |
+| G3 真实生成模型 | NOT_RUN | 用户本轮关闭真实生成调用，供应商请求 0，实际费用 0，供应商 Token 无观测。 |
+| G4 检索相关性 | FAIL（跨规模） | 2,560 次实际请求，零越权。持出重排依次命中 59/72、50/72、40/72、45/72，无答案误返 0/8、1/8、1/8、1/8。原冻结题组所有返回顺序和分数均与上一版相同。[逐题、模型和资源](evidence/retrieval-replay-9dc46b9.json) |
+| G4 容量 | FAIL（全规模按指定模式完成） | 64 个单元，1,120/1,168 个计时请求按指定模式完成。百万档 216/264。并发 50 除 Dense 50/50 外，三个含 BM25 的臂各 34/50。48 次超时来自 16 个代码符号查询。[逐项分母与超时原因](evidence/bm25-capacity-9dc46b9.json) |
+| G4 受控任务 / 真实业务效果 | PASS / NOT_RUN | 受控四策略 168/168，另有 8/8 个 Docker 服务单元。四种策略在这些题上的成功率持平。642 次受控调用、722 个工具单位及 1,364 条预算记录逐项核对。[任务计量](TASK-STRATEGY-EXPERIMENT.md) |
+| 隔离迁移 / G5 实际数据 | PASS / BLOCKED | 新建任务库完成 0063 备份恢复和 17 个迁移至 0080、两代切换、授权校验与定向清理。真实业务数据库及窗口尚未指定。[隔离回执](evidence/migration-rehearsal-9dc46b9.json) |
+
+此前各产品的测量保留独立来源。[1af6fb5 的结算](evidence/candidate-acceptance-618898b.json) · [47b64b8 的结算](evidence/candidate-acceptance-85e424c.json)
 
 ## 逐卡验收口径
 
@@ -43,9 +30,9 @@
 | MI2-08 模型请求 | PASS（受控传输） | Coding 与库分析均有正文、来源和版本；缩减预算及派发前撤销后，任务和权限保留。 |
 | MI2-09 恢复 | PASS（工程） | 正常启动消费、独立恢复租约与索引、旧 epoch 拒绝、同一终态幂等；兼容没有 Git commit 的 runner。 |
 | MI2-10 API/UI/CLI | PASS（隔离库） | 真实路由、操作员 CLI 与 Owner 浏览器评审；近似建议经显式请求生成。 |
-| MI2-11 完整回归 | PASS | 固定产品 47b64b8 注册工程 189/189。完整测试版本 85e424c 独立运行 3,277/3,277，零跳过。源代码、配置、运行预算与迁移对象可追溯。[完整复验](REGRESSION.md) |
+| MI2-11 完整回归 | PASS | 固定产品和测试提交 9dc46b9 注册工程 189/189，全仓 3,277/3,277，零失败、错误或跳过。711 个受检文件与 Git 匹配。[完整复验](REGRESSION.md) |
 | MI2-12 对照 | FAIL（全规模质量）；真实任务效果 NOT_RUN | 四档四臂与四策略均在冻结条件下执行并完成独立复核。1K 主门通过，大规模质量和并发未达标；业务端无真实生成模型调用。 |
-| MI2-13 交付 | PASS（草稿 PR） | 独立分支已推送，运行、迁移与回滚、源包及 wheel、完整回归、质量和任务对照材料均已提交。[PR #2](https://github.com/Loz888/MAGR-Harness/pull/2) |
+| MI2-13 交付 | PASS（草稿 PR） | 交付包含运行、迁移与回滚手册、锁定 wheel、完整回归和实验材料。独立分支的最终提交和两种源码包 SHA-256 见草稿说明。[PR #2](https://github.com/Loz888/MAGR-Harness/pull/2) |
 
 ## 真实入口支持清单
 

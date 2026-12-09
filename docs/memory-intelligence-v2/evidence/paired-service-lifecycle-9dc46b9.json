@@ -1,0 +1,121 @@
+{
+  "source_commit": "9dc46b9f6bba98d293bc55f254e5caee8d1de32c",
+  "runtime_sha256": "2c9e0db641d9bc853664a6be636530fa403df641f38cd45bf58ae330d580d176",
+  "run_directory": ".local/lexical-service-9dc46b9",
+  "case_freeze_sha256": "ca15eb89561f40385542f9e4d559056deac4e8d37c6e7c38f01645de8780d3a6",
+  "raw_sha256": {
+    "manifest.json": "ae041846e83d0003d4bab8c0e41b8ca701d59a77fcb127a54950ceb9366c7129",
+    "tasks.jsonl": "1abf915cbe2486eba13849d1743cb6af3a5333af84725fd7dd69de8446d8bd08",
+    "operation-budget-receipts.jsonl": "9799320732f6db5d2512a184923daae310b5115a9f5653d1efdb5a2d96eb70ce",
+    "lexical-service-9dc46b9.xml": "7ec9747d1e2950acfa27efe278fd367749ca4c5a8362f406c5d8761c36cae6a6"
+  },
+  "strategy_runs": 8,
+  "passed": 8,
+  "native_service_receipts": 16,
+  "operation_receipts": 60,
+  "fixture_calls": 22,
+  "tool_units": 38,
+  "cells": [
+    {
+      "split": "dev",
+      "case": "run-app-invoice",
+      "arm": "original_magr",
+      "calls": 2,
+      "tools": 4,
+      "latency_s": 10.1571,
+      "selected_reference_used": true,
+      "requests_with_references": 2,
+      "reference_bytes": 166,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "dev",
+      "case": "run-app-invoice",
+      "arm": "v2",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 10.8563,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 3630,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "dev",
+      "case": "run-app-invoice",
+      "arm": "summary",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 10.1194,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 4170,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "dev",
+      "case": "run-app-invoice",
+      "arm": "none",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 10.0169,
+      "selected_reference_used": false,
+      "requests_with_references": 0,
+      "reference_bytes": 0,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "holdout",
+      "case": "run-app-orbit",
+      "arm": "none",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 10.2761,
+      "selected_reference_used": false,
+      "requests_with_references": 0,
+      "reference_bytes": 0,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "holdout",
+      "case": "run-app-orbit",
+      "arm": "original_magr",
+      "calls": 2,
+      "tools": 4,
+      "latency_s": 9.9134,
+      "selected_reference_used": true,
+      "requests_with_references": 2,
+      "reference_bytes": 162,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "holdout",
+      "case": "run-app-orbit",
+      "arm": "v2",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 12.1117,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 3624,
+      "native_service_receipt_count": 2
+    },
+    {
+      "split": "holdout",
+      "case": "run-app-orbit",
+      "arm": "summary",
+      "calls": 3,
+      "tools": 5,
+      "latency_s": 11.3719,
+      "selected_reference_used": false,
+      "requests_with_references": 3,
+      "reference_bytes": 4170,
+      "native_service_receipt_count": 2
+    }
+  ],
+  "provider_calls": 0,
+  "external_cost_usd": 0,
+  "live_business_quality": "NOT_RUN",
+  "raw_directory": ".local/lexical-candidate-0923bf0/evaluation/docs/memory-intelligence-v2/evidence/.local/lexical-service-9dc46b9",
+  "terminal_junit_sha256": "7ec9747d1e2950acfa27efe278fd367749ca4c5a8362f406c5d8761c36cae6a6"
+}

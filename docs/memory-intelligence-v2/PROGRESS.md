@@ -1,8 +1,10 @@
 # Memory Intelligence v2 实验进度
 
-## 当前进度
+## 当前交付
 
-冻结候选 `9dc46b9` 已接入窄化中间表的 BM25 正式入口。真实 PostgreSQL 索引模块 20/20，通过 16/16 个跨作用域和来源模式探针。四档容量实测 1,120/1,168，百万档 216/264，有 16 个代码符号查询分别在三个含词法的臂上超时。四档 2,560 次相关性请求已按有序 ID 与分数核对，全部与上版一致。全仓 3,277/3,277 已逐项核验。[当前完整回归](evidence/full-regression-9dc46b9.json) 注册工程 189/189，隔离迁移通过，受控任务实验正在执行。[当前容量](evidence/bm25-capacity-9dc46b9.json)当前队列和首轮环境诊断在 `evidence/.local/lexical-candidate-0923bf0/`。[本轮范围及初次回执](evidence/bm25-candidate-checks-9dc46b9.json)
+**整体验收 FAIL**。当前交付的产品和测试冻结于 `9dc46b9`，目标分支为 `experiment/memory-intelligence-v2`。工程回归、本地推理、受控任务和隔离迁移均已结算。1K 检索达到主质量门槛，10K、100K 和 1M 未达到。百万档留下 48 个超时请求。G3、G4 真实业务效果按本轮范围为 NOT_RUN，G5 实际业务库缺少授权范围，为 BLOCKED。[完整任务书](IMPLEMENTATION_TASKBOOK.md) · [当前候选证据和文件哈希](evidence/candidate-acceptance-9dc46b9.json)
+
+当前候选在正式检索入口延后获取命中版本和哈希，按原语料与时限将百万档完成数从 104/264 提高到 216/264。全仓 3,277/3,277，注册工程 189/189，隔离数据库演练成功。四策略完成 168 个单元，另有 8 个服务单元。关闭真实生成，费用 0。完整日志在 `evidence/.local/lexical-candidate-0923bf0/` 及 `evidence/.local/full-regression/20261209T042916Z-lexical-ranking-9dc46b9/`。[逐卡与真实入口](ACCEPTANCE.md)
 
 ## 上一冻结候选 1af6fb5
 

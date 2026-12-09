@@ -1,6 +1,10 @@
 # 全仓历史回归
 
-## 当前候选 618898b
+## 当前冻结提交 9dc46b9
+
+2026-12-09 UTC 04:29:16 至 05:28:46，使用 Python 3.12 和任务专用 PostgreSQL/pgvector、Redis、Docker，完整执行 3,277 个不同节点。独占组 19/19，两个分片 1,648/1,648 和 1,610/1,610。零失败、错误或跳过，源树 711 个文件逐项匹配。本次使用新的隔离检出，归档的 241 个独立评测输入校验对应哈希。当前结果与此前受同宿主负载影响的失败记录分别保存。[终态 JUnit 和哈希](evidence/full-regression-9dc46b9.json) · [固定用例选择](evidence/regression-selection-47b64b8.json)
+
+## 先前测试树 618898b
 
 2026-12-09 02:05 至 03:11 UTC，产品 `1af6fb5` 的测试树 `618898b` 在隔离 PostgreSQL/pgvector、Redis 和 Docker 环境完成全仓回归。3,277 个不同节点全部通过，失败、错误和跳过均为零。三个 JUnit 分别覆盖预先选定的 19、1,648、1,610 个节点，集合互不重叠。运行前后 711 个文件的 SHA-256 均与该 Git 提交的对应对象相符。运行期间本任务的压测和四策略实验均已结束或尚未开始。[当前 JUnit 汇总、源树及原件哈希](evidence/full-regression-618898b.json) · [逐分片固定选择](evidence/regression-selection-47b64b8.json)
 
