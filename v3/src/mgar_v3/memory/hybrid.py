@@ -1434,14 +1434,15 @@ class IndexService:
         c.execute("SET LOCAL jit=off")
         c.execute("SET LOCAL enable_sort=off")
         c.execute("SET LOCAL enable_seqscan=off")
-        # The LIMIT belongs to the distance-ordered scan *after* the scope filter.
+        # Probe the same authorized source/version for each visited chunk. One document
+        # version exists per generation. Only eligible chunks count toward the outer LIMIT.
         stmt = (
-            "WITH permitted AS MATERIALIZED (" + eligible + "), ranked AS MATERIALIZED ("
-            "SELECT c.memory_id,c.ordinal,c.content_hash,c.embedding <=> %s::vector d "
-            "FROM knowledge.memory_search_chunks c WHERE c.generation_id=%s AND "
-            "c.memory_id=ANY(ARRAY(SELECT memory_id FROM permitted)) "
-            "ORDER BY d LIMIT %s) SELECT ranked.*,p.version FROM ranked JOIN permitted p "
-            "USING(memory_id) ORDER BY d,memory_id,ordinal"
+            "WITH permitted AS NOT MATERIALIZED (" + eligible + "), ranked AS MATERIALIZED ("
+            "SELECT c.memory_id,c.ordinal,c.content_hash,p.version,c.embedding <=> %s::vector d "
+            "FROM knowledge.memory_search_chunks c JOIN LATERAL ("
+            "SELECT e.version FROM permitted e WHERE e.memory_id=c.memory_id LIMIT 1"
+            ") p ON true WHERE c.generation_id=%s ORDER BY d LIMIT %s) "
+            "SELECT * FROM ranked ORDER BY d,memory_id,ordinal"
         )
         return stmt, [*params, vec, gen, candidate_k]
 
